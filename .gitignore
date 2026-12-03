@@ -1,0 +1,7 @@
+# 조사·검증용 임시 파일 (배포 대상 아님)
+_research/
+_test/
+preview-*.png
+
+# OS
+.DS_Store
