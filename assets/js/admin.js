@@ -11,7 +11,7 @@ window.LNAdmin = (function () {
   const KEY = 'ln_admin_session_v1';
   const PAGE = 20;
   const STATUS = ['대기', '상담중', '연결완료', '보류'];
-  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_major_1,m_graduation_1,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified';
+  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified';
   const STATUS_CLASS = { '대기': 'wait', '상담중': 'ing', '연결완료': 'done', '보류': 'hold' };
 
   const esc = (s) => String(s == null ? '' : s)
@@ -204,7 +204,7 @@ window.LNAdmin = (function () {
   }
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
-  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_major_1,m_graduation_1,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn';
+  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn';
   const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex';
 
   const SIDO = [
@@ -280,11 +280,14 @@ window.LNAdmin = (function () {
     const bits = String(val).split(':');
     const s = Number(bits[0]);
     const k = Number(bits[1]);
+    const group = KIND_GROUPS[val];
     const s1 = Number(fromLesson ? x.bd_subject_1 : x.m_subject_1);
     const k1 = Number(fromLesson ? x.bd_subject_kind_1 : x.m_subject_kind_1);
     const s2 = Number(fromLesson ? x.bd_subject_2 : x.m_subject_2);
     const k2 = Number(fromLesson ? x.bd_subject_kind_2 : x.m_subject_kind_2);
-    if ((s1 === s && k1 === k) || (s2 === s && k2 === k)) return true;
+    if (group) {
+      if ((s1 === group.s && group.kinds.indexOf(k1) >= 0) || (s2 === group.s && group.kinds.indexOf(k2) >= 0)) return true;
+    } else if ((s1 === s && k1 === k) || (s2 === s && k2 === k)) return true;
     const lbl = API.kindLabel(s, k);
     if (!lbl) return false;
     const names = API.parseNames(x.bd_etc_data);
@@ -527,17 +530,26 @@ window.LNAdmin = (function () {
     return '<select class="input ' + (cls || '') + '" id="' + id + '"' + (disabled ? ' disabled' : '') + '>' +
       options.map((o) => optionHtml(o[0], o[1], value)).join('') + '</select>';
   }
+  const PIANO_FILTERS = [
+    { code: '1:3', label: '클래식피아노', kinds: [1, 3] },
+    { code: '1:4', label: '실용음악피아노 (재즈)', kinds: [4, 5, 6] },
+    { code: '1:2', label: '오르간', kinds: [2] },
+  ];
+  const KIND_GROUPS = {};
+  PIANO_FILTERS.forEach((p) => { KIND_GROUPS[p.code] = { s: 1, kinds: p.kinds }; });
+
   function kindOptionsInner(subject, value) {
     let html = optionHtml('', '악기 전체', value);
     const groups = subject ? [Number(subject)] : [1, 2, 3, 4, 5];
     groups.forEach((s) => {
       html += '<optgroup label="' + esc(API.SUBJECT[s] || '') + '">';
-      Object.keys(API.KIND[s]).forEach((k) => {
-        const code = s + ':' + k;
-        let label = API.KIND[s][k];
-        if (s === 1 && Number(k) === 3) label = '피아노(클래식)';
-        html += optionHtml(code, label, value);
-      });
+      if (s === 1) {
+        PIANO_FILTERS.forEach((p) => { html += optionHtml(p.code, p.label, value); });
+      } else {
+        Object.keys(API.KIND[s]).forEach((k) => {
+          html += optionHtml(s + ':' + k, API.KIND[s][k], value);
+        });
+      }
       html += '</optgroup>';
     });
     return html;
@@ -848,7 +860,9 @@ window.LNAdmin = (function () {
         field('가능 지역', esc(area || '-')) +
         field('과목', esc(teacherSubject(r))) +
         field('희망 장소', esc(dash(r.m_hope_place))) +
-        field('학력', esc(dash(r.m_school_1)) + (r.m_graduation_1 ? ' · ' + esc(r.m_graduation_1) : '')) +
+        field('학력 구분', esc((Number(r.m_teacher_type) === 5 && r.m_edu_etc) ? r.m_edu_etc : (API.label(API.TEACHER_TYPE, r.m_teacher_type) || '-'))) +
+        field('대학교', esc(dash(r.m_school_2))) +
+        field('대학원', esc(dash(r.m_school_3))) +
         field('전공', esc(dash(r.m_major_1))) +
         field('경력', esc(dash(API.label(API.CAREER, r.m_career)))) +
         field('선생님 구분', esc(dash(API.label(API.TEACHER_TYPE, r.m_teacher_type)))) +

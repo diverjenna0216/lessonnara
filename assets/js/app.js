@@ -1347,8 +1347,8 @@
         ['과목 분류', esc(t.subjectGroup || t.subject)],
         ['세부 악기', esc(t.subject)],
         ['레슨 경력', esc(API.label(API.CAREER, t.career) || '미입력')],
-        ['선생님 분류', esc(API.label(API.TEACHER_TYPE, t.teacherType) || '미입력')],
-        ['학력', esc([t.school, t.major, t.graduation ? t.graduation + '년' : ''].filter(Boolean).join(' · ') || '미입력')],
+        ['선생님 분류', esc((t.teacherType === 5 && t.eduEtc) ? t.eduEtc : (API.label(API.TEACHER_TYPE, t.teacherType) || '미입력'))],
+        ['학력', esc([t.univSchool, t.gradSchool, t.major, t.graduation ? t.graduation + '년' : ''].filter((v) => v && v !== '해당없음').join(' · ') || '미입력')],
         ['레슨 가능 대상', esc(t.students || '미입력')],
         ['레슨 형태', esc(t.style || '미입력')],
         ['희망 레슨장소', esc(t.hopePlace || '미입력')],
@@ -1605,11 +1605,28 @@
   function subjectGroupOptions(selected) {
     return '<option value="">선택</option>' + SUBJECT_GROUPS.map((g) => '<option value="' + g[0] + '"' + (g[0] === String(selected) ? ' selected' : '') + '>' + esc(g[1]) + '</option>').join('');
   }
+  /* 피아노는 등록 선택지를 3개로 단순화(기존 코드: 1 반주·2 오르간·3 피아노·4 실용·5 재즈·6 CCM) */
+  const PIANO_CHOICES = [
+    { code: 3, label: '클래식피아노' },
+    { code: 4, label: '실용음악피아노 (재즈)' },
+    { code: 2, label: '오르간' },
+  ];
+  function kindLabelByCode(group, code) {
+    if (Number(group) === 1) {
+      const hit = PIANO_CHOICES.filter((c) => c.code === Number(code))[0];
+      if (hit) return hit.label;
+      return API.kindLabel(1, code) || '';
+    }
+    return API.kindLabel(Number(group), Number(code)) || '';
+  }
   function kindOptionsByGroup(group, selected) {
     if (!group) return '<option value="">과목을 먼저 선택</option>';
+    if (Number(group) === 1) {
+      return '<option value="">세부 악기 선택</option>' + PIANO_CHOICES.map((c) =>
+        '<option value="' + c.code + '"' + (String(c.code) === String(selected) ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('');
+    }
     return '<option value="">세부 악기 선택</option>' + Object.keys(API.KIND[group] || {}).map((k) => {
-      let label = API.KIND[group][k];
-      if (Number(group) === 1 && Number(k) === 3) label = '피아노(클래식)';
+      const label = API.KIND[group][k];
       return '<option value="' + k + '"' + (String(k) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
     }).join('');
   }
@@ -1890,10 +1907,14 @@
         '</select><p class="field-help">경력을 선택하면 프로필에 표시됩니다.</p></div>' +
       '</div>' +
       '<div class="grid-2">' +
-        '<div class="field"><label for="tr-edu">학력 구분 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><select class="input" id="tr-edu" name="teacherType"><option value="">선택 안 함</option><option value="1">대학생</option><option value="2">대학졸업</option><option value="3">대학원생</option><option value="4">대학원졸업</option><option value="5">기타</option></select><p class="field-help">선택하면 관리자 검색의 ‘학력·구분’ 필터에 반영됩니다.</p></div>' +
-        '<div class="field"><label for="tr-school">출신 학교 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="tr-school" name="school" maxlength="50" placeholder="예: 한국예술종합학교" /></div>' +
+        '<div class="field"><label for="tr-edu">학력 구분' + req() + '</label><select class="input" id="tr-edu" name="teacherType" data-label="학력 구분" required><option value="">선택</option><option value="1">대학생</option><option value="2">대학졸업</option><option value="3">대학원생</option><option value="4">대학원졸업</option><option value="5">기타</option></select><span class="err">학력 구분을 선택해주세요.</span><p class="field-help">관리자 검색의 ‘학력·구분’ 필터에 그대로 반영됩니다.</p></div>' +
+        '<div class="field"><label for="tr-school">대학교' + req() + '</label><input class="input" id="tr-school" name="school" data-label="대학교" required maxlength="60" placeholder="예: 한국예술종합학교" /><span class="err">대학교를 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
       '</div>' +
-      '<div class="field"><label for="tr-major">전공 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="tr-major" name="major" maxlength="50" placeholder="예: 바이올린 전공" /><p class="field-help">자기소개에 적은 학력·전공을 한 줄로 정리해 두면 관리자 매칭과 프로필 표시가 정확해집니다.</p></div>' +
+      '<div class="field" id="tr-edu-etc-field" hidden><label for="tr-edu-etc">학력 구분 직접 입력' + req() + '</label><input class="input" id="tr-edu-etc" name="eduEtc" maxlength="40" data-label="학력 구분 직접 입력" placeholder="예: 유학·평생교육원 수료" /><span class="err">학력 구분을 입력해주세요.</span></div>' +
+      '<div class="grid-2">' +
+        '<div class="field"><label for="tr-grad">대학원' + req() + '</label><input class="input" id="tr-grad" name="gradSchool" data-label="대학원" required maxlength="60" placeholder="예: 동 대학원 음악학과" /><span class="err">대학원을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
+        '<div class="field"><label for="tr-major">전공' + req() + '</label><input class="input" id="tr-major" name="major" data-label="전공" required maxlength="60" placeholder="예: 바이올린" /><span class="err">전공을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
+      '</div>' +
       '<div class="grid-2">' +
         '<div class="field"><label for="tr-phone">휴대폰 번호' + req() + '</label><input class="input" id="tr-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span><p class="field-help">레슨 연결 안내에만 사용하고, 사이트에는 공개되지 않아요.</p></div>' +
         '<div class="field"><label for="tr-kakao">카카오톡 아이디' + req() + '</label><input class="input" id="tr-kakao" name="kakaoId" data-label="카카오톡 아이디" required placeholder="예: jenna_piano" /><span class="err">카카오톡 아이디를 입력해주세요.</span><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
@@ -2268,7 +2289,7 @@
       }
       const subj = Number(data.subjectGroup);
       const kindNo = Number(data.instrument);
-      const kindName = API.kindLabel(subj, kindNo);
+      const kindName = kindLabelByCode(subj, kindNo);
       if (!subj || !kindName) { toast('과목과 세부 전공 악기를 선택해주세요.'); return; }
       const gBtn = form.querySelector('button[type="submit"]');
       const gOld = gBtn ? gBtn.innerHTML : '';
@@ -2289,6 +2310,8 @@
           p_teacher_type: data.teacherType ? Number(data.teacherType) : null,
           p_school: (data.school || '').trim() || null,
           p_major: (data.major || '').trim() || null,
+          p_grad_school: (data.gradSchool || '').trim() || null,
+          p_edu_etc: data.teacherType === '5' ? ((data.eduEtc || '').trim() || null) : null,
         });
       } catch (err) {
         if (gBtn) { gBtn.disabled = false; gBtn.innerHTML = gOld; }
@@ -2422,6 +2445,16 @@
     if (cb.id === 'tr-subject') {
       const k = document.getElementById('tr-kind');
       if (k) { k.innerHTML = kindOptionsByGroup(cb.value, ''); setFieldError(k, false); }
+    }
+    if (cb.id === 'tr-edu') {
+      const wrap = document.getElementById('tr-edu-etc-field');
+      const etc = document.getElementById('tr-edu-etc');
+      const custom = cb.value === '5';
+      if (wrap) wrap.hidden = !custom;
+      if (etc) {
+        if (custom) { etc.setAttribute('required', 'required'); }
+        else { etc.removeAttribute('required'); etc.value = ''; setFieldError(etc, false); }
+      }
     }
   });
 
