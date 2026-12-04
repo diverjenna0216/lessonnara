@@ -916,7 +916,7 @@
           LESSON_CHIPS.map((i) => '<button class="chip' + (lessonState.instrument === i ? ' active' : '') + '" data-action="lesson-instrument" data-value="' + esc(i) + '">' + esc(i) + '</button>').join('') +
         '</div>' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">' +
-          '<p style="font-size:13px;color:var(--muted)">조건에 맞는 레슨 <b id="lesson-total" style="color:var(--violet-700)">–</b>건 · 전체 <b id="lesson-total-all" style="color:var(--ink-2)">–</b>건</p>' +
+          '<p id="lesson-count" style="font-size:13px;color:var(--muted)">레슨 목록을 불러오는 중…</p>' +
           '<a class="btn btn-primary btn-sm" href="#/request">레슨 신청하기</a>' +
         '</div>' +
         '<div id="lesson-list"><div class="list-card"><div class="list-loading">레슨 목록을 불러오는 중…</div></div></div>' +
@@ -980,10 +980,14 @@
           (lessonLive.fallback ? '<p style="font-size:12px;color:var(--muted);margin-top:10px">실시간 목록을 불러오지 못해 예시 데이터를 보여드리고 있습니다.</p>' : '');
       }
     }
-    const totalEl = document.getElementById('lesson-total');
-    if (totalEl) totalEl.textContent = num(lessonLive.total);
-    const allEl = document.getElementById('lesson-total-all');
-    if (allEl && lessonLive.allTotal) allEl.textContent = num(lessonLive.allTotal);
+    const filtered = !!(lessonState.sido || lessonState.instrument || lessonState.q);
+    const cntEl = document.getElementById('lesson-count');
+    if (cntEl) {
+      const all = lessonLive.allTotal || lessonLive.total;
+      cntEl.innerHTML = filtered
+        ? '조건에 맞는 레슨 <b id="lesson-total" style="color:var(--violet-700)">' + num(lessonLive.total) + '</b>건 · 전체 <b id="lesson-total-all" style="color:var(--ink-2)">' + num(all) + '</b>건'
+        : '전체 레슨 <b id="lesson-total-all" style="color:var(--ink-2)">' + num(all) + '</b>건 · 최신 등록순';
+    }
 
     const pages = Math.max(1, Math.ceil(lessonLive.total / lessonState.per));
     let pager = document.getElementById('lesson-pager');
