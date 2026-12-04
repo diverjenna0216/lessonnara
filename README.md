@@ -42,7 +42,7 @@ lessonnara-renewal/
 | 등록/신청 | `submit_lesson_request(...)`, `register_teacher(...)` — SECURITY DEFINER, anon은 EXECUTE만 |
 | 코드→라벨 | `work/lessonnara-db-export/CODE_LABEL_MAP.md` |
 | 보안 | 원본 테이블(t_member, t_bbs_type_formail 등)은 anon 접근 전면 차단(401). 상세주소·연락처·카카오ID·본문은 공개 뷰에서 제외 |
-| 캐시 버스팅 | `?v=20261204ab` |
+| 캐시 버스팅 | `?v=20261204ac` |
 
 ## 페이지 (해시 라우트)
 
@@ -116,7 +116,7 @@ lessonnara-renewal/
 
 선생님 등록 폼은 과목(대분류) → 세부 전공 악기 2단 선택과 학력 구분·출신 학교·전공(선택)을 받아 `register_teacher` RPC의 `p_subject`, `p_kind`, `p_instrument_name`, `p_teacher_type`, `p_school`, `p_major`로 저장합니다. SQL 원본은 `work/lessonnara-db-export/out/register_teacher_20261204t.sql`.
 
-## 추가 반영 (2026-12-04, v=20261204ab)
+## 추가 반영 (2026-12-04, v=20261204ac)
 
 - **관리자 레슨 글 수정**: `#/admin` → 레슨 신청 상세의 **[글 수정]** 버튼으로 신청 내용을 직접 편집합니다. 이름·성별·출생연도·휴대폰·카카오톡·이메일·학년·목적·우편번호/주소/상세주소·희망 과목 1/2와 세부 악기·레슨 장소(복수)·장소 기타·레슨 형태(복수)·희망 요일(복수)·횟수·시간·학업 수준·연락 가능 시간·신청 본문을 고치고 **[저장]/[취소]**할 수 있습니다. 저장 시 `t_bbs_type_formail`만 UPDATE하며 진행 상태(`bd_etc`)·숨김(`bd_hidden`)은 그대로 유지되고, 목록·상세와 공개 마스킹 뷰(`public_lessons_view`)에 즉시 반영됩니다. 수정 시 제목(`bd_subject`)과 `bd_etc_data`의 과목 이름도 코드에 맞춰 함께 정리합니다.
 - **관리자 선생님 목록 표시 항목**: 선생님 관리 검색 결과의 열을 `선생님 · 연락처 · 레슨 가능 지역 · 학력·출신학교 · 전공과목 · 등록일`로 바꿨습니다. 지역은 거주지 주소 대신 등록 시 입력한 레슨 가능 지역(`m_introduction` 지역 문구 + `m_sigungu_1~3` + `m_lesson_addr`), 학력은 학력 구분(`m_teacher_type`/`m_edu_etc`)과 대학교·대학원(`m_school_2`/`m_school_3`), 전공과목은 `m_major_1`과 전공 악기를 표시합니다(레거시 회원은 ‘전공 미기재’ 보조 표기). 상세에서는 거주지 주소를 계속 확인할 수 있습니다.
