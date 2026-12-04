@@ -1323,18 +1323,15 @@
       '<div class="form-section" style="margin-top:0;padding-top:0;border-top:0">' +
         '<h3><span class="num">1</span>신청자 정보</h3>' +
         '<p class="hint">학부모님이 신청하시는 경우 학생 정보를 적어주세요.</p>' +
+        '<div class="field"><label for="rq-name">이름' + req() + '</label><input class="input" id="rq-name" name="name" data-label="이름" required placeholder="신청자 이름" /></div>' +
         '<div class="grid-2">' +
-          '<div class="field"><label for="rq-name">이름' + req() + '</label><input class="input" id="rq-name" name="name" data-label="이름" required placeholder="신청자 이름" /></div>' +
           '<div class="field"><label>성별' + req() + '</label><div class="check-row" data-label="성별" data-required-group="gender">' +
             '<label class="check"><input type="radio" name="gender" value="남자" required />남자</label>' +
             '<label class="check"><input type="radio" name="gender" value="여자" />여자</label></div><span class="err">성별을 선택해주세요.</span></div>' +
-        '</div>' +
-        '<div class="grid-2">' +
           '<div class="field"><label for="rq-year">출생년도' + req() + '</label><select class="input" id="rq-year" name="birth" data-label="출생년도" required>' + yearOptions(new Date().getFullYear(), 1960) + '</select></div>' +
-          '<div class="field"><label for="rq-phone">휴대폰 번호' + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" placeholder="010-0000-0000" /></div>' +
         '</div>' +
         '<div class="grid-2">' +
-          '<div class="field"><label for="rq-tel">전화번호</label><input class="input" id="rq-tel" name="tel" inputmode="tel" placeholder="선택 입력" /></div>' +
+          '<div class="field"><label for="rq-phone">휴대폰 번호' + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" placeholder="010-0000-0000" /></div>' +
           '<div class="field"><label for="rq-kakao">카카오톡 아이디</label><input class="input" id="rq-kakao" name="kakaoId" data-label="카카오톡 아이디" autocomplete="off" placeholder="선택 입력 · 예: jenna_mom" /><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
         '</div>' +
         '<div class="grid-2">' +
