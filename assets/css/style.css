@@ -332,6 +332,8 @@ svg{width:1.1em;height:1.1em;flex:none}
   display:flex;flex-direction:column;text-align:left;font:inherit;color:inherit;width:100%;
 }
 .teacher-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:var(--violet-200)}
+.teacher-card-static:hover{transform:none;box-shadow:var(--shadow-sm);border-color:var(--line)}
+.teacher-card-static{cursor:default}
 .teacher-top{display:flex;align-items:center;gap:13px}
 .avatar-lg{
   width:56px;height:56px;border-radius:18px;display:grid;place-items:center;flex:none;

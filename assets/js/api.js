@@ -114,9 +114,9 @@ window.LNApi = (function () {
   }
 
   /* ---------- 조회 컬럼 ---------- */
-  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,teacher_type_code,career_code,school,major,graduation_year,lesson_student,lesson_style,hope_place,reg_date,instrument_name,is_verified,univ_school,grad_school,edu_etc';
-  const TEACHER_FULL_SELECT = TEACHER_LIST_SELECT + ',introduction';
-  const LESSON_LIST_SELECT = 'lesson_no,title,writer_masked,sido,sigungu,subject_code_1,subject_kind_code_1,subject_code_2,subject_kind_code_2,scholarship_code,comment_count,lesson_cnt,lesson_min,hope_day,reg_date,subject_names';
+  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,reg_date,instrument_name,is_verified';
+  const TEACHER_FULL_SELECT = TEACHER_LIST_SELECT;
+  const LESSON_LIST_SELECT = 'lesson_no,title,writer_masked,sido,sigungu,subject_code_1,subject_kind_code_1,subject_code_2,subject_kind_code_2,scholarship_code,comment_count,lesson_cnt,lesson_min,hope_day,reg_date';
   const LESSON_FULL_SELECT = LESSON_LIST_SELECT + ',hope_place,hope_place_etc,lesson_form,start_type,start_hour,end_type,end_hour,study_level,contact_time';
 
   /* ---------- PostgREST 필터식 ---------- */
@@ -131,21 +131,11 @@ window.LNApi = (function () {
   const exAnd = (items) => 'and(' + items.join(',') + ')';
   const topAnd = (items) => (items.length ? 'and=' + enc('(' + items.join(',') + ')') : '');
 
-  /* 실용음악피아노 판별: 자기소개·전공·학교 텍스트에 재즈/실용/CCM */
-  const PRACTICAL_TERMS = ['재즈', '실용', 'CCM'];
-  function practicalText() {
-    const items = [];
-    ['introduction', 'major', 'school'].forEach(function (f) {
-      PRACTICAL_TERMS.forEach(function (t) { items.push(ilike(f, t)); });
-    });
-    return exOr(items);
-  }
-
-  /* 과목 칩 → 필터식 배열 */
+  /* 과목·악기 필터식 (공개 뷰에는 자기소개·전공 텍스트가 없어 코드 기준으로만 매칭) */
   function subjectFilters(chip) {
     if (!chip) return [];
     if (chip === '클래식피아노') return [eq('subject_code_1', 1), 'subject_kind_code_1.lte.3'];
-    if (chip === '실용음악피아노') return [eq('subject_code_1', 1), exOr([inList('subject_kind_code_1', [4, 5, 6]), practicalText()])];
+    if (chip === '실용음악피아노') return [eq('subject_code_1', 1), inList('subject_kind_code_1', [4, 5, 6])];
     const code = { '클래식악기': 2, '국악': 3, '실용음악': 4, '음악이론': 5 }[chip];
     if (!code) return [];
     return [exOr([eq('subject_code_1', code), eq('subject_code_2', code)])];
@@ -154,11 +144,11 @@ window.LNApi = (function () {
   /* 악기 → 필터식 배열 (과목1/과목2 어느 쪽이든) */
   function instrumentFilters(name) {
     if (!name) return [];
-    if (name === '칼림바') return [exOr([ilike('instrument_name', '칼림바'), ilike('introduction', '칼림바'), ilike('major', '칼림바')])];
+    if (name === '칼림바') return [ilike('instrument_name', '칼림바')];
     if (name === '실용음악피아노') return subjectFilters('실용음악피아노');
     if (name === '클래식피아노' || name === '피아노') return subjectFilters('클래식피아노');
     const c = codesFor(name);
-    if (!c) return [exOr([ilike('introduction', name), ilike('major', name), ilike('instrument_name', name)])];
+    if (!c) return [ilike('instrument_name', name)];
     return [exOr([
       exAnd([eq('subject_code_1', c.s), eq('subject_kind_code_1', c.k)]),
       exAnd([eq('subject_code_2', c.s), eq('subject_kind_code_2', c.k)]),
@@ -200,17 +190,6 @@ window.LNApi = (function () {
       date: fmtDate(r.reg_date),
       sido: r.sido || '',
       gu: r.sigungu || '',
-      career: r.career_code,
-      teacherType: r.teacher_type_code,
-      school: r.school || '',
-      major: r.major || '',
-      graduation: r.graduation_year || '',
-      univSchool: r.univ_school || '',
-      gradSchool: r.grad_school || '',
-      eduEtc: r.edu_etc || '',
-      students: r.lesson_student || '',
-      style: r.lesson_style || '',
-      hopePlace: r.hope_place || '',
       verified: r.is_verified === true,
       raw: r,
     };
@@ -249,7 +228,7 @@ window.LNApi = (function () {
     TEACHER_LIST_SELECT: TEACHER_LIST_SELECT, TEACHER_FULL_SELECT: TEACHER_FULL_SELECT,
     LESSON_LIST_SELECT: LESSON_LIST_SELECT, LESSON_FULL_SELECT: LESSON_FULL_SELECT,
     clean: clean, ilike: ilike, eq: eq, inList: inList, topAnd: topAnd, exOr: exOr, exAnd: exAnd,
-    subjectFilters: subjectFilters, instrumentFilters: instrumentFilters, practicalText: practicalText,
+    subjectFilters: subjectFilters, instrumentFilters: instrumentFilters,
     teacherFromRow: teacherFromRow, lessonFromRow: lessonFromRow, fmtDate: fmtDate, parseNames: parseNames,
   };
 })();
