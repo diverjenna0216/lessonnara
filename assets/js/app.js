@@ -758,7 +758,6 @@
           '</div>' +
           '<div class="prose" style="margin-top:22px"><h3 style="font-size:16px;font-weight:800;margin-bottom:8px">레슨 신청 전에 알려드려요</h3>' +
             '<p>· 첫 달 레슨비부터 선생님께 직접 드리면 됩니다.</p>' +
-            '<p>· 선생님이 만족스럽지 못한 경우 새로운 선생님을 배정해 드립니다.</p>' +
             '<p>· 레슨비 외 입회비 등 추가 비용은 발생하지 않습니다.</p>' +
           '</div>' +
           '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px">' +
