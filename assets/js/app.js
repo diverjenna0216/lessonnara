@@ -123,7 +123,7 @@
     { label: '레슨안내', links: [['과목안내 및 레슨비', '#/fees'], ['레슨가능지역', '#/areas']] },
     { label: '사용안내', links: [['선생님안내', '#/guide/teacher'], ['학생안내', '#/guide/student'], ['연결절차', '#/process']] },
     { label: '레슨신청', links: [['레슨신청 (학생·학부모)', '#/request'], ['선생님 등록', '#/teacher-register'], ['새로 들어온 레슨', '#/lessons']] },
-    { label: '선생님 찾기', links: [], href: '#/teachers' },
+    { label: '레슨나라선생님', links: [], href: '#/teachers' },
     { label: '고객지원', links: [['공지사항', '#/notices'], ['질문과답변', '#/qna'], ['이용후기', '#/reviews'], ['자주 묻는 질문', '#/faq'], ['광고 및 제휴문의', '#/contact'], ['악기구입안내', '#/instruments'], ['지사개설안내', '#/governor']] },
     { label: '레슨나라', links: [['인사말', '#/about'], ['레슨나라 약속', '#/promise'], ['뮤직쉐프', '#/musicchef']] },
   ];
@@ -171,11 +171,8 @@
       );
     }).join('');
 
-    const auth = S.user
-      ? '<div class="user-chip"><span class="avatar">' + esc((S.user.name || '나').slice(0, 1)) + '</span><span>' + esc(S.user.name) + '님</span></div>' +
-        '<button class="text-btn" data-action="logout">로그아웃</button>'
-      : '<button class="text-btn" data-action="open-login">로그인</button>' +
-        '<button class="text-btn" data-action="open-join">회원가입</button>';
+    /* 일반 방문자 로그인·회원가입 UI는 두지 않습니다. (관리자는 푸터의 ‘관리자’ 링크/#/admin) */
+    const auth = '';
 
     headerEl.innerHTML =
       '<header class="site-header"><div class="container header-inner">' +
@@ -198,7 +195,7 @@
       { href: '#/home', label: '홈', icon: ICON.home, on: path === '#/home' || path === '#/' || path === '' },
       { href: '#/request', label: '레슨신청', icon: ICON.doc, on: path === '#/request' },
       { href: '#/lessons', label: '새 레슨', icon: ICON.bell, on: path === '#/lessons' || /^#\/lesson\//.test(path) },
-      { href: '#/teachers', label: '선생님', icon: ICON.users, on: path === '#/teachers' },
+      { href: '#/teachers', label: '레슨나라선생님', icon: ICON.users, on: path === '#/teachers' },
     ];
     bottomEl.innerHTML = '<div class="bottom-nav-inner">' + items.map((it) => (
       '<a class="bottom-link' + (it.on ? ' active' : '') + '" href="' + it.href + '"' + (it.on ? ' aria-current="page"' : '') + '>' + it.icon + '<span>' + it.label + '</span></a>'
@@ -224,7 +221,7 @@
             '<a href="#/fees">과목안내 및 레슨비</a><a href="#/areas">레슨가능지역</a><a href="#/process">연결절차</a>' +
           '</div>' +
           '<div class="footer-col"><h4>레슨신청</h4>' +
-            '<a href="#/request">레슨신청</a><a href="#/teacher-register">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">선생님 찾기</a>' +
+            '<a href="#/request">레슨신청</a><a href="#/teacher-register">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">레슨나라선생님</a>' +
           '</div>' +
           '<div class="footer-col"><h4>고객지원</h4>' +
             '<a href="#/notices">공지사항</a><a href="#/qna">질문과답변</a><a href="#/reviews">이용후기</a><a href="#/contact">광고 및 제휴문의</a><a href="#/governor">지사개설안내</a><a href="#/sitemap">사이트맵</a>' +
@@ -235,7 +232,7 @@
           '<span>사업자등록번호 <b>' + esc(c.bizNo) + '</b></span><span>카카오톡 아이디 <b>' + esc(c.kakaoId) + '</b></span>' +
           '<span>이메일 <b>' + esc(c.email) + '</b></span></div>' +
           '<div class="biz" style="margin-top:6px"><span>상담시간 <b>' + esc(c.hours) + '</b> (' + esc(c.hoursNote) + ')</span></div>' +
-          '<div style="margin-top:10px;color:#7c7099">© ' + new Date().getFullYear() + ' 레슨나라. 리뉴얼 프로토타입.</div>' +
+          '<div class="footer-legal">© ' + new Date().getFullYear() + ' 레슨나라. 리뉴얼 프로토타입. <a class="footer-admin-link" href="#/admin">관리자</a></div>' +
         '</div>' +
       '</div></footer>';
   }
@@ -266,11 +263,7 @@
             '<a href="#/home">홈' + ICON.chevron + '</a><a href="#/sitemap">사이트맵' + ICON.chevron + '</a><a href="#/terms">선생님 이용약관' + ICON.chevron + '</a>' +
           '</div>' +
         '</div>' +
-        '<div class="drawer-foot">' +
-          (S.user
-            ? '<div class="user-chip" style="justify-content:center"><span class="avatar">' + esc((S.user.name || '나').slice(0, 1)) + '</span>' + esc(S.user.name) + '님</div><button class="btn btn-ghost btn-block" data-action="logout">로그아웃</button>'
-            : '<button class="btn btn-ghost btn-block" data-action="open-login">로그인</button><button class="btn btn-primary btn-block" data-action="open-join">회원가입</button>') +
-        '</div>' +
+
       '</div>';
     document.body.appendChild(drawerEl);
     document.body.classList.add('no-scroll');
@@ -350,15 +343,15 @@
 
   function teacherCard(t, i) {
     const name = D.maskName(t.name);
-    return '<button class="teacher-card" data-action="teacher-modal" data-id="' + t.id + '" type="button">' +
+    return '<article class="teacher-card teacher-card-static">' +
       '<span class="teacher-top">' +
         '<span class="avatar-lg ' + (t.gender === 'M' ? 'm' : 'f') + '">' + esc(name.slice(0, 1)) + '</span>' +
         '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (t.verified ? regBadge('전공 인증', 'sm') : '') + '</span>' +
         '<span class="teacher-meta">' + esc(t.subject) + ' · ' + (t.gender === 'M' ? '남자' : '여자') + ' 선생님</span></span>' +
       '</span>' +
       '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(areaLabel(t)) + '</span>' +
-      '<span class="teacher-foot"><span class="date">등록 ' + esc(t.date) + '</span><span class="go">프로필 보기' + ICON.chevron + '</span></span>' +
-    '</button>';
+      '<span class="teacher-foot"><span class="date">등록 ' + esc(t.date) + '</span></span>' +
+    '</article>';
   }
 
   function subjectIcon(key) {
@@ -448,7 +441,7 @@
 
     const teacherSection =
       '<section class="section" style="background:linear-gradient(180deg,#fff,#f8f5ff)"><div class="container">' +
-        '<div class="section-head"><div class="head-text"><span class="eyebrow">선생님 찾기</span>' +
+        '<div class="section-head"><div class="head-text"><span class="eyebrow">레슨나라선생님</span>' +
           '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>남자 선생님 <span id="home-count-m">–</span>명 · 여자 선생님 <span id="home-count-f">–</span>명의 최근 등록 프로필입니다.</p></div>' +
           '<a class="link-more" href="#/teachers">전체 선생님' + ICON.arrow + '</a></div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">' +
@@ -622,13 +615,14 @@
             first.rows.map((r, i) => '<option value="' + i + '">' + esc(r.dur) + '</option>').join('') +
           '</select></div>' +
           '<div class="field" style="margin-top:0"><label for="calc-count">레슨 횟수</label><select id="calc-count" class="input">' +
-            '<option value="m4">월 4회</option><option value="m8">월 8회</option>' +
+            '<option value="m4">월 4회</option><option value="m8">월 8회</option><option value="consult">월 8회 이상 (협의)</option>' +
           '</select></div>' +
         '</div>' +
         '<div id="calc-result" style="margin-top:18px;background:var(--violet-50);border:1px solid #e8e0ff;border-radius:14px;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
           '<div><span style="font-size:12.5px;color:var(--muted);display:block">예상 월 레슨비</span><b id="calc-price" style="font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--violet-800)">' + esc(first.rows[0].m4) + '</b></div>' +
           '<span class="pill pill-mint">학부모 수수료 0원</span>' +
         '</div>' +
+        '<p id="calc-consult-note" style="display:none;font-size:12.5px;color:var(--violet-700);font-weight:700;margin-top:10px;line-height:1.7">월 8회 이상은 선생님·경력에 따라 별도 조율됩니다. <a href="#/request" style="text-decoration:underline">레슨신청</a> 또는 15분 무료 방문상담으로 정확한 금액을 안내받으세요.</p>' +
         '<p style="font-size:12px;color:var(--muted);margin-top:10px">실제 금액은 선생님의 레슨 경력과 학력, 레슨 성격(취미/입시)에 따라 조정될 수 있습니다. 시작 전 15분 무료 방문상담 후 결정하실 수 있어요.</p>' +
       '</div>';
 
@@ -657,18 +651,23 @@
     const time = document.getElementById('calc-time');
     const count = document.getElementById('calc-count');
     const out = document.getElementById('calc-price');
+    const note = document.getElementById('calc-consult-note');
     if (!sub || !time || !count || !out) return;
     const group = () => D.fees.find((x) => x.key === sub.value) || D.fees[0];
     const update = () => {
       const g = group();
       const row = g.rows[Number(time.value)] || g.rows[0];
-      out.textContent = count.value === 'm8' ? (row.m8 || row.m4) : row.m4;
+      const consult = count.value === 'consult';
+      out.textContent = consult ? '협의 (선생님·경력에 따라 별도 조율)' : (count.value === 'm8' ? (row.m8 || row.m4) : row.m4);
+      out.style.fontSize = consult ? '16.5px' : '24px';
+      out.style.lineHeight = '1.35';
+      if (note) note.style.display = consult ? 'block' : 'none';
     };
     const renderTimes = () => {
       const g = group();
       const m8 = g.rows.some((r) => !!r.m8);
       time.innerHTML = g.rows.map((r, i) => '<option value="' + i + '">' + esc(r.dur) + '</option>').join('');
-      count.innerHTML = '<option value="m4">월 4회</option>' + (m8 ? '<option value="m8">월 8회</option>' : '');
+      count.innerHTML = '<option value="m4">월 4회</option>' + (m8 ? '<option value="m8">월 8회</option>' : '') + '<option value="consult">월 8회 이상 (협의)</option>';
       update();
     };
     sub.addEventListener('change', renderTimes);
@@ -850,7 +849,7 @@
       '상담 후 레슨이 시작되면 첫 달 레슨비의 50%는 회사가 선생님께 입금해 드리며, 만약 첫 달 레슨비를 학부모님으로부터 직접 받았을 경우 24시간 이내 회사로 50% 입금해주세요.',
       '두 번째 달부터 선생님이 학생에게 직접 수업료를 받으며, 이후 선생님의 귀책사유 등으로 학생에게 손해를 끼친 경우는 레슨비를 학생에게 환급해 줄 의무가 있습니다. 때에 따라 회사의 이미지 등 손실을 입힐 경우 회사는 선생님에게 손해배상을 청구할 수 있습니다.',
     ];
-    const html = pageHead('선생님 이용약관 · 개인정보 안내', '선생님 회원가입과 레슨 연결에 적용되는 안내입니다.', [['고객지원'], ['선생님 이용약관']]) +
+    const html = pageHead('선생님 이용약관 · 개인정보 안내', '선생님 등록과 레슨 연결에 적용되는 안내입니다.', [['고객지원'], ['선생님 이용약관']]) +
       '<div class="page-body"><div class="container narrow"><div class="form-card">' +
         '<ol style="counter-reset:none;display:grid;gap:14px;list-style:none">' +
           items.map((t, i) => '<li style="display:flex;gap:12px"><span class="num" style="width:26px;height:26px;border-radius:9px;background:var(--violet-100);color:var(--violet-700);font-size:12px;font-weight:800;display:grid;place-items:center;flex:none">' + (i + 1) + '</span><span class="prose" style="font-size:14px">' + esc(t) + '</span></li>').join('') +
@@ -1168,7 +1167,7 @@
     if (q.sido) teacherState.sido = q.sido;
     if (q.gu) teacherState.gu = q.gu;
     if (q.subject) teacherState.subject = q.subject;
-    const html = pageHead('선생님 찾기', '남자 선생님과 여자 선생님을 과목·지역으로 찾아보세요. 등록된 프로필을 확인하고 레슨을 문의할 수 있습니다.', [['레슨신청'], ['선생님 찾기']]) +
+    const html = pageHead('레슨나라선생님', '남자 선생님과 여자 선생님을 과목·지역으로 찾아보세요. 전공 인증 배지와 레슨 가능 지역을 확인할 수 있습니다.', [['레슨신청'], ['레슨나라선생님']]) +
       '<div class="page-body"><div class="container">' +
         '<div class="tabs-row">' +
           '<div class="tabs" role="tablist" aria-label="선생님 성별">' +
@@ -1200,7 +1199,7 @@
         '<p style="font-size:12px;color:var(--muted);margin-top:14px;line-height:1.7">선생님 보호를 위해 공개 프로필에는 이름을 ‘최OO’처럼 마스킹하고, 거주지 주소 대신 <b>방문 레슨이 가능한 시·도·구·군</b>만 표시합니다.</p>' +
       '</div></div>';
 
-    return { title: '선생님 찾기 — 레슨나라', html: html, after: initTeachers };
+    return { title: '레슨나라선생님 — 레슨나라', html: html, after: initTeachers };
   }
 
   function filterTeachers() {
@@ -1328,62 +1327,6 @@
       }
       renderTeacherList();
     });
-  }
-
-  function openTeacherModal(id) {
-    const paint = (t, intro) => {
-      const name = D.maskName(t.name);
-      const areas = areaChips(t);
-      const rows = [
-        ['과목 분류', esc(t.subjectGroup || t.subject)],
-        ['세부 악기', esc(t.subject)],
-        ['레슨 경력', esc(API.label(API.CAREER, t.career) || '미입력')],
-        ['선생님 분류', esc(API.label(API.TEACHER_TYPE, t.teacherType) || '미입력')],
-        ['학력', esc([t.school, t.major, t.graduation ? t.graduation + '년' : ''].filter(Boolean).join(' · ') || '미입력')],
-        ['레슨 가능 대상', esc(t.students || '미입력')],
-        ['레슨 형태', esc(t.style || '미입력')],
-        ['희망 레슨장소', esc(t.hopePlace || '미입력')],
-        ['프로필 번호', t.id],
-        ['등록일', esc(t.date)],
-      ].map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('');
-      openModal(
-        '<div class="modal-head"><div><h2>선생님 프로필</h2><p>프로필 번호 ' + t.id + '</p></div><button class="modal-close" data-modal-close aria-label="닫기">' + ICON.close + '</button></div>' +
-        '<div class="modal-body">' +
-          '<div class="profile-hero">' +
-            '<span class="avatar-lg ' + (t.gender === 'M' ? 'm' : 'f') + '">' + esc(name.slice(0, 1)) + '</span>' +
-            '<div><h3>' + esc(name) + ' 선생님</h3><div class="meta">' + esc(t.subject) + ' · ' + (t.gender === 'M' ? '남자' : '여자') + ' 선생님</div>' +
-            '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill pill-mint">' + ICON.shield + '레슨 매니저 확인</span></div></div>' +
-          '</div>' +
-          '<div class="profile-block"><h4>레슨 가능 지역</h4><div class="area-chips">' + (areas.length ? areas.map((a) => '<span>' + esc(a) + '</span>').join('') : '<span>지역 협의</span>') + '</div>' +
-          '<p style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.65">표시된 지역은 선생님이 <b>방문 레슨이 가능한 곳</b>입니다. 거주지(집 주소)와 상세 주소는 공개하지 않습니다.</p></div>' +
-          '<div class="profile-block"><h4>등록 정보</h4><dl class="kv">' + rows + '</dl></div>' +
-          '<div class="profile-block"><h4>선생님 소개</h4>' +
-            (intro ? '<p style="white-space:pre-line;font-size:13.5px;line-height:1.75;color:var(--ink-2)">' + esc(intro) + '</p>'
-                   : '<div class="thread-empty">등록된 소개글이 없습니다. 상세 경력은 레슨 매니저가 확인 후 안내드립니다.</div>') +
-          '</div>' +
-        '</div>' +
-        '<div class="modal-foot"><button class="btn btn-primary" data-action="kakao">' + ICON.chat + '이 선생님 문의</button><a class="btn btn-ghost" href="#/request" data-modal-close>레슨 신청</a></div>',
-        { label: name + ' 선생님 프로필' }
-      );
-    };
-
-    const cached = teacherLive.rows.filter((x) => String(x.id) === String(id))[0];
-    if (!API || !API.select) {
-      const local = D.teachers.filter((x) => String(x.id) === String(id))[0];
-      if (local) paint(local, '');
-      return;
-    }
-    openModal('<div class="modal-body"><div class="list-loading">프로필을 불러오는 중…</div></div>', { label: '선생님 프로필' });
-    API.select('public_teachers_view', { select: API.TEACHER_FULL_SELECT, filter: 'teacher_no=eq.' + Number(id), limit: 1 })
-      .then((res) => {
-        if (!res.rows.length) { toast('프로필을 찾을 수 없습니다.'); closeModal(); return; }
-        const row = res.rows[0];
-        paint(API.teacherFromRow(row, D), row.introduction || '');
-      })
-      .catch(() => {
-        if (cached) paint(cached, '');
-        else { toast('프로필을 불러오지 못했습니다.'); closeModal(); }
-      });
   }
 
   /* =========================================================
@@ -1591,13 +1534,92 @@
     });
     return out;
   }
+  /* 선생님 등록 — 과목(대분류) → 세부 전공 악기 2단 선택 */
+  const SUBJECT_GROUPS = [['1', '피아노'], ['2', '클래식악기'], ['3', '국악'], ['4', '실용음악'], ['5', '음악이론']];
+  function subjectGroupOptions(selected) {
+    return '<option value="">선택</option>' + SUBJECT_GROUPS.map((g) => '<option value="' + g[0] + '"' + (g[0] === String(selected) ? ' selected' : '') + '>' + esc(g[1]) + '</option>').join('');
+  }
+  /* 피아노는 등록 선택지를 3개로 단순화(기존 코드: 1 반주·2 오르간·3 피아노·4 실용·5 재즈·6 CCM) */
+  const PIANO_CHOICES = [
+    { code: 3, label: '클래식피아노' },
+    { code: 4, label: '실용음악피아노 (재즈)' },
+    { code: 2, label: '오르간' },
+  ];
+  function kindLabelByCode(group, code) {
+    if (Number(group) === 1) {
+      const hit = PIANO_CHOICES.filter((c) => c.code === Number(code))[0];
+      if (hit) return hit.label;
+      return API.kindLabel(1, code) || '';
+    }
+    return API.kindLabel(Number(group), Number(code)) || '';
+  }
+  function kindOptionsByGroup(group, selected) {
+    if (!group) return '<option value="">과목을 먼저 선택</option>';
+    if (Number(group) === 1) {
+      return '<option value="">세부 악기 선택</option>' + PIANO_CHOICES.map((c) =>
+        '<option value="' + c.code + '"' + (String(c.code) === String(selected) ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('');
+    }
+    return '<option value="">세부 악기 선택</option>' + Object.keys(API.KIND[group] || {}).map((k) => {
+      const label = API.KIND[group][k];
+      return '<option value="' + k + '"' + (String(k) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+  }
   function req(label) { return '<span class="req">*</span>'; }
+
+  /* ---------- 우편번호 검색 (카카오/다음 Postcode — 모달 안 embed, 팝업 차단 없음) ---------- */
+  let postcodePromise = null;
+  const POSTCODE_SRC = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+  function loadPostcode() {
+    if (window.daum && window.daum.Postcode) return Promise.resolve();
+    if (postcodePromise) return postcodePromise;
+    postcodePromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = POSTCODE_SRC;
+      s.async = true;
+      s.onload = () => { (window.daum && window.daum.Postcode) ? resolve() : reject(new Error('no-daum')); };
+      s.onerror = () => reject(new Error('script-error'));
+      document.head.appendChild(s);
+    });
+    return postcodePromise;
+  }
+  function openPostcode() {
+    openModal(
+      '<div class="modal-head"><div><h2>우편번호 검색</h2><p>도로명·지번 주소로 찾으면 주소가 자동으로 입력됩니다.</p></div><button class="modal-close" data-modal-close aria-label="닫기">' + ICON.close + '</button></div>' +
+      '<div class="modal-body">' +
+        '<div class="postcode-body" id="postcode-embed"><div class="postcode-loading">주소 검색을 불러오는 중…</div></div>' +
+        '<p class="postcode-foot">카카오(다음) 우편번호 서비스 · 선택 후 상세주소(동·호수)를 입력해 주세요.</p>' +
+      '</div>',
+      { label: '우편번호 검색', wide: true }
+    );
+    const box = document.getElementById('postcode-embed');
+    loadPostcode().then(() => {
+      if (!box) return;
+      box.innerHTML = '';
+      new window.daum.Postcode({
+        width: '100%',
+        height: '100%',
+        oncomplete: function (data) {
+          const zip = document.getElementById('rq-zip');
+          const base = document.getElementById('rq-addr2');
+          const detail = document.getElementById('rq-addr3');
+          if (zip) { zip.value = data.zonecode || ''; setFieldError(zip, false); }
+          if (base) { base.value = data.roadAddress || data.jibunAddress || data.address || ''; setFieldError(base, false); }
+          closeModal();
+          setTimeout(() => {
+            if (detail) { detail.focus({ preventScroll: true }); detail.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          }, 240);
+        },
+      }).embed(box);
+    }).catch(() => {
+      if (box) box.innerHTML = '<div class="postcode-error">주소 검색을 불러오지 못했습니다.<br>잠시 후 다시 시도하거나 우편번호·주소를 직접 입력해 주세요.</div>';
+    });
+  }
 
   function pageRequest() {
     const html = pageHead('레슨신청 (학생·학부모)', '간단하게 레슨 정보를 입력하신 후 신청하기를 눌러주세요. 레슨 매니저가 연락드려 더 자세한 상담 및 신청을 도와드립니다.', [['레슨신청'], ['레슨신청 (학생·학부모)']]) +
       '<div class="page-body"><div class="container">' +
         '<div class="layout-side">' +
-          '<aside class="side-nav"><p class="side-title">레슨신청</p><a href="#/request" class="active">레슨신청</a><a href="#/teacher-register">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">선생님 찾기</a></aside>' +
+          '<aside class="side-nav"><p class="side-title">레슨신청</p><a href="#/request" class="active">레슨신청</a><a href="#/teacher-register">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">레슨나라선생님</a></aside>' +
           '<div id="request-wrap">' + requestForm() + '</div>' +
         '</div>' +
       '</div></div>';
@@ -1621,11 +1643,16 @@
           '<div class="field"><label for="rq-phone">휴대폰 번호' + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" placeholder="010-0000-0000" /></div>' +
           '<div class="field"><label for="rq-kakao">카카오톡 아이디</label><input class="input" id="rq-kakao" name="kakaoId" data-label="카카오톡 아이디" autocomplete="off" placeholder="선택 입력 · 예: jenna_mom" /><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
         '</div>' +
-        '<div class="grid-2">' +
-          '<div class="field"><label for="rq-zip">주소' + req() + '</label><input class="input" id="rq-zip" name="zip" data-label="주소" required placeholder="우편번호" style="max-width:160px" /></div>' +
-          '<div class="field"><label for="rq-addr2">&nbsp;</label><input class="input" id="rq-addr2" name="addr2" placeholder="도로명 주소" /></div>' +
+        '<div class="field">' +
+          '<label for="rq-zip">주소' + req() + '</label>' +
+          '<div class="zip-row">' +
+            '<input class="input" id="rq-zip" name="zip" data-label="주소" required inputmode="numeric" placeholder="우편번호" />' +
+            '<button class="btn btn-soft btn-sm" type="button" data-action="postcode-open">' + ICON.pin + '우편번호 검색</button>' +
+          '</div>' +
+          '<input class="input" id="rq-addr2" name="addr2" data-label="도로명 주소" required placeholder="도로명 주소" style="margin-top:8px" />' +
+          '<input class="input" id="rq-addr3" name="addr3" placeholder="상세주소 (동·호수)" style="margin-top:8px" />' +
+          '<p class="field-help">‘우편번호 검색’을 누르면 주소 검색창이 열리고, 선택하면 우편번호와 기본주소가 자동 입력됩니다. 검색이 안 되면 직접 입력해도 됩니다.</p>' +
         '</div>' +
-        '<div class="field"><label for="rq-addr3">나머지 주소</label><input class="input" id="rq-addr3" name="addr3" placeholder="동·호수" /></div>' +
         '<div class="field"><label for="rq-email">이메일주소</label><input class="input" id="rq-email" name="email" type="email" placeholder="name@example.com" /></div>' +
       '</div>' +
 
@@ -1782,7 +1809,7 @@
     const html = pageHead('선생님 등록', '이름·연락처·과목·지역만 있으면 1분 만에 등록됩니다. 전공 인증은 등록 후 원할 때 선택하세요.', [['레슨신청'], ['선생님 등록']]) +
       '<div class="page-body"><div class="container">' +
         '<div class="layout-side">' +
-          '<aside class="side-nav"><p class="side-title">레슨신청</p><a href="#/request">레슨신청</a><a href="#/teacher-register" class="active">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">선생님 찾기</a></aside>' +
+          '<aside class="side-nav"><p class="side-title">레슨신청</p><a href="#/request">레슨신청</a><a href="#/teacher-register" class="active">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">레슨나라선생님</a></aside>' +
           '<div id="register-wrap">' + regBanner(1) + regResumeBar() + teacherQuickForm() + '</div>' +
         '</div>' +
       '</div></div>';
@@ -1802,15 +1829,25 @@
       '</ul></div>' +
       '<div class="grid-2">' +
         '<div class="field"><label for="tr-name">활동명 (또는 이름)' + req() + '</label><input class="input" id="tr-name" name="name" data-label="활동명" required placeholder="예: 김하늘" /><span class="err">활동명을 입력해주세요.</span><p class="field-help" data-role="name-mask">공개 프로필에는 ‘최OO’ 선생님처럼 마스킹되어 표시됩니다.</p></div>' +
-        '<div class="field"><label for="tr-subject">레슨 과목' + req() + '</label><select class="input" id="tr-subject" name="subject" data-label="레슨 과목" required>' + instrumentOptions() + '</select><span class="err">레슨 과목을 선택해주세요.</span></div>' +
+        '<div class="field"><label for="tr-subject">과목' + req() + '</label><select class="input" id="tr-subject" name="subjectGroup" data-label="과목" required>' + subjectGroupOptions('') + '</select><span class="err">과목을 선택해주세요.</span></div>' +
       '</div>' +
+      '<div class="field"><label for="tr-kind">세부 전공 악기' + req() + '</label><select class="input" id="tr-kind" name="instrument" data-label="세부 전공 악기" required>' + kindOptionsByGroup('', '') + '</select><span class="err">세부 전공 악기를 선택해주세요.</span><p class="field-help"><strong>바이올린·첼로·플루트·리코더·칼림바·오카리나</strong>처럼 실제 레슨 악기를 골라주세요. 관리자 검색과 레슨 매칭이 이 악기로 바로 이루어집니다.</p></div>' +
       '<div class="grid-2">' +
         '<div class="field"><label>성별' + req() + '</label><div class="check-row" data-required-group="tr-gender">' +
           '<label class="check"><input type="radio" name="gender" value="남자" required />남자</label>' +
-          '<label class="check"><input type="radio" name="gender" value="여자" />여자</label></div><span class="err">성별을 선택해주세요.</span><p class="field-help">선생님 찾기의 남자/여자 선생님 목록에 표시됩니다.</p></div>' +
+          '<label class="check"><input type="radio" name="gender" value="여자" />여자</label></div><span class="err">성별을 선택해주세요.</span><p class="field-help">레슨나라선생님 목록에 표시됩니다.</p></div>' +
         '<div class="field"><label for="tr-career">레슨 경력</label><select class="input" id="tr-career" name="career"><option value="">선택 (나중에 입력 가능)</option>' +
           [1, 2, 3, 4, 5, 6, 7, 8].map((n) => '<option value="' + n + '">' + (n === 1 ? '1년 이하' : n + '년 이상') + '</option>').join('') +
         '</select><p class="field-help">경력을 선택하면 프로필에 표시됩니다.</p></div>' +
+      '</div>' +
+      '<div class="grid-2">' +
+        '<div class="field"><label for="tr-edu">학력 구분' + req() + '</label><select class="input" id="tr-edu" name="teacherType" data-label="학력 구분" required><option value="">선택</option><option value="1">대학생</option><option value="2">대학졸업</option><option value="3">대학원생</option><option value="4">대학원졸업</option><option value="5">기타</option></select><span class="err">학력 구분을 선택해주세요.</span><p class="field-help">관리자 검색의 ‘학력·구분’ 필터에 그대로 반영됩니다.</p></div>' +
+        '<div class="field"><label for="tr-school">대학교' + req() + '</label><input class="input" id="tr-school" name="school" data-label="대학교" required maxlength="60" placeholder="예: 한국예술종합학교" /><span class="err">대학교를 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
+      '</div>' +
+      '<div class="field" id="tr-edu-etc-field" hidden><label for="tr-edu-etc">학력 구분 직접 입력' + req() + '</label><input class="input" id="tr-edu-etc" name="eduEtc" maxlength="40" data-label="학력 구분 직접 입력" placeholder="예: 유학·평생교육원 수료" /><span class="err">학력 구분을 입력해주세요.</span></div>' +
+      '<div class="grid-2">' +
+        '<div class="field"><label for="tr-grad">대학원' + req() + '</label><input class="input" id="tr-grad" name="gradSchool" data-label="대학원" required maxlength="60" placeholder="예: 동 대학원 음악학과" /><span class="err">대학원을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
+        '<div class="field"><label for="tr-major">전공' + req() + '</label><input class="input" id="tr-major" name="major" data-label="전공" required maxlength="60" placeholder="예: 바이올린" /><span class="err">전공을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
       '</div>' +
       '<div class="grid-2">' +
         '<div class="field"><label for="tr-phone">휴대폰 번호' + req() + '</label><input class="input" id="tr-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span><p class="field-help">레슨 연결 안내에만 사용하고, 사이트에는 공개되지 않아요.</p></div>' +
@@ -1881,7 +1918,7 @@
         '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(groupsLabel(groups, { full: true })) + '</span>' +
         (app.intro ? '<span class="teacher-intro">' + esc(app.intro) + '</span>' : '') +
         (state === 'pending' ? '' : '<span class="reg-badge-slot">' + ICON.badge + '전공 인증을 신청하면 이 자리에 배지가 표시됩니다</span>') +
-        '<span class="teacher-foot"><span class="date">오늘 등록</span><span class="go">프로필 보기' + ICON.chevron + '</span></span>' +
+        '<span class="teacher-foot"><span class="date">오늘 등록</span></span>' +
       '</div>' +
       '<div class="reg-later" style="margin-top:12px"><b>이렇게 보여요</b><p>이름은 <strong>‘' + esc(name) + '’</strong>으로 마스킹되고, 상세 거주 지역(집 주소)은 공개되지 않아요. 주소 대신 고른 <strong>방문 레슨 가능 구·군</strong>만 표시됩니다.</p></div>' +      '<div class="reg-later" style="margin-top:12px"><b>전공 인증 배지란?</b><p>졸업·재학 사실이나 전공을 확인한 선생님에게만 붙는 배지예요. 서류 1장, 학교 웹메일, 영상 링크, 카카오톡 중 편한 방법 하나로 신청할 수 있습니다.</p></div>' +
     '</div>';
@@ -1902,7 +1939,7 @@
       '<div class="reg-done">' +
         '<span class="reg-done-ic">' + ICON.checkCircle + '</span>' +
         '<div><b>간편 등록 완료! 프로필이 등록되었습니다</b>' +
-          '<p>등록번호 <b style="color:var(--violet-800)">' + esc(app.id) + '</b> · 선생님 찾기 목록에 프로필이 바로 올라갑니다. 새로 들어온 레슨에 지원하려면 매니저에게 레슨번호를 알려주세요.</p>' +
+          '<p>등록번호 <b style="color:var(--violet-800)">' + esc(app.id) + '</b> · 레슨나라선생님 목록에 프로필이 바로 올라갑니다. 새로 들어온 레슨에 지원하려면 매니저에게 레슨번호를 알려주세요.</p>' +
           '<div class="reg-summary">' +
             '<span><b>공개 표시명</b>' + esc(D.maskName(app.name)) + '</span>' +
             '<span><b>과목</b>' + esc(app.subject) + '</span>' +
@@ -2184,8 +2221,10 @@
         toast('방문 레슨 가능 지역을 하나 이상 선택해주세요.');
         return;
       }
-      const codes = API.codesFor(data.subject);
-      if (!codes) { toast('레슨 과목을 다시 선택해주세요.'); return; }
+      const subj = Number(data.subjectGroup);
+      const kindNo = Number(data.instrument);
+      const kindName = kindLabelByCode(subj, kindNo);
+      if (!subj || !kindName) { toast('과목과 세부 전공 악기를 선택해주세요.'); return; }
       const gBtn = form.querySelector('button[type="submit"]');
       const gOld = gBtn ? gBtn.innerHTML : '';
       if (gBtn) { gBtn.disabled = true; gBtn.innerHTML = '등록 중…'; }
@@ -2196,12 +2235,17 @@
           p_sex: data.gender === '남자' ? 1 : 2,
           p_phone: phone,
           p_kakao: kakaoId,
-          p_subject: codes.s,
-          p_kind: codes.k,
-          p_instrument_name: data.subject,
+          p_subject: subj,
+          p_kind: kindNo,
+          p_instrument_name: kindName,
           p_career: data.career ? Number(data.career) : null,
           p_areas: areaSel.map((a) => ({ sido: a.sido, gu: a.gu || '' })),
           p_intro: data.intro,
+          p_teacher_type: data.teacherType ? Number(data.teacherType) : null,
+          p_school: (data.school || '').trim() || null,
+          p_major: (data.major || '').trim() || null,
+          p_grad_school: (data.gradSchool || '').trim() || null,
+          p_edu_etc: data.teacherType === '5' ? ((data.eduEtc || '').trim() || null) : null,
         });
       } catch (err) {
         if (gBtn) { gBtn.disabled = false; gBtn.innerHTML = gOld; }
@@ -2209,6 +2253,8 @@
         return;
       }
       const rec = Object.assign({ id: 'TR' + teacherNo, teacherNo: teacherNo, at: today(), verified: '' }, data, {
+        subject: kindName,
+        subjectGroup: API.SUBJECT[subj] || '',
         phone: phone,
         kakaoId: kakaoId,
         contactType: 'phone',
@@ -2280,22 +2326,6 @@
       save();
       toast('지원 댓글이 등록되었습니다.');
       render();
-    } else if (kind === 'login') {
-      const name = (data.loginId || '').trim();
-      S.user = { name: name, type: data.userType || 'student' };
-      save();
-      closeModal();
-      renderHeader();
-      render();
-      toast(name + '님, 환영합니다.');
-    } else if (kind === 'join') {
-      const name = (data.joinName || '').trim();
-      S.user = { name: name, type: data.joinType || 'student' };
-      save();
-      closeModal();
-      renderHeader();
-      render();
-      toast('회원가입이 완료되었습니다. ' + name + '님 환영합니다.');
     }
   }
 
@@ -2330,71 +2360,25 @@
       const panel = document.getElementById('verify-panel');
       if (panel) panel.innerHTML = verifyPanel(cb.value);
     }
+    if (cb.id === 'tr-subject') {
+      const k = document.getElementById('tr-kind');
+      if (k) { k.innerHTML = kindOptionsByGroup(cb.value, ''); setFieldError(k, false); }
+    }
+    if (cb.id === 'tr-edu') {
+      const wrap = document.getElementById('tr-edu-etc-field');
+      const etc = document.getElementById('tr-edu-etc');
+      const custom = cb.value === '5';
+      if (wrap) wrap.hidden = !custom;
+      if (etc) {
+        if (custom) { etc.setAttribute('required', 'required'); }
+        else { etc.removeAttribute('required'); etc.value = ''; setFieldError(etc, false); }
+      }
+    }
   });
 
   /* =========================================================
      AUTH MODALS
      ========================================================= */
-  function openLogin() {
-    openModal(
-      '<div class="modal-head"><div><h2>로그인</h2><p>레슨나라는 학생·학부모와 선생님 모두 이용할 수 있습니다.</p></div><button class="modal-close" data-modal-close aria-label="닫기">' + ICON.close + '</button></div>' +
-      '<div class="modal-body">' +
-        '<form data-form="login" novalidate>' +
-          '<div class="auth-tabs" role="tablist"><button type="button" class="active" data-auth-type="student">학생·학부모</button><button type="button" data-auth-type="teacher">선생님</button></div>' +
-          '<input type="hidden" name="userType" value="student" />' +
-          '<div class="field"><label for="lg-id">아이디' + req() + '</label><input class="input" id="lg-id" name="loginId" data-label="아이디" required placeholder="아이디" autocomplete="username" data-autofocus /></div>' +
-          '<div class="field"><label for="lg-pw">비밀번호' + req() + '</label><input class="input" id="lg-pw" name="password" type="password" data-label="비밀번호" required placeholder="비밀번호" autocomplete="current-password" /></div>' +
-          '<div class="form-actions"><button class="btn btn-primary btn-block" type="submit">로그인</button></div>' +
-        '</form>' +
-        '<p class="auth-note">아직 회원이 아니신가요? <a href="#" data-action="open-join">회원가입</a><br>이 화면은 시연용으로, 로그인 상태만 이 기기에 저장됩니다.</p>' +
-      '</div>',
-      { label: '로그인' }
-    );
-  }
-
-  function openJoin() {
-    openModal(
-      '<div class="modal-head"><div><h2>회원가입</h2><p>가입 유형을 선택해 주세요.</p></div><button class="modal-close" data-modal-close aria-label="닫기">' + ICON.close + '</button></div>' +
-      '<div class="modal-body">' +
-        '<form data-form="join" novalidate>' +
-          '<div class="auth-tabs" role="tablist"><button type="button" class="active" data-join-type="student">학생·학부모</button><button type="button" data-join-type="teacher">선생님</button></div>' +
-          '<input type="hidden" name="joinType" value="student" />' +
-          '<div class="field"><label for="jn-name">이름' + req() + '</label><input class="input" id="jn-name" name="joinName" data-label="이름" required placeholder="이름" data-autofocus /></div>' +
-          '<div class="field"><label for="jn-id">아이디' + req() + '</label><input class="input" id="jn-id" name="joinId" data-label="아이디" required placeholder="영문 소문자·숫자 6~20자" /></div>' +
-          '<div class="field"><label for="jn-pw">비밀번호' + req() + '</label><input class="input" id="jn-pw" name="joinPw" type="password" data-label="비밀번호" required placeholder="6~20자" minlength="6" /></div>' +
-          '<div class="field"><label for="jn-phone">휴대폰 번호' + req() + '</label><input class="input" id="jn-phone" name="joinPhone" data-label="휴대폰 번호" required inputmode="tel" placeholder="010-0000-0000" /></div>' +
-          '<div class="field" data-role="teacher-only" hidden><label for="jn-subject">희망과목</label><select class="input" id="jn-subject" name="joinSubject">' + instrumentOptions() + '</select>' +
-            '<p class="field-help">가입 후 선생님 등록(간편 등록)을 완료하면 프로필이 올라갑니다. 전공 인증은 나중에 선택하세요.</p></div>' +
-          '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="약관 동의" required />이용약관 및 개인정보 수집에 동의합니다.</label></div>' +
-          '<div class="form-actions"><button class="btn btn-primary btn-block" type="submit">가입하기</button></div>' +
-        '</form>' +
-        '<p class="auth-note">선생님이신가요? <a href="#/teacher-register" data-modal-close>선생님 등록 바로가기</a></p>' +
-      '</div>',
-      { label: '회원가입' }
-    );
-  }
-
-  function openKakao() {
-    openModal(
-      '<div class="modal-head"><div><h2>카카오톡 상담</h2><p>채널 아이디 ‘' + esc(D.company.kakaoId) + '’</p></div><button class="modal-close" data-modal-close aria-label="닫기">' + ICON.close + '</button></div>' +
-      '<div class="modal-body">' +
-        '<div style="background:#fef7d9;border:1px solid #f5e6a8;border-radius:16px;padding:18px;display:flex;gap:12px;align-items:flex-start">' +
-          '<span style="width:40px;height:40px;border-radius:12px;background:#fee500;color:#3c1e1e;display:grid;place-items:center;flex:none">' + ICON.chat + '</span>' +
-          '<div><b style="font-size:14px">카카오톡 채널 ‘레슨나라’로 바로 연결됩니다</b><p style="font-size:13px;color:#6b5a20;margin-top:4px;line-height:1.65">아래 버튼을 누르면 1:1 채팅이 열립니다. 채널 추가 후 문의하시면 순차적으로 빠르게 답변드립니다.</p></div>' +
-        '</div>' +
-        '<div class="kv" style="grid-template-columns:92px 1fr;margin-top:18px">' +
-          '<dt>채널 아이디</dt><dd><b>' + esc(D.company.kakaoId) + '</b> <button class="btn btn-soft btn-sm" style="height:30px;margin-left:6px" data-action="copy-kakao">' + ICON.copy + '복사</button></dd>' +
-          '<dt>상담 시간</dt><dd>' + esc(D.company.hours) + '</dd>' +
-          '<dt>휴무</dt><dd>' + esc(D.company.hoursNote) + '</dd>' +
-          '<dt>이메일</dt><dd>' + esc(D.company.email) + '</dd>' +
-        '</div>' +
-        '<p style="font-size:12.5px;color:var(--muted);margin-top:16px;line-height:1.7">※ 이메일 문의는 회신이 늦을 수 있습니다. 급한 문의는 카카오톡 채널을 이용해 주세요.</p>' +
-      '</div>' +
-      '<div class="modal-foot"><a class="btn btn-primary" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener">카카오톡 채널 바로 열기</a><a class="btn btn-ghost" href="#/request" data-modal-close>레슨 신청서 작성</a></div>',
-      { label: '카카오톡 상담' }
-    );
-  }
-
   /* =========================================================
      actions
      ========================================================= */
@@ -2420,8 +2404,6 @@
     const action = el.dataset.action;
 
     switch (action) {
-      case 'open-login': e.preventDefault(); closeDrawer(); openLogin(); break;
-      case 'open-join': e.preventDefault(); closeDrawer(); openJoin(); break;
       case 'open-drawer': openDrawer(); break;
       case 'kakao': openKakao(); break;
       case 'logout':
@@ -2472,8 +2454,8 @@
         teacherState.shown += 12;
         renderTeacherList();
         break;
-      case 'teacher-modal':
-        openTeacherModal(el.dataset.id);
+      case 'postcode-open':
+        openPostcode();
         break;
       case 'scroll-to': {
         const tgt = document.getElementById(el.dataset.target);
@@ -2585,6 +2567,7 @@
     if (path === '#/instruments') return pageInstruments();
     if (path === '#/musicchef') return pageMusicchef();
     if (path === '#/sitemap') return pageSitemap();
+    if (path === '#/admin') return (window.LNAdmin && window.LNAdmin.page) ? window.LNAdmin.page() : pageNotFound();
     return pageNotFound();
   }
 
