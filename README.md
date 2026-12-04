@@ -42,7 +42,7 @@ lessonnara-renewal/
 | 등록/신청 | `submit_lesson_request(...)`, `register_teacher(...)` — SECURITY DEFINER, anon은 EXECUTE만 |
 | 코드→라벨 | `work/lessonnara-db-export/CODE_LABEL_MAP.md` |
 | 보안 | 원본 테이블(t_member, t_bbs_type_formail 등)은 anon 접근 전면 차단(401). 상세주소·연락처·카카오ID·본문은 공개 뷰에서 제외 |
-| 캐시 버스팅 | `?v=20261204ac` |
+| 캐시 버스팅 | `?v=20261204ad` |
 
 ## 페이지 (해시 라우트)
 
@@ -116,7 +116,7 @@ lessonnara-renewal/
 
 선생님 등록 폼은 과목(대분류) → 세부 전공 악기 2단 선택과 학력 구분·출신 학교·전공(선택)을 받아 `register_teacher` RPC의 `p_subject`, `p_kind`, `p_instrument_name`, `p_teacher_type`, `p_school`, `p_major`로 저장합니다. SQL 원본은 `work/lessonnara-db-export/out/register_teacher_20261204t.sql`.
 
-## 추가 반영 (2026-12-04, v=20261204ac)
+## 추가 반영 (2026-12-04, v=20261204ad)
 
 - **사용안내 문구 정리**: 첫 달 레슨비는 선생님이 레슨생에게 직접 받은 뒤 수수료를 레슨나라로 입금하고 두 번째 달부터 수수료가 없다는 내용으로 연결절차(`#/process`)·선생님안내·학생안내(첫 달부터 선생님께 직접 지급)·레슨나라 약속·FAQ·선생님 이용약관을 통일했습니다. 레슨 후기 게시판 작성 의무 문구와 무료 방문상담 시 재학·졸업증명서 제시 의무 문구는 삭제했습니다(공지 2179는 2026-12-04 기준으로 본문을 갱신).
 - **관리자 레슨 글 수정**: `#/admin` → 레슨 신청 상세의 **[글 수정]** 버튼으로 신청 내용을 직접 편집합니다. 이름·성별·출생연도·휴대폰·카카오톡·이메일·학년·목적·우편번호/주소/상세주소·희망 과목 1/2와 세부 악기·레슨 장소(복수)·장소 기타·레슨 형태(복수)·희망 요일(복수)·횟수·시간·학업 수준·연락 가능 시간·신청 본문을 고치고 **[저장]/[취소]**할 수 있습니다. 저장 시 `t_bbs_type_formail`만 UPDATE하며 진행 상태(`bd_etc`)·숨김(`bd_hidden`)은 그대로 유지되고, 목록·상세와 공개 마스킹 뷰(`public_lessons_view`)에 즉시 반영됩니다. 수정 시 제목(`bd_subject`)과 `bd_etc_data`의 과목 이름도 코드에 맞춰 함께 정리합니다.
