@@ -1695,9 +1695,13 @@
       if (!firstBad) firstBad = daysGroup.querySelector('input') || daysGroup;
     }
     const phone = form.querySelector('input[name="phone"]');
-    if (phone && phone.value.trim() && !/^[0-9()+\-\s]{8,20}$/.test(phone.value.trim())) {
-      setFieldError(phone, true, '연락처 형식을 확인해주세요.');
-      if (!firstBad) firstBad = phone;
+    if (phone) {
+      const pv = phone.value.trim();
+      const pd = pv.replace(/[\s()\-]/g, '');
+      if (pv && !/^0\d{8,10}$/.test(pd) && !/^\+82\d{8,10}$/.test(pd)) {
+        setFieldError(phone, true, '휴대폰 번호 형식을 확인해주세요. (예: 010-0000-0000)');
+        if (!firstBad) firstBad = phone;
+      }
     }
     const email = form.querySelector('input[type="email"]');
     if (email && email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) {
@@ -1770,19 +1774,7 @@
     } else if (kind === 'teacher-quick') {
       const phone = String(data.phone || '').trim();
       const kakaoId = String(data.kakaoId || '').trim();
-      const pInput = form.querySelector('#tr-phone');
       const kInput = form.querySelector('#tr-kakao');
-      const phoneDigits = phone.replace(/[\s()\-]/g, '');
-      if (phone && !/^0\d{8,10}$/.test(phoneDigits) && !/^\+82\d{8,10}$/.test(phoneDigits)) {
-        const cMsg = '휴대폰 번호 형식을 확인해주세요. (예: 010-0000-0000)';
-        if (pInput) {
-          setFieldError(pInput, true, cMsg);
-          pInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          pInput.focus({ preventScroll: true });
-        }
-        toast(cMsg);
-        return;
-      }
       if (!kakaoId) {
         const cMsg = '카카오톡 아이디를 입력해주세요. 레슨안내 및 소통 시 필요해요.';
         if (kInput) {
