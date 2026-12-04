@@ -205,7 +205,7 @@ window.LNAdmin = (function () {
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
   const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn';
-  const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex';
+  const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden';
 
   const SIDO = [
     { key: '서울', aliases: ['서울'] }, { key: '부산', aliases: ['부산'] }, { key: '대구', aliases: ['대구'] },
@@ -340,7 +340,8 @@ window.LNAdmin = (function () {
   }
   function lessonMatches(x) {
     const s = state.lesson;
-    if (s.status && statusOf(x) !== (s.status === '대기' ? '대기' : s.status)) return false;
+    if (s.status === '숨김') { if (!x.bd_hidden) return false; }
+    else if (s.status && statusOf(x) !== (s.status === '대기' ? '대기' : s.status)) return false;
     if (s.sex && Number(x.bd_sex) !== Number(s.sex)) return false;
     if (s.subject && !(Number(x.bd_subject_1) === Number(s.subject) || Number(x.bd_subject_2) === Number(s.subject))) return false;
     if (s.kind && !codeKindHit(x, s.kind, true)) return false;
@@ -586,7 +587,7 @@ window.LNAdmin = (function () {
     return '<label class="adm-f"><span>' + esc(label) + '</span>' + inner + '</label>';
   }
   function statusOptions(value) {
-    return [['', '상태 전체']].concat(STATUS.map((st) => [st, st])).map((o) => optionHtml(o[0], o[1], value)).join('');
+    return [['', '상태 전체']].concat(STATUS.map((st) => [st, st])).concat([['숨김', '숨김']]).map((o) => optionHtml(o[0], o[1], value)).join('');
   }
 
   function lessonsPanel() {
@@ -699,7 +700,7 @@ window.LNAdmin = (function () {
           '<span>' + esc(lessonSubject(r)) + '</span>' +
           '<span class="adm-addr">' + esc([r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ').slice(0, 26) || '-') + '</span>' +
           '<span class="adm-date">' + esc(dateOf(r.bd_reg_date)) + '</span>' +
-          '<span>' + statusChip(statusOf(r)) + '</span>' +
+          '<span>' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span> ' : '') + statusChip(statusOf(r)) + '</span>' +
         '</button>';
       }).join('');
     }
@@ -713,7 +714,7 @@ window.LNAdmin = (function () {
     return '<div class="adm-detail card">' +
       '<div class="adm-detail-head">' +
         '<div><span class="adm-detail-kicker">레슨 신청 #' + esc(r.bd_idx) + '</span>' +
-          '<h2>' + esc(dash(r.bd_writer)) + ' 님</h2>' +
+          '<h2>' + esc(dash(r.bd_writer)) + ' 님 <span id="adm-hidden-state">' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span>' : '<span class="adm-st adm-done">공개</span>') + '</span></h2>' +
           '<p>' + esc(lessonSubject(r)) + ' · ' + esc(dateOf(r.bd_reg_date)) + ' 접수</p></div>' +
         '<button class="adm-close" type="button" data-admin-action="detail-close" data-tab="lessons" aria-label="상세 닫기">✕</button>' +
       '</div>' +
@@ -724,6 +725,13 @@ window.LNAdmin = (function () {
         '</select>' +
         '<span class="adm-save-hint" id="adm-status-hint"></span>' +
       '</div>' +
+      '<div class="adm-manage-row">' +
+        '<div><b>게시글 관리</b><p>숨김 처리하면 공개 목록·홈·상세에서 바로 사라집니다. 삭제는 되돌릴 수 없습니다.</p></div>' +
+        '<button class="btn ' + (r.bd_hidden ? 'btn-primary' : 'btn-ghost') + ' btn-sm" type="button" data-admin-action="lesson-hide" data-id="' + esc(r.bd_idx) + '" data-next="' + (r.bd_hidden ? 'false' : 'true') + '">' +
+          (r.bd_hidden ? '다시 공개하기' : '숨김 처리') + '</button>' +
+        '<button class="btn btn-ghost btn-sm adm-danger" type="button" data-admin-action="lesson-delete-ask" data-id="' + esc(r.bd_idx) + '">삭제</button>' +
+      '</div>' +
+      '<div id="adm-delete-confirm"></div>' +
       '<dl class="adm-fields">' +
         field('신청자 실명', esc(dash(r.bd_writer))) +
         field('휴대폰', phoneLinks(phone)) +
@@ -774,6 +782,64 @@ window.LNAdmin = (function () {
         : '<span class="adm-dim">등록된 댓글이 없습니다.</span>';
     } catch (err) {
       box.innerHTML = '<span class="adm-dim">댓글을 불러오지 못했습니다.</span>';
+    }
+  }
+
+  async function toggleLessonHidden(id, next, btn) {
+    const on = next === 'true';
+    if (btn) btn.disabled = true;
+    try {
+      await apiPatch('t_bbs_type_formail', 'bd_idx=eq.' + encodeURIComponent(id), { bd_hidden: on });
+      (state.lesson.all || []).forEach((x) => { if (String(x.bd_idx) === String(id)) x.bd_hidden = on; });
+      const st = document.getElementById('adm-hidden-state');
+      if (st) st.innerHTML = on ? '<span class="adm-st adm-hold">숨김</span>' : '<span class="adm-st adm-done">공개</span>';
+      if (btn) {
+        btn.dataset.next = on ? 'false' : 'true';
+        btn.textContent = on ? '다시 공개하기' : '숨김 처리';
+        btn.className = 'btn ' + (on ? 'btn-primary' : 'btn-ghost') + ' btn-sm';
+      }
+      toastAdmin(on ? '숨김 처리했습니다. 공개 화면에서 사라집니다.' : '다시 공개했습니다.');
+      applyLessonFilters();
+    } catch (err) {
+      toastAdmin(err.message || '숨김 상태를 저장하지 못했습니다.');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function askDeleteLesson(id) {
+    const box = document.getElementById('adm-delete-confirm');
+    if (!box) return;
+    box.innerHTML = '<div class="adm-confirm" role="alertdialog" aria-label="레슨 신청 삭제 확인">' +
+      '<b>레슨 신청 #' + esc(id) + '을(를) 완전히 삭제할까요?</b>' +
+      '<p>삭제한 글은 되돌릴 수 없습니다. 잠시 감추려면 ‘숨김 처리’를 사용하세요.</p>' +
+      '<div class="adm-confirm-actions">' +
+        '<button class="btn btn-primary btn-sm adm-danger" type="button" data-admin-action="lesson-delete-ok" data-id="' + esc(id) + '">삭제 확정</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="lesson-delete-cancel">취소</button>' +
+      '</div></div>';
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function deleteLesson(id, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const res = await authFetch('/rest/v1/t_bbs_type_formail?bd_idx=eq.' + encodeURIComponent(id), {
+        method: 'DELETE',
+        headers: { Prefer: 'return=representation' },
+      });
+      if (!res.ok) throw new Error('삭제하지 못했습니다. (HTTP ' + res.status + ')');
+      const rows = await res.json().catch(() => []);
+      if (Array.isArray(rows) && rows.length === 0) throw new Error('이미 삭제되었거나 삭제 권한이 없습니다.');
+      const s = state.lesson;
+      s.all = (s.all || []).filter((x) => String(x.bd_idx) !== String(id));
+      const box = document.getElementById('adm-lesson-detail');
+      if (box) box.innerHTML = '';
+      applyLessonFilters();
+      paintCounts();
+      toastAdmin('레슨 신청 #' + id + '을(를) 삭제했습니다.');
+    } catch (err) {
+      toastAdmin(err.message || '삭제하지 못했습니다.');
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -1229,6 +1295,14 @@ window.LNAdmin = (function () {
         break;
       }
       case 'lesson-open': openLesson(el.dataset.id); break;
+      case 'lesson-hide': toggleLessonHidden(el.dataset.id, el.dataset.next, el); break;
+      case 'lesson-delete-ask': askDeleteLesson(el.dataset.id); break;
+      case 'lesson-delete-ok': deleteLesson(el.dataset.id, el); break;
+      case 'lesson-delete-cancel': {
+        const box = document.getElementById('adm-delete-confirm');
+        if (box) box.innerHTML = '';
+        break;
+      }
       case 'teacher-open': openTeacher(el.dataset.id); break;
       case 'member-open': openMember(el.dataset.id); break;
       case 'detail-close': {
