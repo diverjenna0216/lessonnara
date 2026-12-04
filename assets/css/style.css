@@ -447,6 +447,9 @@ svg{width:1.1em;height:1.1em;flex:none}
 .callout{background:var(--violet-50);border:1px solid #e8e0ff;border-radius:14px;padding:16px 18px;font-size:13.5px;color:var(--violet-800);line-height:1.75}
 
 /* ================= fee table ================= */
+.fee-note{display:flex;flex-direction:column;gap:4px;background:var(--violet-50);border:1px solid #e8e0ff;border-radius:14px;padding:15px 18px;margin-bottom:18px;font-size:13.5px;line-height:1.65;color:var(--violet-800)}
+.fee-note strong{font-weight:800;font-size:14px;letter-spacing:-.01em}
+.fee-note span{font-size:12.5px;color:var(--muted);line-height:1.6}
 .fee-group{background:#fff;border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-sm)}
 .fee-head{display:flex;align-items:center;gap:14px;padding:20px 22px;border-bottom:1px solid var(--line);background:linear-gradient(120deg,#fbf8ff,#f6f1ff)}
 .fee-icon{width:44px;height:44px;border-radius:13px;background:#fff;border:1px solid #e9dfff;display:grid;place-items:center;color:var(--violet-600);flex:none}

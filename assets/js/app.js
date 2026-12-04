@@ -550,16 +550,18 @@
           '</select></div>' +
         '</div>' +
         '<div id="calc-result" style="margin-top:18px;background:var(--violet-50);border:1px solid #e8e0ff;border-radius:14px;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-          '<div><span style="font-size:12.5px;color:var(--muted);display:block">예상 월 레슨비</span><b id="calc-price" style="font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--violet-800)">10만원 ~</b></div>' +
+          '<div><span style="font-size:12.5px;color:var(--muted);display:block">예상 월 레슨비</span><b id="calc-price" style="font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--violet-800)">12만원 ~</b></div>' +
           '<span class="pill pill-mint">학부모 수수료 0원</span>' +
         '</div>' +
-        '<p style="font-size:12px;color:var(--muted);margin-top:10px">실제 금액은 선생님의 경력·출신학교·레슨 성격(취미/입시)에 따라 조정될 수 있습니다.</p>' +
+        '<p style="font-size:12px;color:var(--muted);margin-top:10px">실제 금액은 선생님의 레슨 경력과 학력, 레슨 성격(취미/입시)에 따라 조정될 수 있습니다.</p>' +
       '</div>';
 
-    const html = pageHead('과목안내 및 레슨비', '5개 과목의 평균 레슨비입니다. 위 악기 레슨비는 보통 평균적인 취미과정 금액이며, 레슨 성격과 선생님 경력에 따라 금액은 약간 조정됩니다.', [['레슨안내'], ['과목안내 및 레슨비']]) +
+    const html = pageHead('과목안내 및 레슨비', '5개 과목의 평균 레슨비입니다. 위 악기 레슨비는 보통 평균적인 취미과정 금액이며, 선생님의 레슨 경력과 학력에 따라 금액은 조정될 수 있습니다.', [['레슨안내'], ['과목안내 및 레슨비']]) +
       '<div class="page-body"><div class="container"><div class="layout-side">' +
         sideNav('레슨안내', [['과목안내 및 레슨비', '#/fees'], ['레슨가능지역', '#/areas'], ['연결절차', '#/process']]) +
         '<div>' +
+          '<div class="fee-note" role="note"><strong>선생님의 레슨 경력과 학력에 따라 레슨비가 조정될 수 있습니다.</strong>' +
+            '<span>아래 금액은 과목별 평균 레슨비(취미과정 기준)이며, 레슨 성격과 선생님에 따라 실제 금액은 달라질 수 있습니다.</span></div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px">' +
             D.fees.map((g) => '<button type="button" class="chip" data-action="scroll-to" data-target="fee-' + g.key + '">' + esc(g.name) + '</button>').join('') +
           '</div>' +
@@ -2155,7 +2157,7 @@
   function route() {
     const path = currentPath();
     if (path === '#/home' || path === '#/' || path === '') return pageHome();
-    if (path === '#/fees') return pageFees();
+    if (path === '#/fees' || path === '#/subjects') return pageFees();
     if (path === '#/areas') return pageAreas();
     if (path === '#/guide/teacher') return pageGuideTeacher();
     if (path === '#/guide/student') return pageGuideStudent();
