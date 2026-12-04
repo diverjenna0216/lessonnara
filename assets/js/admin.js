@@ -34,7 +34,7 @@ window.LNAdmin = (function () {
   function clearSession() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
   let session = readSession();
 
-  const blankLesson = () => ({ q: '', status: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', page: 1, all: null, rows: [], total: 0, open: null, comments: null, loading: false });
+  const blankLesson = () => ({ q: '', status: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', page: 1, all: null, rows: [], total: 0, open: null, row: null, comments: null, loading: false });
   const blankTeacher = (all) => ({ q: '', verified: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', dong: '', includeBroad: false, career: '', edu: '', target: '', page: 1, all: all || null, rows: [], total: 0, open: null, loading: false });
 
   const state = {
@@ -386,6 +386,40 @@ window.LNAdmin = (function () {
     const b = r.m_subject_2 ? API.kindLabel(r.m_subject_2, r.m_subject_kind_2) : '';
     return [a, b].filter(Boolean).join(' / ') || '과목 미기재';
   }
+  /* 레슨 가능 지역(등록 시 입력한 값): 소개글에 저장된 지역 문구 + 시·군·구 + 동네 */
+  function lessonAreaOf(r) {
+    const one = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    const intro = one(r.m_introduction);
+    const parts = [];
+    if (intro) {
+      parts.push(intro);
+    } else {
+      const gu = [r.m_sigungu_1, r.m_sigungu_2, r.m_sigungu_3].map(one).filter(Boolean);
+      const sido = one(r.m_sido_1);
+      if (sido || gu.length) parts.push([sido, gu.join(', ')].filter(Boolean).join(' '));
+    }
+    const dong = one(r.m_lesson_addr);
+    if (dong) parts.push(dong);
+    return parts.join(' · ');
+  }
+  /* 학력 구분 + 출신학교(대학교·대학원) */
+  function eduOf(r) {
+    const t = Number(r.m_teacher_type || 0);
+    const type = (t === 5 && r.m_edu_etc) ? String(r.m_edu_etc).trim() : API.label(API.TEACHER_TYPE, t);
+    const schools = [r.m_school_2, r.m_school_3].map((v) => String(v == null ? '' : v).trim()).filter(Boolean);
+    return { type: type || '', schools: schools };
+  }
+  /* 전공과목: 전공(m_major_1) + 전공 악기 */
+  function majorOf(r) {
+    const major = String(r.m_major_1 == null ? '' : r.m_major_1).replace(/\s+/g, ' ').trim();
+    const instr = String(r.m_instrument_name || '').trim() || API.instrumentLabel(r.m_subject_1, r.m_subject_kind_1);
+    return { major: major, instrument: instr || '' };
+  }
+  function cell2(main, sub, title) {
+    return '<span class="adm-cell2"' + (title ? ' title="' + esc(title) + '"' : '') + '>' +
+      '<b>' + esc(main) + '</b>' +
+      (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>';
+  }
   function statusOf(r) { return (r.bd_etc && String(r.bd_etc).trim()) || '대기'; }
   function statusChip(s) {
     return '<span class="adm-st adm-' + (STATUS_CLASS[s] || 'wait') + '">' + esc(s) + '</span>';
@@ -617,7 +651,7 @@ window.LNAdmin = (function () {
     const s = state.teacher;
     return '<div class="adm-filter-card">' +
       '<div class="adm-toolbar">' +
-        '<div class="field-inline grow adm-search"><input class="input" id="adm-teacher-q" type="search" value="' + esc(s.q) + '" placeholder="실명·연락처·카톡·과목·지역 검색" aria-label="선생님 검색" /></div>' +
+        '<div class="field-inline grow adm-search"><input class="input" id="adm-teacher-q" type="search" value="' + esc(s.q) + '" placeholder="실명·연락처·카톡·전공·과목·지역 검색" aria-label="선생님 검색" /></div>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="adm-teacher-search">검색</button>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-reset">필터 초기화</button>' +
       '</div>' +
@@ -726,12 +760,14 @@ window.LNAdmin = (function () {
         '<span class="adm-save-hint" id="adm-status-hint"></span>' +
       '</div>' +
       '<div class="adm-manage-row">' +
-        '<div><b>게시글 관리</b><p>숨김 처리하면 공개 목록·홈·상세에서 바로 사라집니다. 삭제는 되돌릴 수 없습니다.</p></div>' +
+        '<div><b>게시글 관리</b><p>글 수정으로 신청 내용을 고치고, 숨김 처리하면 공개 목록·홈·상세에서 바로 사라집니다. 삭제는 되돌릴 수 없습니다.</p></div>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="lesson-edit" data-id="' + esc(r.bd_idx) + '">글 수정</button>' +
         '<button class="btn ' + (r.bd_hidden ? 'btn-primary' : 'btn-ghost') + ' btn-sm" type="button" data-admin-action="lesson-hide" data-id="' + esc(r.bd_idx) + '" data-next="' + (r.bd_hidden ? 'false' : 'true') + '">' +
           (r.bd_hidden ? '다시 공개하기' : '숨김 처리') + '</button>' +
         '<button class="btn btn-ghost btn-sm adm-danger" type="button" data-admin-action="lesson-delete-ask" data-id="' + esc(r.bd_idx) + '">삭제</button>' +
       '</div>' +
       '<div id="adm-delete-confirm"></div>' +
+      '<div id="adm-lesson-edit"></div>' +
       '<dl class="adm-fields">' +
         field('신청자 실명', esc(dash(r.bd_writer))) +
         field('휴대폰', phoneLinks(phone)) +
@@ -740,11 +776,12 @@ window.LNAdmin = (function () {
         field('상세주소', esc(addr || '-') + (r.bd_post_1 ? ' <span class="adm-dim">(' + esc(r.bd_post_1) + ')</span>' : '')) +
         field('희망 과목', esc(lessonSubject(r)) + (names.subject_name1 ? ' <span class="adm-dim">(' + esc(names.subject_name1) + ')</span>' : '')) +
         field('학년', esc(dash(API.label(API.SCHOLARSHIP, r.bd_scholarship)))) +
+        field('레슨 목적', esc(dash(API.label(API.PURPOSE, r.bd_purpose)))) +
         field('성별·출생', (r.bd_sex === 1 ? '남' : r.bd_sex === 2 ? '여' : '-') + ' / ' + esc(dash(r.bd_birth_year))) +
         field('레슨 형태', esc(dash(r.bd_lesson_form))) +
         field('횟수·시간', esc(dash(API.label(API.LESSON_CNT, r.bd_lesson_cnt))) + ' / ' + esc(dash(API.label(API.LESSON_MIN, r.bd_lesson_min)))) +
         field('희망 요일', esc(dash(r.bd_hope_day))) +
-        field('희망 장소', esc(dash(r.bd_hope_place))) +
+        field('희망 장소', esc(dash(r.bd_hope_place)) + (r.bd_hope_place_etc ? ' <span class="adm-dim">(' + esc(r.bd_hope_place_etc) + ')</span>' : '')) +
         field('수준', esc(dash(API.label(API.STUDY_LEVEL, r.bd_study_level)))) +
         field('연락 가능 시간', esc(dash(r.bd_contact_time))) +
       '</dl>' +
@@ -762,6 +799,7 @@ window.LNAdmin = (function () {
       const res = await apiGet('t_bbs_type_formail', ['select=*', 'bd_idx=eq.' + encodeURIComponent(id), 'limit=1']);
       const row = res.rows[0];
       if (!row) throw new Error('해당 신청을 찾을 수 없습니다. (권한이 없거나 삭제된 글)');
+      state.lesson.row = row;
       box.innerHTML = lessonDetailHtml(row);
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       loadComments(row.bd_idx);
@@ -843,6 +881,194 @@ window.LNAdmin = (function () {
     }
   }
 
+  /* ---------- lesson edit (글 수정) ---------- */
+  const DAY_LIST = ['월', '화', '수', '목', '금', '토', '일'];
+  const splitMulti = (v) => String(v == null ? '' : v).split(',').map((x) => x.trim()).filter(Boolean);
+  const joinMulti = (arr) => arr.join(', ');
+  const numOrNull = (v) => { const n = parseInt(v, 10); return isNaN(n) ? null : n; };
+  const codeOrNull = (v) => { const s = String(v == null ? '' : v).trim(); return s === '' ? null : s; };
+  const editVal = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+
+  function ef(label, inner, wide) {
+    return '<div class="adm-ef' + (wide ? ' adm-ef-wide' : '') + '"><span>' + esc(label) + '</span>' + inner + '</div>';
+  }
+  function editSubjectHtml(id, value) {
+    let html = optionHtml('', '과목 선택', value);
+    [1, 2, 3, 4, 5].forEach((s) => { html += optionHtml(s, API.SUBJECT[s], value); });
+    return '<select class="input" id="' + id + '">' + html + '</select>';
+  }
+  function editKindOptions(subject, kind) {
+    const s = Number(subject) || 0;
+    if (!s) return '<option value="">과목 먼저 선택</option>';
+    let html = '<option value="">악기 선택</option>';
+    Object.keys(API.KIND[s]).forEach((k) => {
+      html += '<option value="' + s + ':' + k + '"' + (String(kind) === String(k) ? ' selected' : '') + '>' + esc(API.KIND[s][k]) + '</option>';
+    });
+    return html;
+  }
+  function editKindHtml(id, subject, kind) {
+    const s = Number(subject) || 0;
+    return '<select class="input" id="' + id + '"' + (s ? '' : ' disabled') + '>' + editKindOptions(subject, kind) + '</select>';
+  }
+  function editChipsHtml(name, options, current) {
+    const chosen = splitMulti(current);
+    const all = options.slice();
+    chosen.forEach((v) => { if (all.indexOf(v) < 0) all.push(v); });
+    return '<div class="adm-chips">' + all.map((v) =>
+      '<label class="adm-chip"><input type="checkbox" data-edit-chip="' + name + '" data-val="' + esc(v) + '"' + (chosen.indexOf(v) >= 0 ? ' checked' : '') + ' />' + esc(v) + '</label>'
+    ).join('') + '</div>';
+  }
+  function editSelectHtml(id, map, value, emptyLabel) {
+    return '<select class="input" id="' + id + '">' + optionHtml('', emptyLabel || '선택 안 함', value == null ? '' : value) +
+      Object.keys(map).map((k) => optionHtml(k, map[k], value)).join('') + '</select>';
+  }
+  function chipValues(name) {
+    const out = [];
+    document.querySelectorAll('[data-edit-chip="' + name + '"]').forEach((el) => { if (el.checked) out.push(el.dataset.val); });
+    return out;
+  }
+
+  function lessonEditHtml(r) {
+    return '<form class="adm-edit" id="adm-lesson-edit-form" data-id="' + esc(r.bd_idx) + '" novalidate>' +
+      '<div class="adm-edit-head"><b>글 내용 수정</b>' +
+        '<span>신청자 정보·주소·희망 조건·본문을 고칩니다. 저장하면 목록·상세와 공개 화면(마스킹 뷰)에 바로 반영됩니다.</span></div>' +
+      '<div class="adm-edit-grid">' +
+        ef('신청자 이름', '<input class="input" id="adm-e-name" type="text" maxlength="20" value="' + esc(r.bd_writer || '') + '" required />') +
+        ef('성별', '<select class="input" id="adm-e-sex">' + optionHtml('', '선택 안 함', r.bd_sex == null ? '' : r.bd_sex) +
+          optionHtml('1', '남자', r.bd_sex) + optionHtml('2', '여자', r.bd_sex) + '</select>') +
+        ef('출생연도', '<input class="input" id="adm-e-birth" type="text" inputmode="numeric" maxlength="4" placeholder="예: 2013" value="' + esc(r.bd_birth_year || '') + '" />') +
+        ef('휴대폰', '<input class="input" id="adm-e-phone" type="tel" maxlength="20" placeholder="010-0000-0000" value="' + esc(r.bd_cell || '') + '" />') +
+        ef('카카오톡 ID', '<input class="input" id="adm-e-kakao" type="text" maxlength="50" value="' + esc(r.bd_kakao_id || '') + '" />') +
+        ef('이메일', '<input class="input" id="adm-e-email" type="email" maxlength="100" value="' + esc(r.bd_email || '') + '" />') +
+        ef('학년', editSelectHtml('adm-e-scholarship', API.SCHOLARSHIP, r.bd_scholarship)) +
+        ef('레슨 목적', editSelectHtml('adm-e-purpose', API.PURPOSE, r.bd_purpose)) +
+        ef('우편번호', '<input class="input" id="adm-e-post" type="text" inputmode="numeric" maxlength="10" value="' + esc(r.bd_post_1 || '') + '" />') +
+        ef('주소', '<input class="input" id="adm-e-addr1" type="text" maxlength="200" value="' + esc(r.bd_addr_1 || '') + '" />', true) +
+        ef('상세주소', '<input class="input" id="adm-e-addr2" type="text" maxlength="100" value="' + esc(r.bd_addr_2 || '') + '" />', true) +
+        ef('희망 과목 1', editSubjectHtml('adm-e-subject1', r.bd_subject_1)) +
+        ef('세부 악기 1', editKindHtml('adm-e-kind1', r.bd_subject_1, r.bd_subject_kind_1)) +
+        ef('희망 과목 2 (없으면 비움)', editSubjectHtml('adm-e-subject2', r.bd_subject_2)) +
+        ef('세부 악기 2', editKindHtml('adm-e-kind2', r.bd_subject_2, r.bd_subject_kind_2)) +
+        ef('레슨 장소', editChipsHtml('place', API.PLACES, r.bd_hope_place), true) +
+        ef('장소 기타', '<input class="input" id="adm-e-place-etc" type="text" maxlength="100" placeholder="예: ○○문화센터" value="' + esc(r.bd_hope_place_etc || '') + '" />', true) +
+        ef('레슨 형태', editChipsHtml('form', API.FORMS, r.bd_lesson_form), true) +
+        ef('희망 요일', editChipsHtml('day', DAY_LIST, r.bd_hope_day), true) +
+        ef('레슨 횟수', editSelectHtml('adm-e-count', API.LESSON_CNT, r.bd_lesson_cnt)) +
+        ef('레슨 시간', editSelectHtml('adm-e-min', API.LESSON_MIN, r.bd_lesson_min)) +
+        ef('학업 수준', editSelectHtml('adm-e-study', API.STUDY_LEVEL, r.bd_study_level)) +
+        ef('연락 가능 시간', '<input class="input" id="adm-e-contact" type="text" maxlength="200" value="' + esc(r.bd_contact_time || '') + '" />') +
+        ef('신청 본문', '<textarea class="input" id="adm-e-content" maxlength="4000" rows="8">' + esc(r.bd_content || '') + '</textarea>', true) +
+      '</div>' +
+      '<div class="adm-edit-err" id="adm-edit-err" role="alert" hidden></div>' +
+      '<div class="adm-edit-actions">' +
+        '<button class="btn btn-primary btn-sm" type="submit" id="adm-edit-save">저장</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="lesson-edit-cancel">취소</button>' +
+        '<span class="adm-fhint">진행 상태·숨김 설정은 그대로 유지됩니다.</span>' +
+      '</div>' +
+    '</form>';
+  }
+
+  function startLessonEdit(id) {
+    const r = state.lesson.row;
+    if (!r || String(r.bd_idx) !== String(id)) return;
+    const detail = document.querySelector('#adm-lesson-detail .adm-detail');
+    const box = document.getElementById('adm-lesson-edit');
+    if (!detail || !box) return;
+    if (document.getElementById('adm-lesson-edit-form')) {
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const cur = document.getElementById('adm-e-name');
+      if (cur) setTimeout(() => cur.focus({ preventScroll: true }), 60);
+      return;
+    }
+    box.innerHTML = lessonEditHtml(r);
+    detail.classList.add('adm-editing');
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const first = document.getElementById('adm-e-name');
+    if (first) setTimeout(() => first.focus({ preventScroll: true }), 80);
+  }
+
+  function cancelLessonEdit() {
+    const detail = document.querySelector('#adm-lesson-detail .adm-detail');
+    const box = document.getElementById('adm-lesson-edit');
+    if (box) box.innerHTML = '';
+    if (detail) detail.classList.remove('adm-editing');
+  }
+
+  function editError(msg) {
+    const el = document.getElementById('adm-edit-err');
+    if (!el) { toastAdmin(msg); return; }
+    el.textContent = msg;
+    el.hidden = false;
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function saveLessonEdit(form, btn) {
+    const r = state.lesson.row || {};
+    const id = form.getAttribute('data-id');
+    const name = editVal('adm-e-name').trim();
+    if (!name) return editError('신청자 이름을 입력해 주세요.');
+    if (name.length > 20) return editError('이름은 20자 이내로 입력해 주세요.');
+    const phone = editVal('adm-e-phone').trim();
+    if (!/^0[0-9]{8,10}$/.test(phone.replace(/[^0-9]/g, ''))) return editError('휴대폰 번호를 확인해 주세요. (예: 010-0000-0000)');
+    const email = editVal('adm-e-email').trim();
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return editError('이메일 형식을 확인해 주세요.');
+    const birth = editVal('adm-e-birth').trim();
+    if (birth && !/^(19|20)[0-9]{2}$/.test(birth)) return editError('출생연도는 4자리 숫자로 입력해 주세요. (예: 2013)');
+    const s1 = editVal('adm-e-subject1');
+    if (!s1) return editError('희망 과목 1을 선택해 주세요.');
+    if (String(s1) !== String(r.bd_subject_1) && !editVal('adm-e-kind1')) return editError('세부 악기 1을 선택해 주세요.');
+    const kindOf = (v) => { const b = String(v || '').split(':'); return b.length === 2 && b[1] !== '' ? parseInt(b[1], 10) : null; };
+    const s2 = editVal('adm-e-subject2');
+    if (s2 && String(s2) !== String(r.bd_subject_2 == null ? '' : r.bd_subject_2) && !editVal('adm-e-kind2')) return editError('세부 악기 2를 선택해 주세요.');
+    const body = {
+      bd_writer: name,
+      bd_subject: name + ' 님의 레슨신청 입니다.',
+      bd_sex: numOrNull(editVal('adm-e-sex')),
+      bd_birth_year: codeOrNull(birth),
+      bd_cell: phone,
+      bd_kakao_id: codeOrNull(editVal('adm-e-kakao')),
+      bd_email: codeOrNull(email),
+      bd_post_1: codeOrNull(editVal('adm-e-post')),
+      bd_addr_1: codeOrNull(editVal('adm-e-addr1')),
+      bd_addr_2: codeOrNull(editVal('adm-e-addr2')),
+      bd_scholarship: numOrNull(editVal('adm-e-scholarship')),
+      bd_purpose: numOrNull(editVal('adm-e-purpose')),
+      bd_subject_1: numOrNull(s1),
+      bd_subject_kind_1: kindOf(editVal('adm-e-kind1')),
+      bd_subject_2: numOrNull(s2),
+      bd_subject_kind_2: s2 ? kindOf(editVal('adm-e-kind2')) : null,
+      bd_hope_place: joinMulti(chipValues('place')) || null,
+      bd_hope_place_etc: codeOrNull(editVal('adm-e-place-etc')),
+      bd_lesson_form: joinMulti(chipValues('form')) || null,
+      bd_hope_day: joinMulti(chipValues('day')) || null,
+      bd_lesson_cnt: numOrNull(editVal('adm-e-count')),
+      bd_lesson_min: numOrNull(editVal('adm-e-min')),
+      bd_study_level: numOrNull(editVal('adm-e-study')),
+      bd_contact_time: codeOrNull(editVal('adm-e-contact')),
+      bd_content: codeOrNull(editVal('adm-e-content')),
+    };
+    if (r.bd_etc_data) {
+      const d = API.parseNames(r.bd_etc_data);
+      if (body.bd_subject_1) d.subject_name1 = API.instrumentLabel(body.bd_subject_1, body.bd_subject_kind_1); else delete d.subject_name1;
+      if (body.bd_subject_2) d.subject_name2 = API.instrumentLabel(body.bd_subject_2, body.bd_subject_kind_2); else delete d.subject_name2;
+      body.bd_etc_data = Object.keys(d).length ? JSON.stringify(d) : null;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+    try {
+      await apiPatch('t_bbs_type_formail', 'bd_idx=eq.' + encodeURIComponent(id), body);
+      const s = state.lesson;
+      const i = (s.all || []).findIndex((x) => String(x.bd_idx) === String(id));
+      if (i >= 0) s.all[i] = prepareLesson(Object.assign({}, s.all[i], body));
+      cancelLessonEdit();
+      applyLessonFilters();
+      await openLesson(id);
+      toastAdmin('레슨 신청 #' + id + '의 내용을 수정했습니다.');
+    } catch (err) {
+      editError(err.message || '저장하지 못했습니다.');
+      if (btn) { btn.disabled = false; btn.textContent = '저장'; }
+    }
+  }
+
   /* ---------- teachers ---------- */
   async function loadTeachers(force) {
     const s = state.teacher;
@@ -883,17 +1109,21 @@ window.LNAdmin = (function () {
       list.innerHTML = '<div class="adm-empty">조건에 맞는 선생님이 없습니다.' + (teacherFilterActive() ? ' ‘전체/협의’ 포함을 켜거나 조건을 줄여 보세요.' : '') + '</div>';
     } else {
       list.innerHTML = '<div class="adm-row adm-row-head adm-row-6">' +
-          '<span>선생님</span><span>연락처</span><span>과목</span><span>지역</span><span>등록일</span><span>전공 인증</span>' +
+          '<span>선생님</span><span>연락처</span><span>레슨 가능 지역</span><span>학력·출신학교</span><span>전공과목</span><span>등록일</span>' +
         '</div>' + s.rows.map((r) => {
         const phone = phoneOf(r, ['m_cell_1', 'm_cell_2', 'm_cell_3']);
-        const region = String(r.m_addr_1 || '').trim() || [r.m_sido_1, r.m_sigungu_1].filter(Boolean).join(' ');
+        const area = lessonAreaOf(r);
+        const edu = eduOf(r);
+        const major = majorOf(r);
+        const majorMain = major.major || (major.instrument ? major.instrument : '-');
+        const majorSub = major.major && major.instrument && major.instrument !== major.major ? major.instrument : (major.major ? '' : '전공 미기재');
         return '<button class="adm-row adm-row-6" type="button" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
           '<span class="adm-name">' + esc(dash(r.m_name)) + (r.m_verified ? ' <span class="adm-st adm-done">인증</span>' : '') + '</span>' +
           '<span class="adm-mono">' + esc(dash(phone)) + '</span>' +
-          '<span>' + esc(teacherSubject(r)) + '</span>' +
-          '<span class="adm-addr" title="' + esc(region) + '">' + esc(region.slice(0, 30) || '-') + '</span>' +
+          '<span class="adm-addr" title="' + esc(area) + '">' + esc(area ? area.slice(0, 34) : '-') + '</span>' +
+          cell2(edu.type || '-', edu.schools.join(' → '), edu.type + (edu.schools.length ? ' · ' + edu.schools.join(' → ') : '')) +
+          cell2(majorMain, majorSub, majorMain + (majorSub ? ' · ' + majorSub : '')) +
           '<span class="adm-date">' + esc(dateOf(r.m_visit_date)) + '</span>' +
-          '<span>' + (r.m_verified ? '<span class="adm-st adm-done">전공 인증</span>' : '<span class="adm-st adm-wait">미인증</span>') + '</span>' +
         '</button>';
       }).join('');
     }
@@ -923,7 +1153,8 @@ window.LNAdmin = (function () {
         field('카카오톡 ID', esc(dash(r.m_kakao_id))) +
         field('이메일', r.m_email ? '<a href="mailto:' + esc(r.m_email) + '">' + esc(r.m_email) + '</a>' : '') +
         field('거주지', esc(addr || '-') + (r.m_post_1 ? ' <span class="adm-dim">(' + esc(r.m_post_1) + ')</span>' : '')) +
-        field('가능 지역', esc(area || '-')) +
+        field('레슨 가능 지역', esc(lessonAreaOf(r) || '-')) +
+        field('출신학교', esc((function () { const e = eduOf(r); return [e.type].concat(e.schools).filter(Boolean).join(' · ') || '-'; })())) +
         field('과목', esc(teacherSubject(r))) +
         field('희망 장소', esc(dash(r.m_hope_place))) +
         field('학력 구분', esc((Number(r.m_teacher_type) === 5 && r.m_edu_etc) ? r.m_edu_etc : (API.label(API.TEACHER_TYPE, r.m_teacher_type) || '-'))) +
@@ -1117,6 +1348,12 @@ window.LNAdmin = (function () {
   function current(kind) { return state[kind]; }
 
   document.addEventListener('submit', (e) => {
+    const editForm = e.target.closest('#adm-lesson-edit-form');
+    if (editForm) {
+      e.preventDefault();
+      saveLessonEdit(editForm, document.getElementById('adm-edit-save'));
+      return;
+    }
     const form = e.target.closest('#adm-login-form');
     if (!form) return;
     e.preventDefault();
@@ -1159,6 +1396,17 @@ window.LNAdmin = (function () {
 
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.id === 'adm-e-subject1' || el.id === 'adm-e-subject2') {
+      const n = el.id === 'adm-e-subject1' ? '1' : '2';
+      const box = document.getElementById('adm-e-kind' + n);
+      if (box) {
+        /* 과목을 바꾸면 이전 악기 코드는 다른 악기로 잘못 매칭될 수 있어 비웁니다. */
+        box.innerHTML = editKindOptions(el.value, '');
+        box.disabled = !Number(el.value);
+        box.value = '';
+      }
+      return;
+    }
     if (el.id === 'adm-lesson-status') {
       state.lesson.status = el.value;
       applyLessonFilters(true);
@@ -1295,6 +1543,8 @@ window.LNAdmin = (function () {
         break;
       }
       case 'lesson-open': openLesson(el.dataset.id); break;
+      case 'lesson-edit': startLessonEdit(el.dataset.id); break;
+      case 'lesson-edit-cancel': cancelLessonEdit(); break;
       case 'lesson-hide': toggleLessonHidden(el.dataset.id, el.dataset.next, el); break;
       case 'lesson-delete-ask': askDeleteLesson(el.dataset.id); break;
       case 'lesson-delete-ok': deleteLesson(el.dataset.id, el); break;

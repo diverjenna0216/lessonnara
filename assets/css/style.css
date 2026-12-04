@@ -945,7 +945,10 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-row-head{background:var(--violet-50);font-size:11.5px;font-weight:800;color:var(--violet-700);cursor:default;position:sticky;top:0;z-index:1}
 .adm-row-head:hover{background:var(--violet-50)}
 .adm-row-5{grid-template-columns:1fr 1.05fr 1.4fr .8fr .7fr}
-.adm-row-6{grid-template-columns:1.05fr 1fr 1.15fr 1.4fr .75fr .9fr}
+.adm-row-6{grid-template-columns:1fr .95fr 1.5fr 1.35fr 1.05fr .8fr}
+.adm-cell2{display:flex;flex-direction:column;gap:1px;min-width:0}
+.adm-cell2 b{font-size:12.5px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-cell2 span{font-size:11.5px;font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm-name{font-weight:700;letter-spacing:-0.01em}
 .adm-mono{font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .adm-addr{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1020,6 +1023,8 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .adm-row-head{display:none}
   .adm-row-5,.adm-row-6{grid-template-columns:1fr 1fr}
   .adm-row .adm-addr{grid-column:1/-1;white-space:normal}
+  .adm-row .adm-cell2{grid-column:1/-1;flex-direction:row;gap:7px;align-items:baseline}
+  .adm-row .adm-cell2 b,.adm-row .adm-cell2 span{white-space:normal}
   .adm-row-5 .adm-mail{grid-column:1/-1}
   .adm-row .adm-date{grid-column:1/-1;font-size:12px}
   .adm-row .adm-st{justify-self:start}
@@ -1073,3 +1078,29 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-confirm b{font-size:13.5px;color:#b42318}
 .adm-confirm p{margin:4px 0 10px;font-size:12.5px;color:#7a3b3b;line-height:1.6}
 .adm-confirm-actions{display:flex;gap:8px;flex-wrap:wrap}
+/* 글 수정(편집) 폼 */
+.adm-detail.adm-editing .adm-fields,.adm-detail.adm-editing .adm-block{display:none}
+.adm-edit{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.adm-edit-head{display:flex;flex-direction:column;gap:3px;margin-bottom:14px}
+.adm-edit-head b{font-size:14.5px;letter-spacing:-0.02em}
+.adm-edit-head span{font-size:12.5px;color:var(--muted);line-height:1.6}
+.adm-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+.adm-ef{display:flex;flex-direction:column;gap:5px;min-width:0}
+.adm-ef-wide{grid-column:1/-1}
+.adm-ef>span{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.01em}
+.adm-ef .input{width:100%;height:42px;font-size:13.5px}
+.adm-ef textarea.input{height:auto;min-height:132px;padding:10px 12px;line-height:1.7;resize:vertical}
+.adm-ef select.input{padding-right:8px}
+.adm-chips{display:flex;gap:6px 8px;flex-wrap:wrap;padding:2px 0}
+.adm-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--line-2);border-radius:999px;background:#fff;font-size:12.5px;font-weight:700;color:var(--ink-2);cursor:pointer}
+.adm-chip:has(input:checked){border-color:var(--violet-400);background:var(--violet-50);color:var(--violet-700)}
+.adm-chip input{width:15px;height:15px;accent-color:var(--violet-600);margin:0}
+.adm-edit-err{margin-top:12px;padding:10px 13px;border:1px solid #ffc9c9;background:#fff2f2;border-radius:12px;color:#b42318;font-size:12.5px;font-weight:700;line-height:1.6}
+.adm-edit-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.adm-edit-actions .adm-fhint{margin-left:2px}
+@media (max-width:860px){
+  .adm-edit-grid{grid-template-columns:1fr;gap:12px}
+  .adm-edit{padding-top:12px}
+  .adm-edit-head span{font-size:12px}
+  .adm-edit-actions .btn{flex:1 1 auto}
+}
