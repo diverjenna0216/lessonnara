@@ -1699,7 +1699,8 @@
       const pv = phone.value.trim();
       const pd = pv.replace(/[\s()\-]/g, '');
       if (pv && !/^0\d{8,10}$/.test(pd) && !/^\+82\d{8,10}$/.test(pd)) {
-        setFieldError(phone, true, '휴대폰 번호 형식을 확인해주세요. (예: 010-0000-0000)');
+        const lb = phone.getAttribute('data-label') || '휴대폰 번호';
+        setFieldError(phone, true, lb + ' 형식을 확인해주세요. (예: 010-0000-0000)');
         if (!firstBad) firstBad = phone;
       }
     }
