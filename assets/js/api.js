@@ -1,0 +1,252 @@
+/* =========================================================
+   레슨나라 — Supabase 연동 (공개 조회 + 등록 RPC)
+   공개 배포용: 프로젝트 URL과 publishable(anon) 키만 사용합니다.
+   비밀 키(service_role)·DB 비밀번호는 이 파일에 절대 넣지 않습니다.
+   ========================================================= */
+window.LNApi = (function () {
+  'use strict';
+
+  const BASE = 'https://krppmcjwydgjluwnctlv.supabase.co';
+  const KEY = 'sb_publishable_nj8-tZfDta3ckX9r3WtgiQ_EVoJ4B-N';
+  const enc = encodeURIComponent;
+
+  /* ---------- 코드 → 한글 라벨 (원본 ASP 폼/DB 값 대조표) ---------- */
+  const SUBJECT = { 1: '피아노', 2: '클래식악기', 3: '국악', 4: '실용음악', 5: '음악이론' };
+
+  const KIND = {
+    1: { 1: '반주', 2: '오르간', 3: '피아노', 4: '실용음악피아노', 5: '재즈피아노', 6: 'CCM피아노' },
+    2: {
+      1: '금관', 2: '더블베이스', 3: '리코더', 4: '마린바', 5: '만돌린', 6: '바순', 7: '바이올린', 8: '비올라',
+      9: '성악', 10: '오보에', 11: '오카리나', 12: '지휘', 13: '첼로', 14: '콘트라바순', 15: '클라리넷', 16: '클래식기타',
+      17: '타악기', 18: '트럼본', 19: '트럼펫', 20: '팬플룻', 21: '퍼커션', 22: '플룻', 23: '하프', 24: '칼림바',
+    },
+    3: {
+      1: '가야금', 2: '거문고', 3: '국악', 4: '단소', 5: '대금', 6: '민요', 7: '사물놀이', 8: '소금',
+      9: '아쟁', 10: '장구', 11: '태평소', 12: '판소리', 13: '피리', 14: '해금',
+    },
+    4: {
+      1: '드럼', 2: '랩', 3: '뮤지컬', 4: '미디', 5: '베이스기타', 6: '보컬', 7: '색소폰', 8: '실용음악작곡',
+      9: '아코디언', 10: '우쿨렐레', 11: '일렉기타', 12: '전자바이올린', 13: '컴퓨터음악', 14: '통기타', 15: '하모니카',
+    },
+    5: { 1: '시창청음', 2: '작곡', 3: '재즈화성', 4: '전통화성' },
+  };
+
+  const CAREER = { 1: '1년 이하', 2: '2년 이상', 3: '3년 이상', 4: '4년 이상', 5: '5년 이상', 6: '6년 이상', 7: '7년 이상', 8: '8년 이상' };
+  const TEACHER_TYPE = { 1: '대학생', 2: '대학졸업', 3: '대학원생', 4: '대학원졸업', 5: '기타' };
+  const SCHOLARSHIP = { 1: '미취학 아동', 2: '초등학교 저학년', 3: '초등학교 고학년', 4: '중학교 1', 5: '중학교 2', 6: '중학교 3', 7: '고등학교 1학년', 8: '고등학교 2학년', 9: '고등학교 3학년', 10: '재수생', 11: '일반인' };
+  const SCHOLARSHIP_SHORT = { 1: '미취학', 2: '초등 저학년', 3: '초등 고학년', 4: '중1', 5: '중2', 6: '중3', 7: '고1', 8: '고2', 9: '고3', 10: '재수생', 11: '성인' };
+  const PURPOSE = { 1: '진학 및 입시', 2: '취미 (기초·전문)' };
+  const STUDY_LEVEL = { 1: '기초', 2: '중급', 3: '상급' };
+  const DAYPART = { 1: '오전', 2: '오후' };
+  const LESSON_CNT = { 1: '주 1회', 2: '주 2회', 3: '주 3회', 4: '주 4회', 5: '주 5회', 6: '주 6회', 7: '주 7회' };
+  const LESSON_MIN = { 1: '40분', 2: '50분', 3: '60분', 4: '70분', 5: '80분', 6: '90분', 7: '100분', 8: '110분', 9: '120분' };
+  const PLACES = ['선생님 집', '학생 집', '별도의 장소(레슨실)'];
+  const FORMS = ['개인레슨', '그룹레슨(2~3인)', '단체레슨(5인 이상)'];
+
+  /* 악기 이름 → 코드 */
+  const KIND_OF = {};
+  Object.keys(KIND).forEach(function (s) {
+    Object.keys(KIND[s]).forEach(function (k) {
+      const name = KIND[s][k];
+      if (!KIND_OF[name]) KIND_OF[name] = { s: Number(s), k: Number(k) };
+    });
+  });
+  KIND_OF['클래식피아노'] = { s: 1, k: 3 };
+  KIND_OF['피아노'] = { s: 1, k: 3 };
+
+  function label(map, code) { return (code != null && map[code]) ? map[code] : ''; }
+  function subjectLabel(s) { return SUBJECT[s] || ''; }
+  function kindLabel(s, k) { return (KIND[s] && KIND[s][k]) || ''; }
+  function instrumentLabel(s, k) { return kindLabel(s, k) || subjectLabel(s); }
+  function codesFor(name) { return KIND_OF[name] || null; }
+  function kindMax(s) { return s === 1 ? 6 : s === 2 ? 24 : s === 3 ? 14 : s === 4 ? 15 : 4; }
+
+  /* ---------- HTTP ---------- */
+  function headers(extra) {
+    return Object.assign({
+      apikey: KEY,
+      Authorization: 'Bearer ' + KEY,
+      Accept: 'application/json',
+    }, extra || {});
+  }
+
+  async function select(table, opts) {
+    opts = opts || {};
+    const params = [];
+    if (opts.select) params.push('select=' + encodeURIComponent(opts.select));
+    if (opts.filter) params.push(opts.filter); // 'and=...' 형태로 이미 인코딩된 문자열
+    if (opts.order) params.push('order=' + opts.order);
+    if (opts.limit != null) params.push('limit=' + opts.limit);
+    if (opts.offset) params.push('offset=' + opts.offset);
+    const h = headers(opts.count ? { Prefer: 'count=exact' } : null);
+    const res = await fetch(BASE + '/rest/v1/' + table + (params.length ? '?' + params.join('&') : ''), { headers: h });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + table);
+    const rows = await res.json();
+    let total = null;
+    if (opts.count) {
+      const cr = res.headers.get('content-range') || '';
+      const m = cr.match(/\/(\d+|\*)$/);
+      if (m && m[1] !== '*') total = parseInt(m[1], 10);
+    }
+    return { rows: rows, total: total };
+  }
+
+  async function count(table, filter, col) {
+    const res = await select(table, { select: col || '*', filter: filter, limit: 1, count: true });
+    return res.total == null ? 0 : res.total;
+  }
+
+  async function rpc(fn, args) {
+    const res = await fetch(BASE + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(args || {}),
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    if (!res.ok) {
+      const err = new Error((data && (data.message || data.hint)) || ('HTTP ' + res.status));
+      err.code = data && data.code;
+      throw err;
+    }
+    return data;
+  }
+
+  /* ---------- 조회 컬럼 ---------- */
+  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,teacher_type_code,career_code,school,major,graduation_year,lesson_student,lesson_style,hope_place,reg_date,instrument_name';
+  const TEACHER_FULL_SELECT = TEACHER_LIST_SELECT + ',introduction';
+  const LESSON_LIST_SELECT = 'lesson_no,title,writer_masked,sido,sigungu,subject_code_1,subject_kind_code_1,subject_code_2,subject_kind_code_2,scholarship_code,comment_count,lesson_cnt,lesson_min,hope_day,reg_date,subject_names';
+  const LESSON_FULL_SELECT = LESSON_LIST_SELECT + ',hope_place,hope_place_etc,lesson_form,start_type,start_hour,end_type,end_hour,study_level,contact_time';
+
+  /* ---------- PostgREST 필터식 ---------- */
+  function clean(v) {
+    return String(v == null ? '' : v).replace(/[(),*"\\%]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  /* 값은 식 안에 그대로 쓰고, 식 전체를 한 번만 URL 인코딩한다 */
+  function ilike(col, value) { return col + '.ilike.*' + clean(value) + '*'; }
+  function eq(col, value) { return col + '.eq.' + String(value == null ? '' : value).trim(); }
+  function inList(col, values) { return col + '.in.(' + values.join(',') + ')'; }
+  const exOr = (items) => 'or(' + items.join(',') + ')';
+  const exAnd = (items) => 'and(' + items.join(',') + ')';
+  const topAnd = (items) => (items.length ? 'and=' + enc('(' + items.join(',') + ')') : '');
+
+  /* 실용음악피아노 판별: 자기소개·전공·학교 텍스트에 재즈/실용/CCM */
+  const PRACTICAL_TERMS = ['재즈', '실용', 'CCM'];
+  function practicalText() {
+    const items = [];
+    ['introduction', 'major', 'school'].forEach(function (f) {
+      PRACTICAL_TERMS.forEach(function (t) { items.push(ilike(f, t)); });
+    });
+    return exOr(items);
+  }
+
+  /* 과목 칩 → 필터식 배열 */
+  function subjectFilters(chip) {
+    if (!chip) return [];
+    if (chip === '클래식피아노') return [eq('subject_code_1', 1), 'subject_kind_code_1.lte.3'];
+    if (chip === '실용음악피아노') return [eq('subject_code_1', 1), exOr([inList('subject_kind_code_1', [4, 5, 6]), practicalText()])];
+    const code = { '클래식악기': 2, '국악': 3, '실용음악': 4, '음악이론': 5 }[chip];
+    if (!code) return [];
+    return [exOr([eq('subject_code_1', code), eq('subject_code_2', code)])];
+  }
+
+  /* 악기 → 필터식 배열 (과목1/과목2 어느 쪽이든) */
+  function instrumentFilters(name) {
+    if (!name) return [];
+    if (name === '칼림바') return [exOr([ilike('instrument_name', '칼림바'), ilike('introduction', '칼림바'), ilike('major', '칼림바')])];
+    if (name === '실용음악피아노') return subjectFilters('실용음악피아노');
+    if (name === '클래식피아노' || name === '피아노') return subjectFilters('클래식피아노');
+    const c = codesFor(name);
+    if (!c) return [exOr([ilike('introduction', name), ilike('major', name), ilike('instrument_name', name)])];
+    return [exOr([
+      exAnd([eq('subject_code_1', c.s), eq('subject_kind_code_1', c.k)]),
+      exAnd([eq('subject_code_2', c.s), eq('subject_kind_code_2', c.k)]),
+    ])];
+  }
+
+  /* ---------- 응답 → 화면 모델 ---------- */
+  function fmtDate(v) { return v ? String(v).slice(0, 10) : ''; }
+  function parseNames(v) {
+    if (!v) return {};
+    try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return {}; }
+  }
+
+  function groupLabel(s, k) {
+    if (s === 1) return (k != null && k >= 4) ? '실용음악피아노' : '클래식피아노';
+    return SUBJECT[s] || '';
+  }
+
+  function teacherFromRow(r, D) {
+    const subject = r.instrument_name || instrumentLabel(r.subject_code_1, r.subject_kind_code_1) || subjectLabel(r.subject_code_1) || '과목 미기재';
+    const group = groupLabel(r.subject_code_1, r.subject_kind_code_1);
+    const tags = [subject];
+    if (group && tags.indexOf(group) < 0) tags.push(group);
+    if (r.instrument_name) {
+      const c = codesFor(r.instrument_name);
+      const kl = c ? kindLabel(c.s, c.k) : '';
+      if (kl && tags.indexOf(kl) < 0) tags.push(kl);
+    }
+    const areaText = r.lesson_area || '';
+    return {
+      id: r.teacher_no,
+      name: r.name_masked,
+      gender: r.sex === 1 ? 'M' : 'F',
+      subject: subject,
+      subjectGroup: group,
+      instruments: tags,
+      area: areaText,
+      areaGroups: (D && D.parseAreas) ? D.parseAreas(areaText) : [],
+      date: fmtDate(r.reg_date),
+      sido: r.sido || '',
+      gu: r.sigungu || '',
+      career: r.career_code,
+      teacherType: r.teacher_type_code,
+      school: r.school || '',
+      major: r.major || '',
+      graduation: r.graduation_year || '',
+      students: r.lesson_student || '',
+      style: r.lesson_style || '',
+      hopePlace: r.hope_place || '',
+      verified: false,
+      raw: r,
+    };
+  }
+
+  function lessonFromRow(r, D) {
+    const names = parseNames(r.subject_names);
+    const instr = names.subject_name1 || instrumentLabel(r.subject_code_1, r.subject_kind_code_1) || '레슨';
+    const instr2 = names.subject_name2 || (r.subject_code_2 ? instrumentLabel(r.subject_code_2, r.subject_kind_code_2) : '');
+    return {
+      id: r.lesson_no,
+      title: r.title,
+      writer: r.writer_masked,
+      instrument: instr,
+      instrument2: instr2,
+      subjectGroup: subjectLabel(r.subject_code_1),
+      region: [r.sido, r.sigungu].filter(Boolean).join(' ') || '지역 미기재',
+      age: label(SCHOLARSHIP_SHORT, r.scholarship_code) || '학년 미기재',
+      date: fmtDate(r.reg_date),
+      comments: r.comment_count || 0,
+      cnt: r.lesson_cnt,
+      min: r.lesson_min,
+      days: r.hope_day || '',
+      raw: r,
+    };
+  }
+
+  return {
+    BASE: BASE, KEY: KEY, select: select, count: count, rpc: rpc,
+    SUBJECT: SUBJECT, KIND: KIND, CAREER: CAREER, TEACHER_TYPE: TEACHER_TYPE,
+    SCHOLARSHIP: SCHOLARSHIP, SCHOLARSHIP_SHORT: SCHOLARSHIP_SHORT, PURPOSE: PURPOSE,
+    STUDY_LEVEL: STUDY_LEVEL, DAYPART: DAYPART, LESSON_CNT: LESSON_CNT, LESSON_MIN: LESSON_MIN,
+    PLACES: PLACES, FORMS: FORMS,
+    label: label, subjectLabel: subjectLabel, kindLabel: kindLabel, instrumentLabel: instrumentLabel, groupLabel: groupLabel,
+    codesFor: codesFor, kindMax: kindMax,
+    TEACHER_LIST_SELECT: TEACHER_LIST_SELECT, TEACHER_FULL_SELECT: TEACHER_FULL_SELECT,
+    LESSON_LIST_SELECT: LESSON_LIST_SELECT, LESSON_FULL_SELECT: LESSON_FULL_SELECT,
+    clean: clean, ilike: ilike, eq: eq, inList: inList, topAnd: topAnd, exOr: exOr, exAnd: exAnd,
+    subjectFilters: subjectFilters, instrumentFilters: instrumentFilters, practicalText: practicalText,
+    teacherFromRow: teacherFromRow, lessonFromRow: lessonFromRow, fmtDate: fmtDate, parseNames: parseNames,
+  };
+})();

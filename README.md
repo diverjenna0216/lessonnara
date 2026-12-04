@@ -8,7 +8,8 @@
 모바일 우선(390px) + PC(1280px) 반응형으로 다시 만든 **프론트엔드 시연용 프로토타입**입니다.
 
 - 빌드 도구·프레임워크·외부 CDN 없이 `index.html` + CSS + JS 만으로 동작합니다.
-- 실제 서버 전송은 없습니다. 신청·등록·문의·댓글·로그인 상태는 브라우저 `localStorage`(`ln_state_v1`)에만 저장됩니다.
+- **2026-12-04부터 Supabase 실DB에 연결되었습니다.** 선생님 767명·레슨신청 1,509건은 `public_teachers_view`·`public_lessons_view`에서 실시간 조회하고, 레슨신청·선생님 등록은 `submit_lesson_request`·`register_teacher` RPC로 실제 테이블에 저장됩니다. 브라우저에는 공개 키(publishable key)만 있고 비밀 키는 없습니다.
+- DB 연결이 실패할 때만 화면 확인용 예시 데이터(`data.js`)로 대체됩니다.
 
 ## 실행 방법
 
@@ -26,9 +27,21 @@ python3 -m http.server 8787
 lessonnara-renewal/
 ├── index.html                 # 셸(헤더/본문/푸터/모달/토스트/하단 내비)
 ├── assets/css/style.css       # 디자인 시스템 + 반응형
-├── assets/js/data.js          # 과목·레슨비·지역·레슨·선생님·공지 데이터
+├── assets/js/data.js          # 과목·레슨비·지역·공지 + DB 실패 시 대체용 예시 데이터
+├── assets/js/api.js           # Supabase REST/RPC 클라이언트 + 코드→한글 라벨 매핑
 └── assets/js/app.js           # 해시 라우터, 페이지 렌더링, 폼 검증, 모달
 ```
+
+## Supabase 연동 (2026-12-04)
+
+| 항목 | 내용 |
+| --- | --- |
+| 프로젝트 | `krppmcjwydgjluwnctlv` (`https://krppmcjwydgjluwnctlv.supabase.co`, 무료 플랜) |
+| 공개 조회 | `public_teachers_view`(767행), `public_lessons_view`(1,509행) — anon은 SELECT만 |
+| 등록/신청 | `submit_lesson_request(...)`, `register_teacher(...)` — SECURITY DEFINER, anon은 EXECUTE만 |
+| 코드→라벨 | `work/lessonnara-db-export/CODE_LABEL_MAP.md` |
+| 보안 | 원본 테이블(t_member, t_bbs_type_formail 등)은 anon 접근 전면 차단(401). 상세주소·연락처·카카오ID·본문은 공개 뷰에서 제외 |
+| 캐시 버스팅 | `?v=20261204o` |
 
 ## 페이지 (해시 라우트)
 

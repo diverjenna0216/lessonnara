@@ -306,9 +306,9 @@ svg{width:1.1em;height:1.1em;flex:none}
 
 /* ================= lesson list ================= */
 .list-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-sm)}
-.list-head{display:grid;grid-template-columns:96px 1fr 130px 108px 72px;gap:12px;padding:12px 20px;background:var(--violet-50);border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--violet-700)}
+.list-head{display:grid;grid-template-columns:1fr 130px 108px 72px;gap:12px;padding:12px 20px;background:var(--violet-50);border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--violet-700)}
 .lesson-row{
-  display:grid;grid-template-columns:96px 1fr 130px 108px 72px;gap:12px;align-items:center;
+  display:grid;grid-template-columns:1fr 130px 108px 72px;gap:12px;align-items:center;
   padding:15px 20px;border-bottom:1px solid var(--line);transition:background .14s;
 }
 .lesson-row:last-child{border-bottom:0}
@@ -322,6 +322,7 @@ svg{width:1.1em;height:1.1em;flex:none}
 .lesson-reply{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);justify-self:start}
 .lesson-reply svg{width:15px;height:15px}
 .lesson-reply.has{color:var(--violet-700);font-weight:700}
+.list-loading{padding:26px 20px;font-size:13.5px;color:var(--muted);text-align:center}
 
 /* ================= teachers ================= */
 .teacher-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
@@ -669,11 +670,11 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .step-grid{grid-template-columns:1fr}
   .stat-strip{grid-template-columns:repeat(2,1fr)}
   .list-head{display:none}
-  .lesson-row{grid-template-columns:1fr auto;grid-template-areas:"title status" "meta reply";gap:5px 10px;padding:14px 16px;align-items:center}
+  .lesson-row{grid-template-columns:1fr auto;grid-template-areas:"title reply" "meta meta";gap:5px 10px;padding:14px 16px;align-items:center}
   .lesson-title{grid-area:title;font-size:14.5px}
   .lesson-title .sub{display:inline;margin-left:6px;font-size:12.5px}
   .lesson-row .status-cell{grid-area:status;justify-self:end;align-self:start}
-  .lesson-meta{grid-area:meta;display:flex;align-items:center;gap:8px}
+  .lesson-meta{grid-area:meta;display:flex;align-items:center;gap:8px;margin-top:2px}
   .lesson-age{font-size:12.5px;color:var(--ink-2)}
   .lesson-date{font-size:12.5px}
   .lesson-reply{grid-area:reply;justify-self:end;align-self:center}
