@@ -1615,6 +1615,55 @@
   }
   function req(label) { return '<span class="req">*</span>'; }
 
+  /* ---------- 우편번호 검색 (카카오/다음 Postcode — 모달 안 embed, 팝업 차단 없음) ---------- */
+  let postcodePromise = null;
+  const POSTCODE_SRC = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+  function loadPostcode() {
+    if (window.daum && window.daum.Postcode) return Promise.resolve();
+    if (postcodePromise) return postcodePromise;
+    postcodePromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = POSTCODE_SRC;
+      s.async = true;
+      s.onload = () => { (window.daum && window.daum.Postcode) ? resolve() : reject(new Error('no-daum')); };
+      s.onerror = () => reject(new Error('script-error'));
+      document.head.appendChild(s);
+    });
+    return postcodePromise;
+  }
+  function openPostcode() {
+    openModal(
+      '<div class="modal-head"><div><h2>우편번호 검색</h2><p>도로명·지번 주소로 찾으면 주소가 자동으로 입력됩니다.</p></div><button class="modal-close" data-modal-close aria-label="닫기">' + ICON.close + '</button></div>' +
+      '<div class="modal-body">' +
+        '<div class="postcode-body" id="postcode-embed"><div class="postcode-loading">주소 검색을 불러오는 중…</div></div>' +
+        '<p class="postcode-foot">카카오(다음) 우편번호 서비스 · 선택 후 상세주소(동·호수)를 입력해 주세요.</p>' +
+      '</div>',
+      { label: '우편번호 검색', wide: true }
+    );
+    const box = document.getElementById('postcode-embed');
+    loadPostcode().then(() => {
+      if (!box) return;
+      box.innerHTML = '';
+      new window.daum.Postcode({
+        width: '100%',
+        height: '100%',
+        oncomplete: function (data) {
+          const zip = document.getElementById('rq-zip');
+          const base = document.getElementById('rq-addr2');
+          const detail = document.getElementById('rq-addr3');
+          if (zip) { zip.value = data.zonecode || ''; setFieldError(zip, false); }
+          if (base) { base.value = data.roadAddress || data.jibunAddress || data.address || ''; setFieldError(base, false); }
+          closeModal();
+          setTimeout(() => {
+            if (detail) { detail.focus({ preventScroll: true }); detail.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          }, 240);
+        },
+      }).embed(box);
+    }).catch(() => {
+      if (box) box.innerHTML = '<div class="postcode-error">주소 검색을 불러오지 못했습니다.<br>잠시 후 다시 시도하거나 우편번호·주소를 직접 입력해 주세요.</div>';
+    });
+  }
+
   function pageRequest() {
     const html = pageHead('레슨신청 (학생·학부모)', '간단하게 레슨 정보를 입력하신 후 신청하기를 눌러주세요. 레슨 매니저가 연락드려 더 자세한 상담 및 신청을 도와드립니다.', [['레슨신청'], ['레슨신청 (학생·학부모)']]) +
       '<div class="page-body"><div class="container">' +
@@ -1643,11 +1692,16 @@
           '<div class="field"><label for="rq-phone">휴대폰 번호' + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" placeholder="010-0000-0000" /></div>' +
           '<div class="field"><label for="rq-kakao">카카오톡 아이디</label><input class="input" id="rq-kakao" name="kakaoId" data-label="카카오톡 아이디" autocomplete="off" placeholder="선택 입력 · 예: jenna_mom" /><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
         '</div>' +
-        '<div class="grid-2">' +
-          '<div class="field"><label for="rq-zip">주소' + req() + '</label><input class="input" id="rq-zip" name="zip" data-label="주소" required placeholder="우편번호" style="max-width:160px" /></div>' +
-          '<div class="field"><label for="rq-addr2">&nbsp;</label><input class="input" id="rq-addr2" name="addr2" placeholder="도로명 주소" /></div>' +
+        '<div class="field">' +
+          '<label for="rq-zip">주소' + req() + '</label>' +
+          '<div class="zip-row">' +
+            '<input class="input" id="rq-zip" name="zip" data-label="주소" required inputmode="numeric" placeholder="우편번호" />' +
+            '<button class="btn btn-soft btn-sm" type="button" data-action="postcode-open">' + ICON.pin + '우편번호 검색</button>' +
+          '</div>' +
+          '<input class="input" id="rq-addr2" name="addr2" data-label="도로명 주소" required placeholder="도로명 주소" style="margin-top:8px" />' +
+          '<input class="input" id="rq-addr3" name="addr3" placeholder="상세주소 (동·호수)" style="margin-top:8px" />' +
+          '<p class="field-help">‘우편번호 검색’을 누르면 주소 검색창이 열리고, 선택하면 우편번호와 기본주소가 자동 입력됩니다. 검색이 안 되면 직접 입력해도 됩니다.</p>' +
         '</div>' +
-        '<div class="field"><label for="rq-addr3">나머지 주소</label><input class="input" id="rq-addr3" name="addr3" placeholder="동·호수" /></div>' +
         '<div class="field"><label for="rq-email">이메일주소</label><input class="input" id="rq-email" name="email" type="email" placeholder="name@example.com" /></div>' +
       '</div>' +
 
@@ -2513,6 +2567,9 @@
         break;
       case 'teacher-modal':
         openTeacherModal(el.dataset.id);
+        break;
+      case 'postcode-open':
+        openPostcode();
         break;
       case 'scroll-to': {
         const tgt = document.getElementById(el.dataset.target);
