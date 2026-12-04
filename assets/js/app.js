@@ -1333,7 +1333,10 @@
           '<div class="field"><label for="rq-year">출생년도' + req() + '</label><select class="input" id="rq-year" name="birth" data-label="출생년도" required>' + yearOptions(new Date().getFullYear(), 1960) + '</select></div>' +
           '<div class="field"><label for="rq-phone">휴대폰 번호' + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" placeholder="010-0000-0000" /></div>' +
         '</div>' +
-        '<div class="field"><label for="rq-tel">전화번호</label><input class="input" id="rq-tel" name="tel" inputmode="tel" placeholder="선택 입력" /></div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label for="rq-tel">전화번호</label><input class="input" id="rq-tel" name="tel" inputmode="tel" placeholder="선택 입력" /></div>' +
+          '<div class="field"><label for="rq-kakao">카카오톡 아이디</label><input class="input" id="rq-kakao" name="kakaoId" data-label="카카오톡 아이디" autocomplete="off" placeholder="선택 입력 · 예: jenna_mom" /><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
+        '</div>' +
         '<div class="grid-2">' +
           '<div class="field"><label for="rq-zip">주소' + req() + '</label><input class="input" id="rq-zip" name="zip" data-label="주소" required placeholder="우편번호" style="max-width:160px" /></div>' +
           '<div class="field"><label for="rq-addr2">&nbsp;</label><input class="input" id="rq-addr2" name="addr2" placeholder="도로명 주소" /></div>' +
@@ -1784,8 +1787,9 @@
             '<span>접수번호 <b>' + id + '</b></span>',
             '<span>과목 <b>' + esc(data.subject1) + '</b> · ' + esc(data.level || '') + '</span>',
             '<span>연락처 <b>' + esc(data.phone) + '</b></span>',
+            (String(data.kakaoId || '').trim() ? '<span>카카오톡 아이디 <b>' + esc(String(data.kakaoId).trim()) + '</b></span>' : ''),
             '<span>상담시간 <b>' + esc(D.company.hours) + '</b> (' + esc(D.company.hoursNote) + ')</span>',
-          ],
+          ].filter(Boolean),
           actions: '<a class="btn btn-primary" href="#/lessons">새로 들어온 레슨 보기</a><a class="btn btn-ghost" href="#/home">홈으로</a>',
         });
         window.scrollTo({ top: 0, behavior: 'smooth' });
