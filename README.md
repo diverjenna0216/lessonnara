@@ -116,6 +116,16 @@ lessonnara-renewal/
 
 선생님 등록 폼은 과목(대분류) → 세부 전공 악기 2단 선택과 학력 구분·출신 학교·전공(선택)을 받아 `register_teacher` RPC의 `p_subject`, `p_kind`, `p_instrument_name`, `p_teacher_type`, `p_school`, `p_major`로 저장합니다. SQL 원본은 `work/lessonnara-db-export/out/register_teacher_20261204t.sql`.
 
+## 추가 반영 (2026-12-04, v=20261204aa)
+
+- **레슨 신청** 주소 입력에 카카오(다음) 우편번호 검색 모달(임베드) 추가 — 우편번호·도로명/지번 주소 자동 입력, 상세주소로 포커스 이동. `submit_lesson_request`의 `p_post1`/`p_addr1`/`p_addr2`로 저장.
+- **선생님 등록** 세부 악기 2단 선택: 피아노는 `클래식피아노`·`실용음악피아노 (재즈)`·`오르간` 3개만 노출(레거시 코드 `반주`·`재즈피아노`·`CCM피아노`는 조회·필터에서 계속 매칭). 학력 구분(필수, `기타` 직접입력)·대학교·대학원·전공(모두 필수, 없으면 `해당없음`)을 받아 `register_teacher` RPC로 저장.
+- **관리자 레슨 관리**: 숨김/공개 전환, 삭제(확인창), 숨김 배지·필터. 숨김 글은 `public_lessons_view`에서 제외되어 공개 목록·홈·상세에서 즉시 사라집니다(`bd_hidden` 컬럼, 관리자 전용 DELETE RLS).
+- **메뉴명**: ‘선생님 찾기’ → ‘레슨나라선생님’(상단·하단·전체메뉴·푸터·페이지 제목).
+- **공개 프로필 비공개**: 카드의 ‘프로필 보기’와 상세 모달 제거, `public_teachers_view`에서 `introduction`·`school`·`major`·`graduation_year`·`lesson_student`·`lesson_style`·`hope_place` 등을 제외해 네트워크 응답으로도 상세가 노출되지 않습니다. 관리자는 `#/admin`에서만 전체 상세 열람.
+- **일반 로그인·회원가입 UI 제거**: 학생·학부모는 비회원 레슨신청, 선생님은 바로 등록. 관리자 로그인은 푸터 ‘관리자’/`#/admin`만 유지.
+- **레슨비 계산기**: ‘월 8회 이상 (협의)’ 선택 시 금액 대신 “협의 (선생님·경력에 따라 별도 조율)” 안내.
+
 ## 검증
 
 배포 전 Playwright로 확인했습니다.
