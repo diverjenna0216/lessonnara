@@ -31,7 +31,8 @@ window.LN = (function () {
     { key: 'theory', name: '음악이론', desc: '시창청음 · 작곡 · 화성학' },
   ];
 
-  /* 과목별 레슨비 — 기존 사이트 과목안내 표와 동일한 금액 */
+  /* 과목별 레슨비 — 레슨나라 1:1 방문레슨 요금표(월 4회 · 기초/취미 과정 기준, 연결비 0원)
+     월 8회 금액이 없는 과목은 m8을 비워 두면 표에서 월 8회 열이 빠집니다. */
   const fees = [
     {
       key: 'piano',
@@ -39,21 +40,31 @@ window.LN = (function () {
       instruments: '클래식피아노 / 실용음악피아노 / 반주 / 오르간',
       rows: [
         { dur: '40분', m4: '12만원~', m8: '18만원~' },
-        { dur: '50분', m4: '13만원~', m8: '20만원~' },
-        { dur: '60분', m4: '14만원~', m8: '22만원~' },
-        { dur: '2인 60분 (분할)', m4: '16만원~', m8: '27만원~' },
+        { dur: '50분', m4: '14만원~', m8: '21만원~' },
+        { dur: '60분', m4: '16만원~', m8: '24만원~' },
+        { dur: '2인 60분 (분할)', m4: '18만원~', m8: '27만원~' },
       ],
     },
     {
       key: 'classic',
       name: '클래식악기',
-      instruments: '금관 / 더블베이스 / 리코더 / 마린바 / 만돌린 / 바순 / 바이올린 / 비올라 / 성악 / 오보에 / 오카리나 / 지휘 / 첼로 / 칼림바 / 콘트라바순 / 클라리넷 / 클래식기타 / 타악기 / 트럼본 / 트럼펫 / 팬플룻 / 퍼커션 / 플룻 / 하프',
+      instruments: '현악 / 관악 / 금관 / 더블베이스 / 마린바 / 만돌린 / 바순 / 바이올린 / 비올라 / 성악 / 오보에 / 지휘 / 첼로 / 칼림바 / 콘트라바순 / 클라리넷 / 클래식기타 / 타악기 / 트럼본 / 트럼펫 / 팬플룻 / 퍼커션 / 플룻 / 하프',
       rows: [
         { dur: '40분', m4: '14만원~', m8: '24만원~' },
         { dur: '50분', m4: '16만원~', m8: '28만원~' },
         { dur: '60분', m4: '18만원~', m8: '30만원~' },
         { dur: '2인 60분 (분할)', m4: '20만원~', m8: '34만원~' },
       ],
+    },
+    {
+      key: 'recorder',
+      name: '리코더·오카리나',
+      instruments: '리코더 / 오카리나',
+      rows: [
+        { dur: '30분', m4: '10만원~' },
+        { dur: '40분', m4: '12만원~' },
+      ],
+      m8Note: '월 8회(주 2회) 수업은 방문상담 시 안내해 드립니다.',
     },
     {
       key: 'gugak',
@@ -89,6 +100,12 @@ window.LN = (function () {
       ],
     },
   ];
+
+  /* 요금표 상단 배지 · 하단 안내 문구 */
+  const feeNotice = {
+    badge: '월 4회 · 기초/취미 과정 기준 (연결비 0원)',
+    note: '위 금액은 기초·취미 과정 평균 기준이며, 일부 지역·고급 과정·전공/입시는 선생님 경력 및 학력에 따라 협의될 수 있습니다. 시작 전 15분 무료 방문상담 후 결정하실 수 있어요.',
+  };
 
   /* 과목 선택 목록 — 피아노는 클래식피아노 / 실용음악피아노로 분리 */
   const instruments = {
@@ -579,7 +596,7 @@ window.LN = (function () {
   ];
 
   return {
-    company: company, stats: stats, subjectGroups: subjectGroups, fees: fees,
+    company: company, stats: stats, subjectGroups: subjectGroups, fees: fees, feeNotice: feeNotice,
     instruments: instruments, sidos: sidos, lessons: lessons, teachers: teachers,
     teacherSubjects: teacherSubjects, subjectGroupOf: subjectGroupOf,
     pickerSidos: pickerSidos, districts: districts,

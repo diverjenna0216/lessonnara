@@ -463,6 +463,12 @@ svg{width:1.1em;height:1.1em;flex:none}
 .fee-table td:first-child{font-weight:700;color:var(--ink)}
 .fee-table td.price{font-weight:800;color:var(--violet-800);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .fee-note{padding:14px 22px;background:#fcfaff;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.head-badge{margin-top:12px}
+.fee-badge{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--violet-200);color:var(--violet-700);font-size:12.5px;font-weight:800;letter-spacing:-.01em;padding:7px 14px;border-radius:999px;box-shadow:var(--shadow-sm)}
+.fee-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--mint-500);flex:none}
+.fee-note-group{padding:13px 22px;background:#fcfaff;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);line-height:1.6}
+.fee-notice{margin-top:18px;padding:16px 20px;border:1px dashed var(--line-2);border-radius:14px;background:#fcfaff;font-size:13px;line-height:1.7;color:var(--ink-2)}
+.fee-notice strong{color:var(--violet-800);font-weight:800}
 
 /* ================= forms ================= */
 .form-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius-lg);padding:clamp(20px,3vw,34px);box-shadow:var(--shadow-sm)}

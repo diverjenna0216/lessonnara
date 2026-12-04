@@ -291,9 +291,10 @@
       '</nav>';
   }
 
-  function pageHead(title, lead, crumbs) {
+  function pageHead(title, lead, crumbs, badge) {
     return '<section class="page-head"><div class="container">' + breadcrumb(crumbs) +
-      '<h1>' + esc(title) + '</h1>' + (lead ? '<p class="lead">' + lead + '</p>' : '') +
+      '<h1>' + esc(title) + '</h1>' + (badge ? '<div class="head-badge">' + badge + '</div>' : '') +
+      (lead ? '<p class="lead">' + lead + '</p>' : '') +
       '</div></section>';
   }
 
@@ -424,7 +425,7 @@
         '</a>' +
         '<a class="quick-card" href="#/fees">' +
           '<span class="quick-icon" style="background:var(--violet-100);color:var(--violet-700)">' + ICON.tag + '</span>' +
-          '<span class="quick-body"><span class="quick-title">레슨과목 · 레슨비</span><span class="quick-sub">5개 과목 평균 레슨비 보기</span></span>' +
+          '<span class="quick-body"><span class="quick-title">레슨과목 · 레슨비</span><span class="quick-sub">' + D.fees.length + '개 과목 평균 레슨비 보기</span></span>' +
           '<span class="quick-arrow">' + ICON.chevron + '</span>' +
         '</a>' +
         '<a class="quick-card" href="#/areas">' +
@@ -521,51 +522,57 @@
      FEES
      ========================================================= */
   function pageFees() {
-    const groups = D.fees.map((g) => (
-      '<div class="fee-group" id="fee-' + g.key + '">' +
+    const withM8 = (g) => g.rows.some((r) => !!r.m8);
+    const groups = D.fees.map((g) => {
+      const m8 = withM8(g);
+      return '<div class="fee-group" id="fee-' + g.key + '">' +
         '<div class="fee-head"><span class="fee-icon">' + subjectIcon(g.key) + '</span>' +
           '<div><h3>' + esc(g.name) + '</h3><p>' + esc(g.instruments) + '</p></div>' +
           '<a class="btn btn-soft btn-sm" style="margin-left:auto" href="#/request">레슨신청</a>' +
         '</div>' +
         '<table class="fee-table"><caption class="sr-only">' + esc(g.name) + ' 레슨비</caption>' +
-          '<thead><tr><th scope="col">수업기준</th><th scope="col">월 4회</th><th scope="col">월 8회</th></tr></thead><tbody>' +
-          g.rows.map((r) => '<tr><td>' + esc(r.dur) + '</td><td class="price">' + esc(r.m4) + '</td><td class="price">' + esc(r.m8) + '</td></tr>').join('') +
+          '<thead><tr><th scope="col">수업기준</th><th scope="col">월 4회</th>' + (m8 ? '<th scope="col">월 8회</th>' : '') + '</tr></thead><tbody>' +
+          g.rows.map((r) => '<tr><td>' + esc(r.dur) + '</td><td class="price">' + esc(r.m4) + '</td>' + (m8 ? '<td class="price">' + esc(r.m8 || '—') + '</td>' : '') + '</tr>').join('') +
           '</tbody></table>' +
-      '</div>'
-    )).join('');
+        (m8 || !g.m8Note ? '' : '<div class="fee-note-group">' + esc(g.m8Note) + '</div>') +
+      '</div>';
+    }).join('');
 
+    const first = D.fees[0];
     const calc =
       '<div class="card" style="padding:24px;margin-top:22px">' +
         '<h3 style="font-size:16px;font-weight:800;letter-spacing:-.02em">예상 레슨비 계산해보기</h3>' +
-        '<p style="font-size:13px;color:var(--muted);margin-top:5px">과목·수업시간·횟수를 선택하면 평균 레슨비를 보여드립니다.</p>' +
+        '<p style="font-size:13px;color:var(--muted);margin-top:5px">과목·수업시간·횟수를 선택하면 기초·취미 과정 평균 레슨비를 보여드립니다.</p>' +
         '<div class="grid-3" style="margin-top:16px">' +
           '<div class="field" style="margin-top:0"><label for="calc-subject">과목</label><select id="calc-subject" class="input">' +
             D.fees.map((g, i) => '<option value="' + g.key + '"' + (i === 0 ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') +
           '</select></div>' +
           '<div class="field" style="margin-top:0"><label for="calc-time">수업시간</label><select id="calc-time" class="input">' +
-            '<option value="0">40분</option><option value="1">50분</option><option value="2">60분</option><option value="3">2인 60분 (분할)</option>' +
+            first.rows.map((r, i) => '<option value="' + i + '">' + esc(r.dur) + '</option>').join('') +
           '</select></div>' +
           '<div class="field" style="margin-top:0"><label for="calc-count">레슨 횟수</label><select id="calc-count" class="input">' +
             '<option value="m4">월 4회</option><option value="m8">월 8회</option>' +
           '</select></div>' +
         '</div>' +
         '<div id="calc-result" style="margin-top:18px;background:var(--violet-50);border:1px solid #e8e0ff;border-radius:14px;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-          '<div><span style="font-size:12.5px;color:var(--muted);display:block">예상 월 레슨비</span><b id="calc-price" style="font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--violet-800)">12만원 ~</b></div>' +
+          '<div><span style="font-size:12.5px;color:var(--muted);display:block">예상 월 레슨비</span><b id="calc-price" style="font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--violet-800)">' + esc(first.rows[0].m4) + '</b></div>' +
           '<span class="pill pill-mint">학부모 수수료 0원</span>' +
         '</div>' +
-        '<p style="font-size:12px;color:var(--muted);margin-top:10px">실제 금액은 선생님의 레슨 경력과 학력, 레슨 성격(취미/입시)에 따라 조정될 수 있습니다.</p>' +
+        '<p style="font-size:12px;color:var(--muted);margin-top:10px">실제 금액은 선생님의 레슨 경력과 학력, 레슨 성격(취미/입시)에 따라 조정될 수 있습니다. 시작 전 15분 무료 방문상담 후 결정하실 수 있어요.</p>' +
       '</div>';
 
-    const html = pageHead('과목안내 및 레슨비', '5개 과목의 평균 레슨비입니다. 위 악기 레슨비는 보통 평균적인 취미과정 금액이며, 선생님의 레슨 경력과 학력에 따라 금액은 조정될 수 있습니다.', [['레슨안내'], ['과목안내 및 레슨비']]) +
+    const html = pageHead('과목안내 및 레슨비', D.fees.length + '개 과목의 평균 레슨비입니다. 아래 금액은 월 4회 기준 기초·취미 과정 평균 레슨비이며, 연결비는 0원입니다.', [['레슨안내'], ['과목안내 및 레슨비']],
+        '<span class="fee-badge">' + esc(D.feeNotice.badge) + '</span>') +
       '<div class="page-body"><div class="container"><div class="layout-side">' +
         sideNav('레슨안내', [['과목안내 및 레슨비', '#/fees'], ['레슨가능지역', '#/areas'], ['연결절차', '#/process']]) +
         '<div>' +
           '<div class="fee-note" role="note"><strong>선생님의 레슨 경력과 학력에 따라 레슨비가 조정될 수 있습니다.</strong>' +
-            '<span>아래 금액은 과목별 평균 레슨비(취미과정 기준)이며, 레슨 성격과 선생님에 따라 실제 금액은 달라질 수 있습니다.</span></div>' +
+            '<span>아래 금액은 과목별 월 4회 기준 레슨비(기초·취미 과정)이며, 레슨 성격과 선생님에 따라 실제 금액은 달라질 수 있습니다.</span></div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px">' +
             D.fees.map((g) => '<button type="button" class="chip" data-action="scroll-to" data-target="fee-' + g.key + '">' + esc(g.name) + '</button>').join('') +
           '</div>' +
           '<div style="display:grid;gap:16px">' + groups + '</div>' +
+          '<div class="fee-notice" role="note">' + esc(D.feeNotice.note) + '</div>' +
           calc +
           '<div class="prose" style="margin-top:22px"><div class="callout">더 자세한 상담은 카카오톡 <strong>레슨나라</strong>로 문의주시면 친절하고 자세히 답변해 드리겠습니다.<br>상담시간 ' + esc(D.company.hours) + ' · ' + esc(D.company.hoursNote) + '</div></div>' +
         '</div>' +
@@ -579,14 +586,24 @@
     const time = document.getElementById('calc-time');
     const count = document.getElementById('calc-count');
     const out = document.getElementById('calc-price');
-    if (!sub || !out) return;
+    if (!sub || !time || !count || !out) return;
+    const group = () => D.fees.find((x) => x.key === sub.value) || D.fees[0];
     const update = () => {
-      const g = D.fees.find((x) => x.key === sub.value) || D.fees[0];
+      const g = group();
       const row = g.rows[Number(time.value)] || g.rows[0];
-      out.textContent = count.value === 'm8' ? row.m8 : row.m4;
+      out.textContent = count.value === 'm8' ? (row.m8 || row.m4) : row.m4;
     };
-    [sub, time, count].forEach((el) => el.addEventListener('change', update));
-    update();
+    const renderTimes = () => {
+      const g = group();
+      const m8 = g.rows.some((r) => !!r.m8);
+      time.innerHTML = g.rows.map((r, i) => '<option value="' + i + '">' + esc(r.dur) + '</option>').join('');
+      count.innerHTML = '<option value="m4">월 4회</option>' + (m8 ? '<option value="m8">월 8회</option>' : '');
+      update();
+    };
+    sub.addEventListener('change', renderTimes);
+    time.addEventListener('change', update);
+    count.addEventListener('change', update);
+    renderTimes();
   }
 
   /* =========================================================
