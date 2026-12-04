@@ -779,7 +779,6 @@
         sideNav('사용안내', [['선생님안내', '#/guide/teacher'], ['학생안내', '#/guide/student'], ['연결절차', '#/process']]) +
         '<div>' +
           '<div class="step-grid">' + steps + '</div>' +
-          '<div class="callout" style="margin-top:20px">레슨신청이 접수되면 새로 들어온 레슨 게시판에 글이 올라오고, 해당 과목·지역 선생님들께 알림 문자가 발송됩니다. 선생님들은 댓글로 지원하고 매니저가 가장 맞는 선생님을 연결합니다.</div>' +
           '<div class="prose" style="margin-top:20px"><h3 style="font-size:16px;font-weight:800;margin-bottom:8px">레슨비 안내</h3>' +
             '<p>· 첫 달 레슨비부터 선생님께 직접 드리면 됩니다.</p>' +
             '<p>· 레슨나라 수수료는 선생님이 첫 달에만 부담하며, 두 번째 달부터는 수수료가 없습니다.</p>' +
