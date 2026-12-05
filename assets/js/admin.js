@@ -603,6 +603,7 @@ window.LNAdmin = (function () {
         summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청') +
         summaryCard('선생님', 'teacher', '공개 노출 선생님') +
         summaryCard('전체 회원', 'member', '가입 회원 전체') +
+        summaryCard('오늘 방문자', 'visit', '누적 –명 · 어제 –명', 'adm-card-visit') +
       '</div>' +
       '<div class="adm-tabs" role="tablist" aria-label="관리자 메뉴">' +
         tabBtn('lessons', '레슨 신청 관리') +
@@ -615,8 +616,8 @@ window.LNAdmin = (function () {
       '<div id="adm-pwd"></div>';
   }
 
-  function summaryCard(label, key, hint) {
-    return '<div class="adm-card"><span class="adm-card-label">' + esc(label) + '</span>' +
+  function summaryCard(label, key, hint, cls) {
+    return '<div class="adm-card' + (cls ? ' ' + cls : '') + '"><span class="adm-card-label">' + esc(label) + '</span>' +
       '<b class="adm-card-value" id="adm-count-' + key + '">–</b>' +
       '<span class="adm-card-hint" id="adm-count-' + key + '-hint">' + esc(hint) + '</span></div>';
   }
@@ -635,6 +636,19 @@ window.LNAdmin = (function () {
       paintInactiveHints();
     }).catch(() => {});
     apiGet('t_member', ['select=m_user_no', 'limit=1']).then((r) => setCount('member', r.total)).catch(() => {});
+    paintVisitStats();
+  }
+  /* 오늘·누적·어제 방문자 — 공개 화면에는 표시하지 않고 관리자 화면에서만 보여 준다 */
+  function paintVisitStats() {
+    apiRpc('ln_admin_visit_stats').then((r) => {
+      const today = Number((r && r.today_count) || 0);
+      const yesterday = Number((r && r.yesterday_count) || 0);
+      const total = Number((r && r.total_count) || 0);
+      const v = document.getElementById('adm-count-visit');
+      if (v) v.textContent = num(today) + '명';
+      const h = document.getElementById('adm-count-visit-hint');
+      if (h) h.textContent = '누적 ' + num(total) + '명 · 어제 ' + num(yesterday) + '명';
+    }).catch(() => { /* 방문 통계를 못 불러와도 다른 카드·목록은 그대로 동작 */ });
   }
   function setCount(key, v) {
     const el = document.getElementById('adm-count-' + key);
@@ -656,6 +670,7 @@ window.LNAdmin = (function () {
     });
     const panel = document.getElementById('adm-panel');
     if (!panel) return;
+    if (!force) paintVisitStats();
     panel.innerHTML = tab === 'lessons' ? lessonsPanel()
       : tab === 'teachers' ? teachersPanel()
       : tab === 'match' ? matchPanel()
@@ -3142,6 +3157,7 @@ window.LNAdmin = (function () {
       case 'teacher-edit-day': toggleEditDay(el); break;
       case 'adm-teacher-refresh':
         loadTeachers(true);
+        paintCounts();
         toastAdmin('선생님 목록을 새로 불러왔습니다.');
         break;
       case 'teacher-hide': toggleTeacherVisibility(el.dataset.id, el.dataset.visible, el); break;

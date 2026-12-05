@@ -358,3 +358,14 @@ lessonnara-renewal/
 - **옛 주소 호환**: `#/teachers/male` · `#/teachers/female` · `#/teachers?gender=M|F` 는 `#/teachers` 통합 목록으로 렌더하고 주소를 `#/teachers` 로 조용히 정리합니다(`history.replaceState`).
 - **유지**: `#/admin` 선생님 목록·검색의 성별 필터와 `#/teacher-register` · `#/profile-update` 의 성별 입력은 매칭 관리용으로 그대로 둡니다. 등록 폼 성별 안내 문구만 `레슨나라선생님 목록에 표시됩니다` → `선생님 매칭 상담에만 활용됩니다` 로 고쳤습니다. DB(`public_teachers_view`)·학교명 숨김·공지 2건·웹 지원 4자리 비번은 건드리지 않았습니다.
 - **검증**: 로컬 Chromium(PC 1280×900 · 모바일 390×844) — `#/`, `#/teachers`, `#/teachers/male`, `#/teachers/female`, `#/teachers?gender=M` 에서 성별 문구·성별 탭 0건, 카드 3/12장, 카드 부제목 성별 표기 0건, 콘솔 에러 0, 카운트 752/752, 옛 주소 → `#/teachers`, `#/teacher-register` 성별 라디오 유지. 라이브 DB 쓰기 없음(테스트 메일 0통). 스크린샷 `previews/2026-12-05-merge-gender/`.
+
+## 22) `#/admin` 오늘 방문자 카드 · 일별 방문 집계 (2026-12-05 추가, v=20261205al)
+제이(@jei338) 님 피클 요청 — 관리자 화면에서 오늘·누적 방문자 수를 보되, 공개 화면에는 방문자 수를 표시하지 않습니다.
+
+- **DB** (`db/migrations/ln_visit_stats_20261205.sql`): `public.ln_daily_visits(visit_date date primary key, visit_count int, updated_at timestamptz)` — 날짜별 방문 수만 저장하고 IP·세션·브라우저 정보는 저장하지 않습니다. RLS 활성 + 정책 없음 + `anon`/`authenticated` 권한 회수로 직접 조회를 막습니다.
+  - `ln_track_visit()` — `SECURITY DEFINER`, `anon`/`authenticated` 실행 허용. 한국 시간(`Asia/Seoul`) 오늘 날짜의 `visit_count` 를 `+1` upsert 하고 `{ok:true}` 만 돌려줍니다(방문 수 비노출).
+  - `ln_admin_visit_stats()` — `SECURITY DEFINER` + `ln_assert_admin()` 필수, `authenticated` 만 실행. `today_count` / `yesterday_count` / `total_count` / `today_date` 반환.
+- **집계 규칙** (`assets/js/app.js`): 공개 화면 접속 시 `localStorage.ln_visit_day_v1` 에 한국 시간 `YYYY-MM-DD` 를 남겨 **같은 날 1회**만 RPC 호출. `#/admin` 접속과 `navigator.webdriver`(자동화 브라우저)는 제외. 실패는 조용히 무시하고 화면 동작에 영향 없음.
+- **관리자 카드** (`assets/js/admin.js` `dashboardHtml()`): `#adm-summary` 다섯 번째 카드 `오늘 방문자` — 큰 숫자 `128명`, 서브 `누적 123,456명 · 어제 3,567명`. `↻ 목록 새로고침`·탭 전환·목록 갱신 시 다시 조회.
+- **레이아웃** (`assets/css/style.css`): PC(1280) 5열 균등, 860px 이하 2열 + 방문자 카드 전체 폭(마지막 줄).
+- **검증**: 로컬 Chromium 33/33 (PC 1280×1000 · 모바일 390×844) — 5카드 한 줄·동일 높이·넘침 0, 모바일 2+2+전체 폭, 탭 전환·새로고침 값 갱신, 첫 접속 1회 호출·같은 날 새로고침 0회·`#/admin` 0회·`navigator.webdriver` 0회, 공개 본문 '방문자' 0건, 콘솔 에러 0. DB 검증은 모두 트랜잭션 예외 롤백으로 처리해 라이브 카운트 0 유지(테스트 후 `ln_daily_visits` 0행 확인), 메일 알림 INSERT 없음. anon REST 직접 조회 401(`permission denied for table ln_daily_visits`). 스크린샷 `previews/2026-12-05-visit-stats/`.

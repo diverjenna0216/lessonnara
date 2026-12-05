@@ -3310,8 +3310,35 @@
     render();
   });
 
+  /* =========================================================
+     방문 집계 — 공개 화면에는 아무것도 표시하지 않고 하루 1회만 기록
+     · 관리자 화면(#/admin)과 자동화 브라우저(navigator.webdriver)는 세지 않는다
+     · 한국 시간(Asia/Seoul) 날짜 기준, 같은 날 새로고침은 다시 세지 않는다
+     · 개인정보·IP는 보내지 않고, 실패해도 화면 동작에 영향이 없도록 조용히 넘긴다
+     ========================================================= */
+  const VISIT_KEY = 'ln_visit_day_v1';
+  function kstDateKey() {
+    const n = new Date();
+    const k = new Date(n.getTime() + (n.getTimezoneOffset() + 540) * 60000);
+    const m = '0' + (k.getMonth() + 1);
+    const d = '0' + k.getDate();
+    return k.getFullYear() + '-' + m.slice(-2) + '-' + d.slice(-2);
+  }
+  function trackVisit() {
+    if (navigator.webdriver) return;
+    if (currentPath() === '#/admin') return;
+    const day = kstDateKey();
+    try {
+      if (localStorage.getItem(VISIT_KEY) === day) return;
+      localStorage.setItem(VISIT_KEY, day);
+    } catch (e) { /* 저장소를 쓸 수 없으면 이번 한 번만 시도한다 */ }
+    if (!API || typeof API.rpc !== 'function') return;
+    API.rpc('ln_track_visit', {}).catch(() => { /* 집계 실패는 무시 */ });
+  }
+
   /* initial */
   renderFooter();
   if (!location.hash) location.hash = '#/home';
   render();
+  trackVisit();
 })();
