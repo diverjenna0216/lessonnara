@@ -174,8 +174,11 @@ window.LNMatch = (function () {
         '<div><dt>방문상담</dt><dd>' + esc(dash(c.consult_date)) + '</dd></div>' +
         '<div><dt>첫 수업</dt><dd>' + esc(dash(c.first_lesson_date)) + '</dd></div>' +
         '<div><dt>월 수업료</dt><dd>' + won(c.monthly_fee) + '</dd></div>' +
+        (Number(c.fee_parent_support || 0) > 0 ? '<div><dt>학부모 12월 이벤트 지원</dt><dd>-' + won(c.fee_parent_support) + '</dd></div>' : '') +
+        '<div><dt>학부모 → 선생님 입금액</dt><dd>' + won(Math.max(Number(c.monthly_fee || 0) - Number(c.fee_parent_support || 0), 0)) + '</dd></div>' +
         '<div><dt>매칭 수수료(' + esc(c.fee_rate || 50) + '%)</dt><dd>' + won(c.fee_total) + '</dd></div>' +
         '<div><dt>예치금 차감</dt><dd>-' + won(c.fee_deposit_deduct || 20000) + '</dd></div>' +
+        (Number(c.fee_parent_support || 0) > 0 ? '<div><dt>학부모 지원 차감</dt><dd>-' + won(c.fee_parent_support) + '</dd></div>' : '') +
         '<div><dt>정산할 잔액</dt><dd><b>' + won(c.fee_remaining) + '</b></dd></div>' +
       '</dl>' +
       (c.agree_at ? '<p class="tk-note">수수료 정산·직거래 금지 안내에 동의하셨습니다.</p>' : '') +
@@ -210,16 +213,41 @@ window.LNMatch = (function () {
     '</div>';
   }
 
-  function calcHtml(fee, settings, c) {
-    const rate = Number(settings.fee_rate || 50);
+  function calcRate(st) {
+    const base = Number(((st || {}).settings || {}).fee_rate || 50);
+    const c = (st || {}).candidate || {};
+    if (c.fee_rate != null) return Number(c.fee_rate);
+    return base;
+  }
+
+  function calcSupport(st) {
+    const c = (st || {}).candidate || {};
+    if (c.fee_parent_support != null) return Number(c.fee_parent_support);
+    return Number((((st || {}).lesson) || {}).parent_support_auto || 0);
+  }
+
+  function calcHtml(fee, st) {
+    const settings = (st || {}).settings || {};
+    const base = Number(settings.fee_rate || 50);
+    const rate = calcRate(st);
+    const support = calcSupport(st);
     const deduct = Number(settings.deposit_amount == null ? 20000 : settings.deposit_amount);
     const n = Number(fee || 0);
     if (!n) return '<span class="tk-dim">월 수업료를 입력하면 수수료가 자동 계산됩니다.</span>';
     const total = Math.round(n * rate / 100);
-    const remain = Math.max(total - deduct, 0);
-    return '<div class="tk-calc-row"><span>총 매칭 수수료 (' + rate + '%)</span><b>' + won(total) + '</b></div>' +
+    const pays = Math.max(n - support, 0);
+    const raw = total - deduct - support;
+    const remain = Math.max(raw, 0);
+    return (support > 0 ? '<div class="tk-calc-badge">12월 이벤트 지원 ' + won(support) + ' 적용</div>' : '') +
+      (rate < base ? '<div class="tk-calc-badge">친구 추천 이벤트 수수료 ' + rate + '% 적용</div>' : '') +
+      '<div class="tk-calc-row"><span>첫 달 레슨비</span><b>' + won(n) + '</b></div>' +
+      (support > 0 ? '<div class="tk-calc-row"><span>학부모 12월 이벤트 지원</span><b>-' + won(support) + '</b></div>' : '') +
+      '<div class="tk-calc-row"><span>학부모 → 선생님 입금액</span><b>' + won(pays) + '</b></div>' +
+      '<div class="tk-calc-row"><span>총 매칭 수수료 (' + rate + '%)</span><b>' + won(total) + '</b></div>' +
       '<div class="tk-calc-row"><span>예치금 차감</span><b>-' + won(deduct) + '</b></div>' +
-      '<div class="tk-calc-row tk-calc-total"><span>정산할 잔액</span><b>' + won(remain) + '</b></div>';
+      (support > 0 ? '<div class="tk-calc-row"><span>학부모 지원 차감</span><b>-' + won(support) + '</b></div>' : '') +
+      '<div class="tk-calc-row tk-calc-total"><span>정산할 잔액</span><b>' + won(remain) + '</b></div>' +
+      (raw < 0 ? '<div class="tk-calc-warn">차감 합계가 수수료보다 많아 잔액은 0원으로 처리됩니다.</div>' : '');
   }
 
   function reportForm(st) {
@@ -238,9 +266,9 @@ window.LNMatch = (function () {
         '</div>' +
         '<label class="tk-label" for="tk-fee">월 수업료 (원)</label>' +
         '<input class="input" id="tk-fee" type="number" min="0" step="10000" placeholder="예: 160000" value="' + esc(c.monthly_fee || '') + '" />' +
-        '<div class="tk-calc" id="tk-calc">' + calcHtml(c.monthly_fee, st.settings || {}, c) + '</div>' +
+        '<div class="tk-calc" id="tk-calc">' + calcHtml(c.monthly_fee, st) + '</div>' +
         '<label class="tk-check"><input type="checkbox" id="tk-agree"' + (c.agree_at ? ' checked' : '') + ' /> ' +
-          '매칭 수수료(첫 달 레슨비의 ' + esc((st.settings || {}).fee_rate || 50) + '%) 정산과 <b>직거래 금지</b> 안내에 동의합니다.</label>' +
+          '매칭 수수료(첫 달 레슨비의 ' + esc(calcRate(st)) + '%) 정산과 <b>직거래 금지</b> 안내에 동의합니다.</label>' +
         '<label class="tk-label" for="tk-memo">남길 말 (선택)</label>' +
         '<input class="input" id="tk-memo" maxlength="200" placeholder="예: 12/10 오후 7시 방문상담" />' +
         '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="report">일정·정산 입력 저장</button>' +
@@ -496,7 +524,7 @@ window.LNMatch = (function () {
     root.addEventListener('input', (e) => {
       if (!e.target || e.target.id !== 'tk-fee') return;
       const box = document.getElementById('tk-calc');
-      if (box) box.innerHTML = calcHtml(e.target.value, (current.st || {}).settings || {}, {});
+      if (box) box.innerHTML = calcHtml(e.target.value, current.st || {});
     });
   }
 

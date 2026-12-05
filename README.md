@@ -261,5 +261,15 @@ lessonnara-renewal/
 - **개인정보**: 추천인·동반 정보는 모두 관리자 전용입니다. `public_teachers_view`·`public_lessons_view`는 컬럼을 명시해 만든 뷰라 새 컬럼이 자동 노출되지 않으며, 마이그레이션에서 뷰 정의에 `referrer`·`companion` 문자열이 없는지 확인하는 검증 블록을 함께 실행합니다.
 - **검증**: 로컬 서버 + 실DB로 레슨 신청(동반)·선생님 등록(추천인)을 실제 접수해 저장값·관리자 표시·공개 뷰 미노출을 확인했고, 테스트 데이터는 삭제해 원복했습니다(`t_member` 2,241명 / `t_bbs_type_formail` 1,509건).
 
+### 15) 관리자 정산 계산기 · 12월 이벤트 자동 적용 (2026-12-05 추가, v=20261205r)
+제이(@jei338) 님 피클의 요청으로 `#/admin` 레슨 신청 상세의 매칭 영역에 **정산 계산기**를 추가하고, 12월 개편 이벤트를 자동 계산하도록 했습니다.
+
+- **학부모 12월 이벤트 자동 계산**: 신청일(`bd_reg_date`)이 `2026-12-01 ~ 2026-12-31`인 건은 첫 달 레슨비에서 **일반 -10,000원 / 가족·친구 동반(`bd_companion_yn`) -20,000원**을 자동 적용합니다. 관리자 화면에서 체크를 해제하거나 지원금을 직접 바꿀 수 있습니다.
+- **정산 화면에 두 금액 표시**: ① **학부모 → 선생님 입금액** = 첫 달 레슨비 − 학부모 지원금, ② **선생님 → 레슨나라 최종 입금 잔액** = 수수료 − 예치금 − 학부모 지원금. 계산식과 차감 내역을 함께 보여 주고, 차감 합계가 수수료보다 크면 잔액을 **0원**으로 처리하고 초과 금액을 안내합니다.
+- **선생님 친구 추천(50% → 40%) 자동 감지**: 매칭된 선생님에게 추천인 정보(`m_referrer_name`)가 있고 같은 선생님의 다른 정산 건에서 추천 혜택을 아직 쓰지 않았으면 `친구 추천 이벤트 대상` 배지와 함께 수수료 **40%**를 자동 적용합니다. 관리자 화면의 수수료율 선택으로 50%/40%를 바로 전환할 수 있고, 혜택을 이미 쓴 선생님은 기본 50%로 두되 수동 40% 전환은 허용합니다.
+- **저장**: `[계산 저장]` 시 `ln_match_candidates`의 기존 `fee_rate/fee_total/fee_deposit_deduct/fee_remaining`과 함께 `fee_base_rate/fee_parent_support/fee_parent_pays/fee_ref_event/fee_event_kind/fee_calc_by`를 저장합니다(`ln_admin_settle_calc` RPC). 선생님 일정·정산 입력(`ln_match_report`)도 같은 이벤트 규칙을 적용하며, 관리자가 저장한 값이 있으면 그 값을 우선합니다. 선생님 링크의 정산 미리보기(`#/respond?token=`)에도 같은 내역이 표시됩니다.
+- **DB**: `db/migrations/ln_settle_event_20261205.sql` — `ln_match_candidates` 정산 상세 컬럼 6종, `ln_event_parent_support`·`ln_event_kind`·`ln_ref_eligible`·`ln_admin_settle_calc` 함수, `ln_match_get`·`ln_match_report`·`ln_admin_match_state` 갱신.
+- **검증**: API 29건(일반/동반/비12월/음수 잔액/추천 혜택 소진/권한·검증 실패/원상복구)과 로컬 UI 25건(자동 40%·-10,000/−20,000 표시, 수동 해제·금액 변경, 저장값, 모바일) 통과. 테스트 데이터는 삭제해 `t_member` 2,241명 / `t_bbs_type_formail` 1,509건으로 원복했습니다.
+
 ### DB 마이그레이션
-`db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음), `db/migrations/ln_admin_20261205_teacher_manage.sql` (선생님 숨김·삭제 RPC, 적용 완료), `db/migrations/ln_webapply_20261205.sql` (웹 지원 폼·미등록 후보·관리자 매칭 통합, 적용 완료), `db/migrations/ln_grade_photo_20261205.sql` (학년·기준연도·비공개 프로필 사진, 적용 완료), `db/migrations/ln_event_20261205.sql` (12월 개편 이벤트 — 추천인·동반 신청 컬럼과 RPC 파라미터, 적용 완료).
+`db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음), `db/migrations/ln_admin_20261205_teacher_manage.sql` (선생님 숨김·삭제 RPC, 적용 완료), `db/migrations/ln_webapply_20261205.sql` (웹 지원 폼·미등록 후보·관리자 매칭 통합, 적용 완료), `db/migrations/ln_grade_photo_20261205.sql` (학년·기준연도·비공개 프로필 사진, 적용 완료), `db/migrations/ln_event_20261205.sql` (12월 개편 이벤트 — 추천인·동반 신청 컬럼과 RPC 파라미터, 적용 완료), `db/migrations/ln_settle_event_20261205.sql` (정산 계산기 12월 이벤트 자동 적용, 적용 완료).

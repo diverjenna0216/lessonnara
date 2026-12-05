@@ -1190,6 +1190,8 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .tk-calc{margin:8px 0 4px;padding:12px 14px;border-radius:12px;background:var(--violet-50);font-size:13px;display:flex;flex-direction:column;gap:6px}
 .tk-calc-row{display:flex;justify-content:space-between;gap:12px;color:var(--ink-2)}
 .tk-calc-total{border-top:1px dashed var(--violet-200);padding-top:6px;font-weight:800;color:var(--violet-800)}
+.tk-calc-badge{align-self:flex-start;background:#fdeaf5;color:#a1166b;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800}
+.tk-calc-warn{font-size:11.5px;color:#8a5a12;line-height:1.55}
 .tk-contact{border-color:var(--mint-500);background:linear-gradient(180deg,#f2fffb,#fff)}
 .tk-tel{color:var(--violet-700);font-weight:800;text-decoration:underline}
 .tk-teacher h3,.tk-teacher h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1251,6 +1253,25 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-settings .adm-detail-head{padding-bottom:6px}
 .adm-match-panel{display:flex;flex-direction:column;gap:12px}
 .adm-match-panel .adm-detail{margin-bottom:0}
+/* 12월 이벤트 · 정산 계산기 */
+.adm-event-strip{margin-top:12px;background:#fff;border:1px dashed #f0b3d4;border-radius:12px;padding:10px 12px;font-size:12.5px;color:var(--ink-2);line-height:1.75}
+.adm-event-strip b{color:#a1166b;margin:0 4px}
+.adm-settle{margin-top:14px;background:#fff;border:1px solid var(--line-2);border-radius:14px;padding:14px 16px}
+.adm-settle-head b{font-size:15px;color:var(--violet-900)}
+.adm-settle-head p{font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:6px}
+.adm-settle-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 12px;margin-top:12px}
+.adm-settle-check{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--ink-2);align-self:end;padding-bottom:10px}
+.adm-settle-note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:8px}
+.adm-settle-note b{color:var(--ink-2)}
+.adm-settle-out{margin-top:12px;border-top:1px dashed var(--line-2);padding-top:10px}
+.adm-settle-line{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--ink-2);padding:5px 0}
+.adm-settle-line b{font-variant-numeric:tabular-nums}
+.adm-settle-sub{font-size:11.5px;color:var(--muted);padding:0 0 6px;line-height:1.55}
+.adm-settle-total{border-top:1px solid var(--line);margin-top:6px;padding-top:9px;font-size:13.5px;font-weight:800;color:var(--violet-900)}
+.adm-settle-total b{color:var(--violet-800);font-size:17px}
+.adm-settle-warn{margin-top:8px;background:#fff6e8;border:1px solid #f3d3a0;color:#8a5a12;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.6}
+.adm-settle-empty-line{font-size:12.5px;color:var(--muted);padding:8px 0}
+.adm-settle-empty p{font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:6px}
 @media (max-width:640px){
   .adm-cand{flex-direction:column}
   .adm-cand-actions{width:100%;justify-content:flex-start}

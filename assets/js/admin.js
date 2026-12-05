@@ -1657,6 +1657,158 @@ window.LNAdmin = (function () {
     return lines.join('\n');
   }
 
+  /* ---------- 12월 이벤트 · 정산 계산기 ---------- */
+  function eventStripHtml(st) {
+    const l = st.lesson || {};
+    const reg = String(l.reg_date || '').slice(0, 10);
+    if (!(reg >= '2026-12-01' && reg <= '2026-12-31')) return '';
+    const amt = l.companion_yn ? 20000 : 10000;
+    return '<div class="adm-event-strip">' +
+      '<span class="adm-st adm-ref">12월 이벤트 대상</span> ' +
+      '<b>학부모 첫 달 레슨비 ' + num(amt) + '원 지원</b>' +
+      '<span class="adm-dim">신청일 ' + esc(reg) + ' · ' + (l.companion_yn
+        ? '가족·친구 동반 신청(-' + num(20000) + '원)'
+        : '일반 신청(-' + num(10000) + '원)') + ' · 정산 계산기에 자동 적용됩니다.</span>' +
+      (l.companion_note ? '<span class="adm-dim">동반: ' + esc(l.companion_note) + '</span>' : '') +
+    '</div>';
+  }
+
+  let settleState = null;
+
+  function settleSelected(st) {
+    return ((st && st.candidates) || []).filter((c) => c.selected)[0] || null;
+  }
+
+  function settleDefaults(st) {
+    const c = settleSelected(st);
+    if (!c) return null;
+    const base = Number((st.settings || {}).fee_rate || 50);
+    const autoSupport = Number((st.lesson || {}).parent_support_auto || 0);
+    const saved = c.fee_calc_by === 'admin';
+    const support = saved ? Number(c.fee_parent_support || 0) : autoSupport;
+    let rate = c.fee_rate != null ? Number(c.fee_rate) : (c.ref_eligible ? Math.max(base - 10, 0) : base);
+    return {
+      cid: c.id, fee: c.monthly_fee == null ? '' : String(c.monthly_fee),
+      support: String(support), applied: support > 0,
+      rate: rate, base: base, deposit: Number((st.settings || {}).deposit_amount == null ? 20000 : (st.settings || {}).deposit_amount),
+      autoSupport: autoSupport, refEligible: !!c.ref_eligible, saved: saved,
+    };
+  }
+
+  function settleCompute(s) {
+    const fee = Math.max(Number(s.fee || 0), 0);
+    const support = s.applied ? Math.max(Number(s.support || 0), 0) : 0;
+    const rate = Number(s.rate || 0);
+    const deposit = Number(s.deposit || 0);
+    const total = Math.round(fee * rate / 100);
+    const pays = Math.max(fee - support, 0);
+    const raw = total - deposit - support;
+    return { fee: fee, support: support, rate: rate, deposit: deposit, total: total, pays: pays, raw: raw, remain: Math.max(raw, 0) };
+  }
+
+  function settleHtml(st) {
+    const c = settleSelected(st);
+    const l = st.lesson || {};
+    if (!c) {
+      return '<div class="adm-settle adm-settle-empty">' +
+        '<b>정산 계산기</b>' +
+        '<p>선생님을 <b>최종 선택</b>하면 첫 달 레슨비·수수료·예치금·12월 이벤트를 자동 계산하는 정산 계산기가 열립니다.</p>' +
+      '</div>';
+    }
+    settleState = settleDefaults(st);
+    const s = settleState;
+    const base = s.base;
+    const friend = Math.max(base - 10, 0);
+    const reg = String(l.reg_date || '').slice(0, 10);
+    const inDec = reg >= '2026-12-01' && reg <= '2026-12-31';
+    const rateOpts = [base, friend];
+    if (rateOpts.indexOf(Number(s.rate)) < 0) rateOpts.push(Number(s.rate));
+    return '<div class="adm-settle" id="adm-settle">' +
+      '<div class="adm-settle-head">' +
+        '<div><b>정산 계산기</b> ' + (inDec ? '<span class="adm-st adm-ref">12월 이벤트 자동 적용</span>' : '') +
+          (c.fee_ref_event ? ' <span class="adm-st adm-done">친구 추천 40%</span>' : '') + '</div>' +
+        '<p>확정 선생님 <b>' + esc(c.masked || c.name) + '</b> · ' + (c.deposit_status === '입금확인'
+          ? '<span class="adm-st adm-done">예치금 입금 확인</span>'
+          : '<span class="adm-st ' + (c.deposit_status === 'none' ? 'adm-wait' : 'adm-ing') + '">' + esc({ none: '예치금 전', '요청': '입금 확인 요청', '환불': '환불', '몰수': '몰수' }[c.deposit_status] || '예치금') + '</span>') + '</p>' +
+      '</div>' +
+      '<div class="adm-settle-form">' +
+        '<label class="adm-ef"><span>첫 달 레슨비 (원)</span><input class="input" id="adm-settle-fee" type="number" min="0" step="10000" placeholder="예: 200000" value="' + esc(s.fee) + '" /></label>' +
+        '<label class="adm-ef"><span>매칭 수수료율</span><select class="input" id="adm-settle-rate">' +
+          rateOpts.map((r) => '<option value="' + r + '"' + (Number(s.rate) === Number(r) ? ' selected' : '') + '>' + r + '%' +
+            (Number(r) === Number(friend) ? ' · 친구 추천 이벤트' : Number(r) === Number(base) ? ' · 기본' : ' · 저장값') + '</option>').join('') +
+        '</select></label>' +
+        '<label class="adm-settle-check"><input type="checkbox" id="adm-settle-event"' + (s.applied ? ' checked' : '') + ' /> <span>학부모 12월 이벤트 지원금 적용</span></label>' +
+        '<label class="adm-ef"><span>학부모 지원금 (원)</span><input class="input" id="adm-settle-support" type="number" min="0" step="10000" value="' + esc(s.support) + '"' + (s.applied ? '' : ' disabled') + ' /></label>' +
+      '</div>' +
+      '<p class="adm-settle-note" id="adm-settle-eventnote">' + (inDec
+        ? '신청일 ' + esc(reg) + ' · ' + (l.companion_yn ? '가족·친구 동반 신청' : '일반 신청') + ' → <b>-' + num(Number(l.parent_support_auto || 0)) + '원</b> 자동 적용' + (l.companion_note ? ' (동반: ' + esc(l.companion_note) + ')' : '')
+        : '신청일 ' + esc(reg || '-') + ' · 12월 이벤트 기간(2026-12-01~12-31) 밖이라 학부모 지원금은 자동 적용되지 않습니다. 필요하면 직접 입력하세요.') + '</p>' +
+      '<p class="adm-settle-note" id="adm-settle-refnote">' + (s.refEligible
+        ? '<b>친구 추천 이벤트 대상</b> (추천인 ' + esc(c.referrer_name || '-') + (c.referrer_major ? ' · ' + esc(c.referrer_major) : '') + ') → 수수료 <b>' + friend + '%</b> 자동 적용'
+        : (c.referrer_name
+          ? '추천인 ' + esc(c.referrer_name) + (c.referrer_major ? ' · ' + esc(c.referrer_major) : '') + ' · 이미 추천 혜택을 사용한 선생님이라 기본 ' + base + '%가 적용됩니다. 필요하면 직접 40%로 바꿀 수 있습니다.'
+          : '추천인 정보가 없는 선생님입니다. (친구 추천 이벤트 대상 아님)')) + '</p>' +
+      '<div id="adm-settle-out"></div>' +
+      '<div class="adm-edit-actions"><button class="btn btn-primary btn-sm" type="button" data-admin-action="settle-save" id="adm-settle-save">계산 저장</button>' +
+        '<span class="adm-dim" id="adm-settle-hint">' + (c.fee_calc_by === 'admin' ? '관리자가 저장한 계산값입니다.' : (c.report_at ? '선생님이 입력한 계산값입니다.' : '아직 저장되지 않았습니다.')) + '</span></div>' +
+    '</div>';
+  }
+
+  function paintSettle() {
+    const box = document.getElementById('adm-settle-out');
+    const s = settleState;
+    if (!box || !s) return;
+    const k = settleCompute(s);
+    const supEl = document.getElementById('adm-settle-support');
+    if (supEl) supEl.disabled = !s.applied;
+    if (!k.fee) {
+      box.innerHTML = '<div class="adm-settle-empty-line">첫 달 레슨비를 입력하면 두 정산 금액이 자동 계산됩니다.</div>';
+      return;
+    }
+    box.innerHTML = '<div class="adm-settle-out">' +
+      '<div class="adm-settle-line"><span>학부모 → 선생님 입금액</span><b>' + num(k.pays) + '원</b></div>' +
+      '<div class="adm-settle-sub">첫 달 레슨비 ' + num(k.fee) + '원 − 학부모 지원 ' + num(k.support) + '원</div>' +
+      '<div class="adm-settle-line"><span>총 매칭 수수료 (' + k.rate + '%)</span><b>' + num(k.total) + '원</b></div>' +
+      '<div class="adm-settle-line"><span>예치금 차감</span><b>−' + num(k.deposit) + '원</b></div>' +
+      '<div class="adm-settle-line"><span>학부모 지원 차감</span><b>−' + num(k.support) + '원</b></div>' +
+      '<div class="adm-settle-line adm-settle-total"><span>선생님 → 레슨나라 최종 입금 잔액</span><b>' + num(k.remain) + '원</b></div>' +
+      '<div class="adm-settle-sub">계산식: ' + num(k.total) + ' − ' + num(k.deposit) + ' − ' + num(k.support) + ' = ' + num(k.remain) + '원</div>' +
+      (k.raw < 0 ? '<div class="adm-settle-warn">차감 합계가 수수료보다 ' + num(-k.raw) + '원 많아 잔액은 0원으로 처리됩니다. (음수 잔액은 청구하지 않습니다)</div>' : '') +
+    '</div>';
+  }
+
+  function readSettle() {
+    if (!settleState) return null;
+    const s = settleState;
+    s.fee = (document.getElementById('adm-settle-fee') || {}).value || '';
+    s.support = (document.getElementById('adm-settle-support') || {}).value || '0';
+    s.applied = !!((document.getElementById('adm-settle-event') || {}).checked);
+    s.rate = Number((document.getElementById('adm-settle-rate') || {}).value || s.base);
+    return s;
+  }
+
+  async function saveSettle(btn) {
+    const s = readSettle();
+    if (!s) return;
+    const k = settleCompute(s);
+    if (!k.fee) { toastAdmin('첫 달 레슨비를 입력해 주세요.'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiRpc('ln_admin_settle_calc', {
+        p_lesson_no: matchState.lesson,
+        p_candidate_id: s.cid,
+        p_monthly_fee: k.fee,
+        p_rate: k.rate,
+        p_parent_support: k.support,
+        p_save: true,
+      });
+      toastAdmin('정산을 저장했습니다. 학부모 입금 ' + num(r.parent_pays) + '원 · 레슨나라 잔액 ' + num(r.fee_remaining) + '원');
+      await loadMatch(matchState.lesson);
+    } catch (err) {
+      toastAdmin(err.message || '정산을 저장하지 못했습니다.');
+    } finally { if (btn) btn.disabled = false; }
+  }
+
   function matchBlockHtml(st) {
     const cands = st.candidates || [];
     const sel = cands.filter((c) => c.selected)[0];
@@ -1690,6 +1842,7 @@ window.LNAdmin = (function () {
         '<div class="adm-cand-main">' +
           '<b>' + esc(c.name || c.masked) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
           (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
+          (c.referrer_name ? '<span class="adm-st adm-ref" title="추천인: ' + esc(c.referrer_name + (c.referrer_major ? ' · ' + c.referrer_major : '')) + '">' + (c.ref_eligible ? '친구 추천 40% 대상' : '추천인 있음') + '</span>' : '') +
           (web ? '<span class="adm-st adm-web">웹 지원</span>' : '') +
           (unreg ? '<span class="adm-st adm-wait">미등록</span>' : '') +
           (c.status && c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '') +
@@ -1712,7 +1865,8 @@ window.LNAdmin = (function () {
       '</div>';
     }).join('') : '<div class="adm-empty">아직 후보가 없습니다. ‘조건 맞는 선생님 추천’으로 후보를 골라 링크를 만들거나, 선생님이 레슨 상세에서 직접 지원하면 이 표에 자동으로 모입니다.</div>';
 
-    return head + recBox + '<div class="adm-cands">' + rows + '</div>';
+    return head + eventStripHtml(st) + recBox + '<div class="adm-cands">' + rows + '</div>' +
+      '<div id="adm-settle-wrap">' + settleHtml(st) + '</div>';
   }
 
   function syncStageSelect(stage) {
@@ -1758,7 +1912,9 @@ window.LNAdmin = (function () {
     try {
       const st = await apiRpc('ln_admin_match_state', { p_lesson_no: Number(lessonId) });
       matchState.st = st;
+      settleState = null;
       box.innerHTML = matchBlockHtml(st);
+      paintSettle();
     } catch (err) {
       box.innerHTML = '<div class="adm-empty">' + esc(err.message || '매칭 정보를 불러오지 못했습니다.') + '</div>';
     }
@@ -2026,6 +2182,9 @@ window.LNAdmin = (function () {
 
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.id === 'adm-settle-event' || el.id === 'adm-settle-rate') {
+      readSettle(); paintSettle(); return;
+    }
     if (el.id === 'adm-e-subject1' || el.id === 'adm-e-subject2') {
       const n = el.id === 'adm-e-subject1' ? '1' : '2';
       const box = document.getElementById('adm-e-kind' + n);
@@ -2084,6 +2243,9 @@ window.LNAdmin = (function () {
 
   let dongTimer = null;
   document.addEventListener('input', (e) => {
+    if (e.target.id === 'adm-settle-fee' || e.target.id === 'adm-settle-support') {
+      readSettle(); paintSettle(); return;
+    }
     if (e.target.id !== 'adm-t-dong') return;
     const v = e.target.value;
     clearTimeout(dongTimer);
@@ -2245,6 +2407,9 @@ window.LNAdmin = (function () {
         break;
       case 'settings-save':
         saveSettings(el);
+        break;
+      case 'settle-save':
+        saveSettle(el);
         break;
       case 'teacher-csv':
         exportTeacherCsv(el.dataset.status, el);
