@@ -1124,14 +1124,82 @@
       '<div class="callout" style="margin-top:18px">레슨 상세 요청사항(성향·교재·악기 상태 등)과 신청자 연락처는 개인정보 보호를 위해 공개하지 않습니다. 조건에 맞는 선생님께는 레슨나라 매니저가 직접 안내드립니다.</div>' +
       '<div class="thread" style="margin-top:22px" id="lesson-apply-wrap">' +
         '<h3 style="font-size:16px;font-weight:800">이 레슨에 지원하기</h3>' +
-        '<p style="font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.7">로그인 없이 바로 지원할 수 있습니다. 입력한 이름·연락처·가능 시간은 <b>레슨나라 매니저만</b> 확인하며 사이트에는 공개되지 않습니다.</p>' +
+        '<p style="font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.7">레슨나라에 등록된 선생님이면 로그인 없이 바로 지원할 수 있습니다. 입력한 이름·연락처·가능 시간은 <b>레슨나라 매니저만</b> 확인하며 사이트에는 공개되지 않습니다.</p>' +
         '<div id="lesson-apply-box">' + lessonApplyForm(l.id) + '</div>' +
+        '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="apply-manage" data-lesson="' + esc(l.id) + '">' + ICON.doc + '이미 지원했어요 · 수정·삭제</button>' +
+          '<span style="font-size:12.5px;color:var(--muted);line-height:1.6">지원할 때 정한 <b>숫자 4자리 비밀번호</b>로 본인 확인 후 수정·삭제할 수 있습니다.</span>' +
+        '</div>' +
         '<div style="margin-top:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
           '<button class="btn btn-ghost btn-sm" type="button" data-action="kakao">' + ICON.chat + '카톡으로 지원하기</button>' +
           '<span style="font-size:12.5px;color:var(--muted);line-height:1.6">카카오톡 채널 ‘레슨나라’로 <b>레슨번호 ' + l.id + '</b>와 레슨 가능한 요일·시간을 보내셔도 됩니다.</span>' +
         '</div>' +
         '<div class="form-actions" style="margin-top:14px"><a class="btn btn-ghost btn-sm" href="#/lessons">목록으로</a></div>' +
       '</div>';
+  }
+
+  /* ---------- 레슨 상세 · 웹 지원 접수 결과 / 본인 확인·수정·삭제 ---------- */
+  const lastApply = {};   // 레슨번호 → 방금 입력한 값(비밀번호는 저장하지 않음)
+
+  function applyDoneHtml(lessonNo, o) {
+    o = o || {};
+    const count = (o.count != null) ? Number(o.count) : null;
+    return successView({
+      title: o.dup ? '이미 지원이 접수되어 있습니다' : '지원이 접수되었습니다',
+      desc: o.dup
+        ? '같은 레슨에 이미 지원하셨습니다. 레슨나라 매니저 확인 후 안내드립니다. 지원할 때 정한 휴대폰 번호와 숫자 4자리 비밀번호로 아래에서 바로 고치거나 지울 수 있습니다.'
+        : '레슨나라 매니저가 지원 내용을 확인한 뒤 조건에 맞으면 연락드립니다. 입력하신 이름·연락처는 사이트에 공개되지 않습니다.',
+      meta: [
+        '<span>레슨번호 <b>#' + esc(lessonNo) + '</b></span>',
+        (count != null ? '<span>선생님 지원 <b>' + count + '명</b></span>' : ''),
+        (o.verified ? '<span>전공 인증 <b>✓ 인증 선생님</b></span>' : ''),
+      ].filter(Boolean),
+      actions: '<button class="btn btn-soft" type="button" data-action="apply-manage" data-lesson="' + esc(lessonNo) + '">' + ICON.doc + '지원 내용 수정·삭제</button>' +
+        '<a class="btn btn-primary" href="#/lessons">다른 레슨 보기</a>',
+    }) +
+      (o.verified
+        ? '<div class="vn-done" style="margin-top:16px"><span class="ic">' + ICON.badge + '</span><div><b>✓ 인증 선생님으로 우선 추천 대상이에요!</b><p>이번 매칭에서 학부모님께 1순위로 먼저 소개됩니다. 좋은 결과 있길 바라요.</p></div></div>'
+        : '') +
+      (o.verifyToken
+        ? verifyNudgeCard(null, {
+          token: o.verifyToken,
+          id: 'apply-nudge',
+          uploadId: 'apply-vn-upload',
+          openAction: 'apply-verify-now',
+          uploadAction: 'apply-verify-upload',
+          copy: false,
+        })
+        : '');
+  }
+
+  /* 지원 완료 영역을 현재 기억한 값으로 다시 그린다(수정 직후 반영). */
+  function applyRerender(lessonNo) {
+    const box = document.getElementById('lesson-apply-box');
+    if (!box) return;
+    const o = lastApply[lessonNo];
+    if (!o) return;
+    box.innerHTML = applyDoneHtml(lessonNo, { count: o.count, verified: o.verified });
+  }
+
+  function openApplyManage(lessonNo, preset) {
+    preset = preset || {};
+    openModal(
+      '<div class="modal-head"><div><h2>지원 내용 수정·삭제</h2><p>지원할 때 입력한 휴대폰 번호와 숫자 4자리 비밀번호로 본인 확인합니다.</p></div><button class="modal-close" data-modal-close aria-label="닫기">' + ICON.close + '</button></div>' +
+      '<div class="modal-body">' +
+        '<form id="apply-manage-form" data-form="apply-manage" data-lesson="' + esc(lessonNo) + '" novalidate>' +
+          '<div class="field"><label for="am-phone">휴대폰 번호' + req() + '</label><input class="input" id="am-phone" name="phone" data-label="휴대폰 번호" inputmode="tel" autocomplete="tel" maxlength="15" value="' + esc(preset.phone || '') + '" placeholder="010-0000-0000" /></div>' +
+          '<div class="field"><label for="am-pin">비밀번호 (숫자 4자리)' + req() + '</label><input class="input" id="am-pin" name="pin" data-label="비밀번호" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="지원할 때 정한 4자리" /></div>' +
+          '<div id="am-edit" hidden>' +
+            '<div class="field"><label for="am-days">가능한 요일·시간' + req() + '</label><input class="input" id="am-days" name="days" data-label="가능한 요일·시간" maxlength="80" placeholder="예: 월·수 저녁 7시 이후" /></div>' +
+            '<div class="field"><label for="am-note">한 줄 어필 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="am-note" name="note" maxlength="200" /></div>' +
+            '<p class="field-help" id="am-state" style="margin-top:10px"></p>' +
+          '</div>' +
+          '<div class="form-actions" id="am-actions" style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button class="btn btn-primary" type="submit" id="am-submit">지원 내용 확인</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>'
+    , { label: '지원 내용 수정·삭제' });
   }
 
   /* 레슨 상세 — 선생님 웹 지원 폼 (로그인 없이) */
@@ -1144,7 +1212,10 @@
         '<div class="field"><label for="la-phone">휴대폰 번호' + req() + '</label><input class="input" id="la-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span></div>' +
       '</div>' +
       '<div class="field"><label for="la-days">가능한 요일·시간' + req() + '</label><input class="input" id="la-days" name="days" data-label="가능한 요일·시간" required maxlength="80" placeholder="예: 월·수 저녁 7시 이후, 토요일 오전" /><span class="err">가능한 요일·시간을 입력해주세요.</span><p class="field-help">레슨 가능한 요일과 시간대를 편하게 적어주세요. (80자 이내)</p></div>' +
-      '<div class="field" style="margin-top:14px"><label for="la-note">한 줄 어필 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="la-note" name="note" maxlength="200" placeholder="예: 송도까지 방문 가능하고 초등 저학년 지도 경험이 많습니다" /><p class="field-help">경력·전공·레슨 스타일을 한 줄로 알려주시면 매칭에 도움이 됩니다. (200자 이내)</p></div>' +
+      '<div class="grid-2" style="margin-top:14px">' +
+        '<div class="field"><label for="la-pin">수정·삭제용 비밀번호(숫자 4자리)' + req() + '</label><input class="input" id="la-pin" name="pin" data-label="수정·삭제용 비밀번호" required inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4" placeholder="예: 1234" /><span class="err">숫자 4자리로 입력해주세요.</span><p class="field-help">나중에 지원 내용을 고치거나 지울 때 필요합니다. 꼭 기억해 주세요.</p></div>' +
+        '<div class="field"><label for="la-note">한 줄 어필 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="la-note" name="note" maxlength="200" placeholder="예: 송도까지 방문 가능하고 초등 저학년 지도 경험이 많습니다" /><p class="field-help">경력·전공·스타일을 한 줄로 적어주세요. (200자 이내)</p></div>' +
+      '</div>' +
       '<div class="agree-box" style="margin-top:16px"><label><input type="checkbox" name="agree" data-label="개인정보 수집 동의" required />지원 접수를 위한 이름·휴대폰 번호 수집에 동의합니다.</label><span class="err">최소 정보 수집에 동의해주세요.</span><p class="field-help" style="margin:8px 0 0 27px">수집한 정보는 레슨 매칭 목적에만 사용하고, 사이트에는 공개하지 않습니다.</p></div>' +
       '<div class="form-actions" style="margin-top:16px"><button class="btn btn-primary" type="submit">' + ICON.check + '지원하기</button></div>' +
     '</form>';
@@ -2284,6 +2355,11 @@
         if (!firstBad) firstBad = phone;
       }
     }
+    const pin = form.querySelector('input[name="pin"]');
+    if (pin && pin.value.trim() && !/^\d{4}$/.test(pin.value.trim())) {
+      setFieldError(pin, true, '수정·삭제용 비밀번호는 숫자 4자리로 입력해주세요.');
+      if (!firstBad) firstBad = pin;
+    }
     const email = form.querySelector('input[type="email"]');
     if (email && email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) {
       setFieldError(email, true, '이메일 형식을 확인해주세요.');
@@ -2388,6 +2464,113 @@
     }
     const data = formDataObj(form);
 
+    if (kind === 'apply-manage') {
+      const lessonNo = Number(form.dataset.lesson);
+      const phoneEl = form.querySelector('input[name="phone"]');
+      const pinEl = form.querySelector('input[name="pin"]');
+      const phone = String((phoneEl && phoneEl.value) || '').trim();
+      const pin = String((pinEl && pinEl.value) || '').trim();
+      if (!/^0\d{8,10}$/.test(phone.replace(/[^\d]/g, ''))) {
+        toast('휴대폰 번호를 확인해주세요. (예: 010-0000-0000)');
+        if (phoneEl) phoneEl.focus();
+        return;
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        toast('비밀번호는 숫자 4자리입니다.');
+        if (pinEl) pinEl.focus();
+        return;
+      }
+      const ibtn = form.querySelector('button[type="submit"]');
+      const iold = ibtn ? ibtn.innerHTML : '';
+
+      /* 2단계: 수정 저장 */
+      if (form.dataset.phase === 'edit') {
+        const daysEl = form.querySelector('#am-days');
+        const noteEl = form.querySelector('#am-note');
+        const days = String((daysEl && daysEl.value) || '').trim();
+        const note = String((noteEl && noteEl.value) || '').trim();
+        if (!days) {
+          toast('가능한 요일·시간을 입력해주세요.');
+          if (daysEl) daysEl.focus();
+          return;
+        }
+        if (ibtn) { ibtn.disabled = true; ibtn.innerHTML = '저장 중…'; }
+        let r2 = null;
+        try {
+          r2 = await API.rpc('ln_lesson_apply_update', {
+            p_lesson_no: lessonNo, p_phone: phone, p_pin: pin,
+            p_days: days, p_note: note || null,
+          });
+        } catch (err) {
+          if (ibtn) { ibtn.disabled = false; ibtn.innerHTML = iold; }
+          toast((err && err.message) || '수정에 실패했습니다. 잠시 후 다시 시도해주세요.');
+          return;
+        }
+        if (ibtn) { ibtn.disabled = false; ibtn.innerHTML = iold; }
+        if (!r2 || !r2.ok) { toast((r2 && r2.error) || '수정에 실패했습니다.'); return; }
+        if (lastApply[lessonNo]) {
+          lastApply[lessonNo].days = days;
+          lastApply[lessonNo].note = note;
+          lastApply[lessonNo].phone = phone;
+        }
+        closeModal();
+        applyRerender(lessonNo);
+        toast('지원 내용을 수정했습니다. 레슨나라 매니저 화면에도 바로 반영됩니다.');
+        return;
+      }
+
+      /* 1단계: 휴대폰 + 비밀번호로 본인 확인 → 수정 폼 열기 */
+      if (ibtn) { ibtn.disabled = true; ibtn.innerHTML = '확인 중…'; }
+      let r1 = null;
+      try {
+        r1 = await API.rpc('ln_lesson_apply_get', { p_lesson_no: lessonNo, p_phone: phone, p_pin: pin });
+      } catch (err) {
+        if (ibtn) { ibtn.disabled = false; ibtn.innerHTML = iold; }
+        toast((err && err.message) || '확인에 실패했습니다. 잠시 후 다시 시도해주세요.');
+        return;
+      }
+      if (ibtn) { ibtn.disabled = false; ibtn.innerHTML = iold; }
+      if (!r1 || !r1.ok) { toast((r1 && r1.error) || '휴대폰 번호 또는 비밀번호가 맞지 않습니다.'); return; }
+      form.dataset.phase = 'edit';
+      const editBox = document.getElementById('am-edit');
+      if (editBox) editBox.hidden = false;
+      const dEl = form.querySelector('#am-days');
+      const nEl = form.querySelector('#am-note');
+      if (dEl) dEl.value = r1.days || '';
+      if (nEl) nEl.value = r1.note || '';
+      if (ibtn) ibtn.innerHTML = '수정 저장';
+      const stateEl = document.getElementById('am-state');
+      if (stateEl) {
+        stateEl.innerHTML = r1.editable
+          ? (r1.deletable
+            ? '수정하거나 삭제할 수 있습니다. 삭제하면 지원이 취소되어 레슨나라 매니저 화면에서도 사라집니다.'
+            : '수정은 언제든지 가능합니다. 매칭이 진행되어 삭제는 매니저에게 알려주셔야 합니다.')
+          : '이미 매칭이 확정된 지원입니다. 내용 변경은 레슨나라 매니저에게 알려주세요.';
+        if (!r1.editable && dEl) dEl.setAttribute('readonly', 'readonly');
+        if (!r1.editable && nEl) nEl.setAttribute('readonly', 'readonly');
+        if (!r1.editable && ibtn) ibtn.hidden = true;
+      }
+      const acts = document.getElementById('am-actions');
+      if (acts && !document.getElementById('am-del')) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.id = 'am-del';
+        del.className = 'btn btn-ghost';
+        del.setAttribute('data-action', 'apply-manage-delete');
+        del.setAttribute('data-lesson', String(lessonNo));
+        del.textContent = '지원 삭제';
+        if (!r1.deletable) del.disabled = true;
+        acts.appendChild(del);
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn btn-ghost';
+        close.setAttribute('data-modal-close', '');
+        close.textContent = '닫기';
+        acts.appendChild(close);
+      }
+      return;
+    }
+
     if (kind === 'lesson-apply') {
       const lessonNo = Number(data.lessonNo || form.dataset.lesson);
       const btn = form.querySelector('button[type="submit"]');
@@ -2418,14 +2601,16 @@
         const nrBox = document.getElementById('lesson-apply-box');
         if (nrBox) {
           nrBox.innerHTML = '<div class="success-card"><div class="success-icon vn-warn-icon">' + ICON.user + '</div>' +
-            '<h2>레슨나라에 등록된 선생님만 지원할 수 있어요</h2>' +
-            '<p>선생님으로 등록하면 이 레슨에 바로 지원할 수 있고, 서류 사진 1장으로 ‘✓ 인증 선생님’ 배지를 받으면 1순위 우선 추천돼요.</p>' +
+            '<h2>레슨나라에 등록된 선생님만 신청할 수 있습니다</h2>' +
+            '<p>입력하신 번호로 등록된 선생님 정보를 찾지 못했습니다. <b>등록된 선생님만 지원할 수</b> 있으니, 1분이면 끝나는 선생님 등록을 먼저 해 주세요. 서류 사진 1장으로 ‘✓ 인증 선생님’ 배지를 받으면 1순위 우선 추천돼요.</p>' +
             '<div style="display:flex;gap:8px;justify-content:center;margin-top:24px;flex-wrap:wrap">' +
               '<a class="btn btn-primary" href="#/teacher-register">1분 선생님 등록하기</a>' +
-              '<a class="btn btn-ghost" href="#/lessons">다른 레슨 보기</a>' +
-            '</div></div>';
+              '<button class="btn btn-ghost" type="button" data-action="apply-retry" data-lesson="' + lessonNo + '">다시 입력</button>' +
+            '</div>' +
+            '<p style="font-size:12.5px;color:var(--muted);margin-top:14px;line-height:1.7">이미 등록한 선생님인데 이 안내가 보이면, 등록할 때 쓴 휴대폰 번호와 다를 수 있어요. 카카오톡 채널 ‘레슨나라’로 알려주시면 바로 연결해 드립니다.</p>' +
+            '</div>';
         }
-        toast(res.message || '등록된 선생님만 지원할 수 있습니다.');
+        toast(res.message || '레슨나라에 등록된 선생님만 신청할 수 있습니다');
         return;
       }
       if (res && res.ok === false && res.message) {
@@ -2437,38 +2622,27 @@
       const dup = !!(res && res.duplicate);
       const cntEl = document.getElementById('lesson-support-count');
       if (cntEl && count != null) cntEl.textContent = count + '명';
+      const unverified = !!(res && res.verified === false && res.verify_token);
+      const verified = !!(res && res.verified === true);
+      /* 본인 확인용으로 방금 입력한 값만 기억한다(중복 지원이면 비밀번호는 저장된 값과 다를 수 있어 비워 둠). */
+      lastApply[lessonNo] = {
+        phone: String(data.phone || '').trim(),
+        days: String(data.days || '').trim(),
+        note: String(data.note || '').trim(),
+        count: count,
+        verified: verified,
+      };
       const box = document.getElementById('lesson-apply-box');
       if (box) {
-        const unverified = !!(res && res.verified === false && res.verify_token);
-        const verified = !!(res && res.verified === true);
-        box.innerHTML = successView({
-          title: dup ? '이미 지원이 접수되어 있습니다' : '지원이 접수되었습니다',
-          desc: dup
-            ? '같은 레슨에 이미 지원하셨습니다. 레슨나라 매니저 확인 후 안내드립니다.'
-            : '레슨나라 매니저가 지원 내용을 확인한 뒤 조건에 맞으면 연락드립니다. 입력하신 이름·연락처는 사이트에 공개되지 않습니다.',
-          meta: [
-            '<span>레슨번호 <b>#' + lessonNo + '</b></span>',
-            (count != null ? '<span>선생님 지원 <b>' + count + '명</b></span>' : ''),
-            (verified ? '<span>전공 인증 <b>✓ 인증 선생님</b></span>' : ''),
-          ].filter(Boolean),
-          actions: '<a class="btn btn-primary" href="#/lessons">다른 레슨 보기</a>',
-        }) +
-          (verified
-            ? '<div class="vn-done" style="margin-top:16px"><span class="ic">' + ICON.badge + '</span><div><b>✓ 인증 선생님으로 우선 추천 대상이에요!</b><p>이번 매칭에서 학부모님께 1순위로 먼저 소개됩니다. 좋은 결과 있길 바라요.</p></div></div>'
-            : '') +
-          (unverified
-            ? verifyNudgeCard(null, {
-              token: res.verify_token,
-              id: 'apply-nudge',
-              uploadId: 'apply-vn-upload',
-              openAction: 'apply-verify-now',
-              uploadAction: 'apply-verify-upload',
-              copy: false,
-            })
-            : '');
+        box.innerHTML = applyDoneHtml(lessonNo, {
+          dup: dup,
+          count: count,
+          verified: verified,
+          verifyToken: unverified ? res.verify_token : null,
+        });
         if (unverified) scrollToEl(box.querySelector('#apply-nudge'));
       }
-      toast(dup ? '이미 접수된 지원입니다.' : '지원이 접수되었습니다.');
+      toast(dup ? '이미 접수된 지원입니다. 아래에서 수정·삭제할 수 있어요.' : '지원이 접수되었습니다.');
       return;
     }
 
@@ -2998,6 +3172,56 @@
             }
             toast('서류 사진이 접수되었습니다. 매니저 확인 후 배지가 등록돼요.');
           },
+        });
+        break;
+      }
+      case 'apply-manage':
+        openApplyManage(Number(el.dataset.lesson), lastApply[Number(el.dataset.lesson)]);
+        break;
+      case 'apply-retry': {
+        const rb = document.getElementById('lesson-apply-box');
+        if (rb) rb.innerHTML = lessonApplyForm(Number(el.dataset.lesson));
+        break;
+      }
+      case 'apply-manage-delete': {
+        const dlForm = document.getElementById('apply-manage-form');
+        if (!dlForm) break;
+        const dlLesson = Number(el.dataset.lesson || dlForm.dataset.lesson);
+        const dlPhoneEl = dlForm.querySelector('input[name="phone"]');
+        const dlPinEl = dlForm.querySelector('input[name="pin"]');
+        const dlPhone = String((dlPhoneEl && dlPhoneEl.value) || '').trim();
+        const dlPin = String((dlPinEl && dlPinEl.value) || '').trim();
+        if (!/^\d{4}$/.test(dlPin) || !/^0\d{8,10}$/.test(dlPhone.replace(/[^\d]/g, ''))) {
+          toast('휴대폰 번호와 비밀번호를 먼저 확인해주세요.');
+          break;
+        }
+        if (el.dataset.confirm !== '1') {
+          el.dataset.confirm = '1';
+          el.innerHTML = '한 번 더 누르면 지원이 삭제됩니다';
+          break;
+        }
+        el.disabled = true;
+        el.innerHTML = '삭제 중…';
+        API.rpc('ln_lesson_apply_delete', { p_lesson_no: dlLesson, p_phone: dlPhone, p_pin: dlPin }).then((r) => {
+          if (!r || !r.ok) {
+            el.disabled = false;
+            el.innerHTML = '지원 삭제';
+            el.dataset.confirm = '';
+            toast((r && r.error) || '삭제하지 못했습니다.');
+            return;
+          }
+          delete lastApply[dlLesson];
+          closeModal();
+          const cnt = document.getElementById('lesson-support-count');
+          if (cnt && r.count != null) cnt.textContent = Number(r.count) + '명';
+          const rb2 = document.getElementById('lesson-apply-box');
+          if (rb2) rb2.innerHTML = lessonApplyForm(dlLesson);
+          toast('지원을 삭제했습니다.');
+        }).catch((err) => {
+          el.disabled = false;
+          el.innerHTML = '지원 삭제';
+          el.dataset.confirm = '';
+          toast((err && err.message) || '삭제하지 못했습니다.');
         });
         break;
       }
