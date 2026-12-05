@@ -295,7 +295,7 @@ lessonnara-renewal/
 - **DB**: `db/migrations/ln_match_flow_20261205.sql` — `ln_stage_etc` 헬퍼, `ln_match_candidates.fee_settled_at`·`settle_note` 컬럼, `ln_admin_match_state`(연락처·예치금 요청·정산 완료 필드), `ln_match_get`(학부모용 `teacher_contact`), `ln_admin_select_teacher`·`ln_admin_deposit`·`ln_admin_stage`·`ln_match_report`·`ln_admin_settle_calc` 갱신, `ln_admin_settle_done`·`ln_admin_settle_undo`·`ln_deposit_request`(학부모 링크 전용) 추가. (적용 완료)
 - **검증**: 실제 브라우저(Chromium) E2E 46건 — 테스트 레슨·선생님으로 후보 추천 → 카톡 문구 실명 → 선생님 응답 → 최종 선택 → 예치금 링크·입금 요청 → 관리자 입금 확인 → 연락처 문구·상호 공개 → 일정·정산 저장 → 정산 완료/취소 → 예치금 확인 취소/재확인까지 전 구간 통과. 안전장치 API 25건, 모바일(390×844) 가로 넘침 0·콘솔 오류 0. 테스트 데이터는 삭제해 원복했습니다.
 
-## 17) 레슨 목록 정리 · 11~12월 예시 글 (2026-12-05 추가, v=20261205ab)
+## 17) 레슨 목록 정리 · 11~12월 예시 글 (2026-12-05 추가, v=20261205aa)
 제이(@jei338) 님 요청으로 옛 레슨 글의 상태를 정리하고, 최근 문의처럼 보이는 예시 글을 넣었습니다.
 
 - **2025년 및 이전 1,507건**: `bd_stage='완료'`, `bd_etc='연결완료'` 로 일괄 변경. 변경 전 값은 `work/lessonnara-db-export/backup_lessons_stage_20261205.json`(bd_idx·bd_reg_date·bd_stage·bd_etc·bd_hidden)에 백업했습니다. 실제 2026년 신청(#1603)과 #1604·#1605는 그대로 두었습니다.
