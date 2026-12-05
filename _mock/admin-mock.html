@@ -107,11 +107,11 @@
     if (url.indexOf('/rpc/ln_admin_teacher_status') >= 0) return json({ ok: true, status: '휴식' });
     if (url.indexOf('/rpc/is_lessonnara_admin') >= 0) return json(true);
     if (url.indexOf('t_bbs_type_formail') >= 0) {
-      if (/bd_idx=eq\./.test(url)) return json(LESSON);
+      if (/bd_idx=eq\./.test(url)) return json([LESSON]);
       return json([LESSON], 1509);
     }
     if (url.indexOf('t_member') >= 0) {
-      if (/m_user_no=eq\./.test(url)) return json(TEACHER);
+      if (/m_user_no=eq\./.test(url)) return json([TEACHER]);
       return json([TEACHER], 768);
     }
     if (url.indexOf('t_bbs_comment') >= 0) return json([], 0);
