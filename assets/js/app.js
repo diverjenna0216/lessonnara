@@ -2513,10 +2513,22 @@
         : m === 'kakao' ? '카카오톡 채널로 사진 전송'
         : ('서류 사진 제출' + (data.proof && data.proof.name ? ' · ' + data.proof.name : ''));
       const pBtn = form.querySelector('button[type="submit"]');
-      if (pBtn) { pBtn.disabled = true; pBtn.innerHTML = '접수 중…'; }
+      const proofFile = (m === 'docs' && data.proof && data.proof.size) ? data.proof : null;
+      if (pBtn) { pBtn.disabled = true; pBtn.innerHTML = proofFile ? '사진 올리는 중…' : '접수 중…'; }
+      let proofPath = null;
+      if (proofFile) {
+        try {
+          proofPath = await API.uploadVerifyPhoto(proofFile);
+        } catch (err) {
+          if (pBtn) { pBtn.disabled = false; pBtn.innerHTML = '전공 인증 신청하기'; }
+          toast((err && err.message) || '인증 서류 사진을 올리지 못했습니다. 사진 없이 다시 시도해 주세요.');
+          return;
+        }
+        if (pBtn) pBtn.innerHTML = '접수 중…';
+      }
       if (app.profileToken) {
         try {
-          await API.rpc('ln_profile_update', { p_token: app.profileToken, p_action: 'verify', p_payload: { method: m, note: vNote } });
+          await API.rpc('ln_profile_update', { p_token: app.profileToken, p_action: 'verify', p_payload: { method: m, note: vNote, photo_path: proofPath } });
           app.verifySent = true;
         } catch (err) {
           if (pBtn) { pBtn.disabled = false; pBtn.innerHTML = '전공 인증 신청하기'; }

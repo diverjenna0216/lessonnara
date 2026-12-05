@@ -117,7 +117,7 @@ window.LNApi = (function () {
      - 경로는 uploads/<uuid32>.<ext> 만 허용 (버킷 정책·RPC·DB CHECK 동일)
      - anon 은 업로드만 가능하고 읽기·목록·덮어쓰기는 불가. 관리자만 서명 URL 로 열람. */
   const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-  function photoPathFor(type) {
+  function photoPathFor(type, folder) {
     const ext = PHOTO_TYPES[type];
     if (!ext) return null;
     let id = '';
@@ -126,7 +126,7 @@ window.LNApi = (function () {
     } else {
       id = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9]/g, '').slice(0, 32);
     }
-    return 'uploads/' + id + '.' + ext;
+    return (folder || 'uploads') + '/' + id + '.' + ext;
   }
   async function uploadTeacherPhoto(file) {
     if (!file) return null;
@@ -142,6 +142,24 @@ window.LNApi = (function () {
       let msg = '';
       try { const j = await res.json(); msg = j.message || j.error || ''; } catch (e) { /* ignore */ }
       throw new Error('프로필 사진을 올리지 못했습니다.' + (msg ? ' (' + msg + ')' : '') + ' 사진 없이 다시 시도해 주세요.');
+    }
+    return path;
+  }
+  /* Step 2 전공 인증 서류 사진 — 같은 비공개 버킷의 verify/ 경로(관리자만 서명 URL로 열람) */
+  async function uploadVerifyPhoto(file) {
+    if (!file) return null;
+    if (!PHOTO_TYPES[file.type]) throw new Error('인증 서류 사진은 JPG·PNG·WEBP 파일만 올릴 수 있습니다.');
+    if (file.size > 5 * 1024 * 1024) throw new Error('인증 서류 사진은 5MB 이하만 올릴 수 있습니다.');
+    const path = photoPathFor(file.type, 'verify');
+    const res = await fetch(BASE + '/storage/v1/object/teacher-photos/' + path, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': file.type, 'x-upsert': 'false' },
+      body: file,
+    });
+    if (!res.ok) {
+      let msg = '';
+      try { const j = await res.json(); msg = j.message || j.error || ''; } catch (e) { /* ignore */ }
+      throw new Error('인증 서류 사진을 올리지 못했습니다.' + (msg ? ' (' + msg + ')' : ''));
     }
     return path;
   }
@@ -265,5 +283,6 @@ window.LNApi = (function () {
     subjectFilters: subjectFilters, instrumentFilters: instrumentFilters,
     teacherFromRow: teacherFromRow, lessonFromRow: lessonFromRow, fmtDate: fmtDate, parseNames: parseNames,
     uploadTeacherPhoto: uploadTeacherPhoto,
+    uploadVerifyPhoto: uploadVerifyPhoto,
   };
 })();

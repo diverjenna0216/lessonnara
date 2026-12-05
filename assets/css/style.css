@@ -962,6 +962,7 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-mute{background:var(--gray-100);color:var(--muted)}
 .adm-web{background:#ede9fe;color:#5b3bc4}
 .adm-ref{background:#fdeaf5;color:#a1166b}
+.adm-new{background:#ede9fe;color:#4c1d95;box-shadow:0 0 0 1px #c4b5fd inset}
 /* ===== 12월 개편 기념 이벤트 (~2026.12.31) ===== */
 .event-sec{padding:24px 0 0}
 .event-banner{position:relative;overflow:hidden;border-radius:24px;padding:clamp(20px,2.6vw,30px);
@@ -1054,6 +1055,8 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-fgrid-5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .adm-f{display:flex;flex-direction:column;gap:5px;min-width:0}
 .adm-f>span{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.01em}
+.adm-f-full{grid-column:1/-1}
+.adm-fgrid .chip-row .chip{font-size:13px}
 .adm-finput{width:100%;height:40px;font-size:13px;padding:0 10px}
 .adm-frow{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-top:12px;padding-top:11px;border-top:1px dashed var(--line)}
 .adm-check{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--ink-2);cursor:pointer}
