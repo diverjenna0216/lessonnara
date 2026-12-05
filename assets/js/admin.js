@@ -1582,13 +1582,21 @@ window.LNAdmin = (function () {
   }
 
   function parentSummaryText(c, st) {
-    const lines = ['[레슨나라] ' + (c.masked || 'OO') + ' 선생님 프로필 요약'];
-    lines.push('· 과목: ' + subjText(c.subject_1, c.kind_1));
-    if (c.career) lines.push('· 경력: ' + (API.label(API.CAREER, c.career) || c.career));
-    if (c.school || c.major) lines.push('· 학력: ' + [c.school, c.major].filter(Boolean).join(' '));
-    if (c.area) lines.push('· 레슨 가능 지역: ' + c.area);
-    if (c.days) lines.push('· 가능 요일: ' + c.days);
-    if (c.verified) lines.push('· ✓ 인증 선생님');
+    const l = (st && st.lesson) || {};
+    const lines = ['[레슨나라] ' + (c.masked || c.name || 'OO') + ' 선생님 프로필 요약'];
+    if (c.registered === false) {
+      lines.push('· 지원 과목: ' + subjText(l.subject_1, l.kind_1));
+      if (c.avail_days || c.apply_days) lines.push('· 가능 요일·시간: ' + (c.avail_days || c.apply_days));
+      if (c.apply_note) lines.push('· 소개: ' + c.apply_note);
+      lines.push('· 홈페이지에서 직접 지원한 선생님입니다. (경력·학력은 방문상담에서 확인)');
+    } else {
+      lines.push('· 과목: ' + subjText(c.subject_1, c.kind_1));
+      if (c.career) lines.push('· 경력: ' + (API.label(API.CAREER, c.career) || c.career));
+      if (c.school || c.major) lines.push('· 학력: ' + [c.school, c.major].filter(Boolean).join(' '));
+      if (c.area) lines.push('· 레슨 가능 지역: ' + c.area);
+      if (c.days || c.avail_days) lines.push('· 가능 요일: ' + (c.days || c.avail_days));
+      if (c.verified) lines.push('· ✓ 인증 선생님');
+    }
     lines.push('');
     lines.push('방문상담 후 결정하실 수 있습니다. (시작 전 15분 무료 방문상담)');
     return lines.join('\n');
@@ -1597,10 +1605,15 @@ window.LNAdmin = (function () {
   function matchBlockHtml(st) {
     const cands = st.candidates || [];
     const sel = cands.filter((c) => c.selected)[0];
+    const webN = cands.filter((c) => c.apply_source === 'web').length;
+    const unregN = cands.filter((c) => c.registered === false).length;
     const head = '<div class="adm-match-head">' +
       '<div><b>매칭 후보 · 선생님 응답</b>' +
         '<p>추천 → 응답 링크 복사(직접 전달) → 응답 확인 → 최종 선택 → 예치금 확인 → 일정·정산 순서로 진행합니다. ' +
         '<span class="adm-dim">링크는 자동 발송되지 않습니다.</span></p>' +
+        (webN ? '<p class="adm-match-sel"><span class="adm-st adm-web">웹 지원 ' + webN + '명</span> ' +
+          (unregN ? '<span class="adm-st adm-wait">미등록 직접지원 ' + unregN + '명</span> ' : '') +
+          '<span class="adm-dim">홈페이지 레슨 상세에서 바로 지원한 선생님입니다.</span></p>' : '') +
         (sel ? '<p class="adm-match-sel">확정 선생님: <b>' + esc(sel.name) + '</b> ' + responseChip(sel.response) + ' ' + depositChip(sel.deposit_status) + '</p>' : '') +
       '</div>' +
       '<div>' +
@@ -1613,17 +1626,27 @@ window.LNAdmin = (function () {
 
     const rows = cands.length ? cands.map((c) => {
       const sel2 = c.selected;
-      return '<div class="adm-cand' + (sel2 ? ' on' : '') + '">' +
+      const web = c.apply_source === 'web';
+      const unreg = c.registered === false;
+      const sub = unreg
+        ? ['미등록 직접지원', c.apply_phone, c.apply_days || c.avail_days].filter(Boolean).join(' · ')
+        : [subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.area].filter(Boolean).join(' · ');
+      return '<div class="adm-cand' + (sel2 ? ' on' : '') + (unreg ? ' unreg' : '') + '">' +
         '<div class="adm-cand-main">' +
-          '<b>' + esc(c.name) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
+          '<b>' + esc(c.name || c.masked) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
           (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
+          (web ? '<span class="adm-st adm-web">웹 지원</span>' : '') +
+          (unreg ? '<span class="adm-st adm-wait">미등록</span>' : '') +
           (c.status && c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '') +
-          '<p>' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.area].filter(Boolean).join(' · ')) + '</p>' +
-          '<p class="adm-dim">' + responseChip(c.response) + (c.avail_days ? ' ' + esc(c.avail_days) : '') + (c.deposit_status !== 'none' ? ' ' + depositChip(c.deposit_status) : '') + '</p>' +
+          '<p>' + esc(sub) + '</p>' +
+          '<p class="adm-dim">' + responseChip(c.response) +
+            ((c.avail_days || (unreg && c.apply_days)) ? ' ' + esc(c.avail_days || c.apply_days) : '') +
+            ((web && c.apply_note) ? ' · ' + esc(c.apply_note) : '') +
+            (c.deposit_status !== 'none' ? ' ' + depositChip(c.deposit_status) : '') + '</p>' +
         '</div>' +
         '<div class="adm-cand-actions">' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(c.id) + '">카톡 문구+링크</button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-link" data-id="' + esc(c.id) + '">링크만</button>' +
+          (unreg ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(c.id) + '">카톡 문구+링크</button>' +
+            '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-link" data-id="' + esc(c.id) + '">링크만</button>') +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(c.id) + '">학부모 전달용 요약</button>' +
           (sel2 ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(c.id) + '">최종 선택</button>') +
           (sel2 && c.deposit_status !== '입금확인' ? '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="confirm">입금 확인(연락처 공개)</button>' : '') +
@@ -1632,7 +1655,7 @@ window.LNAdmin = (function () {
           (c.report_at ? '<span class="adm-dim">일정 입력됨 · ' + esc(dateOf(c.report_at)) + '</span>' : '') +
         '</div>' +
       '</div>';
-    }).join('') : '<div class="adm-empty">아직 만든 응답 링크가 없습니다. ‘조건 맞는 선생님 추천’으로 후보를 골라 링크를 만들어 주세요.</div>';
+    }).join('') : '<div class="adm-empty">아직 후보가 없습니다. ‘조건 맞는 선생님 추천’으로 후보를 골라 링크를 만들거나, 선생님이 레슨 상세에서 직접 지원하면 이 표에 자동으로 모입니다.</div>';
 
     return head + recBox + '<div class="adm-cands">' + rows + '</div>';
   }
@@ -1717,10 +1740,14 @@ window.LNAdmin = (function () {
   async function selectTeacher(id, btn) {
     const c = candById(id);
     if (!c) return;
-    if (!window.confirm(c.name + ' 선생님으로 최종 선택할까요?\n선택하면 진행 단계가 ‘예치금 대기’로 바뀝니다.')) return;
+    if (!window.confirm((c.name || c.masked) + ' 선생님으로 최종 선택할까요?\n선택하면 진행 단계가 ‘예치금 대기’로 바뀝니다.')) return;
     if (btn) btn.disabled = true;
     try {
-      const r = await apiRpc('ln_admin_select_teacher', { p_lesson_no: matchState.lesson, p_teacher_no: c.teacher_no });
+      const r = await apiRpc('ln_admin_select_teacher', {
+        p_lesson_no: matchState.lesson,
+        p_teacher_no: c.teacher_no == null ? null : c.teacher_no,
+        p_candidate_id: Number(c.id),
+      });
       toastAdmin('최종 선택했습니다. 학부모 예치금 링크를 복사해 전달해 주세요.');
       await loadMatch(matchState.lesson);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
@@ -1736,10 +1763,15 @@ window.LNAdmin = (function () {
     const c = candById(id);
     if (!c) return;
     const label = { confirm: '입금 확인(연락처 공개)', refund: '예치금 환불', forfeit: '예치금 몰수', reset: '예치금 대기로 되돌리기' }[kind] || kind;
-    if (!window.confirm(c.name + ' 선생님 건을 ‘' + label + '’ 처리할까요?')) return;
+    if (!window.confirm((c.name || c.masked) + ' 건을 ‘' + label + '’ 처리할까요?')) return;
     if (btn) btn.disabled = true;
     try {
-      const r = await apiRpc('ln_admin_deposit', { p_lesson_no: matchState.lesson, p_teacher_no: c.teacher_no, p_action: kind });
+      const r = await apiRpc('ln_admin_deposit', {
+        p_lesson_no: matchState.lesson,
+        p_teacher_no: c.teacher_no == null ? null : c.teacher_no,
+        p_candidate_id: Number(c.id),
+        p_action: kind,
+      });
       toastAdmin(label + ' 처리했습니다.');
       await loadMatch(matchState.lesson);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];

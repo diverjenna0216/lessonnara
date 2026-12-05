@@ -960,6 +960,8 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-done{background:var(--mint-100);color:var(--mint-600)}
 .adm-hold{background:var(--rose-100);color:#b42318}
 .adm-mute{background:var(--gray-100);color:var(--muted)}
+.adm-web{background:#ede9fe;color:#5b3bc4}
+.adm-cand.unreg{border-style:dashed;background:#fdfcff}
 .adm-inactive-note{margin:14px 0 0;padding:14px 16px;border:1px solid #f3d9c8;background:#fff7ed;border-radius:12px}
 .adm-inactive-note b{font-size:13.5px;color:#b45309}
 .adm-inactive-note p{margin:4px 0 0;font-size:12.5px;line-height:1.7;color:#7c4a12}

@@ -214,5 +214,16 @@ lessonnara-renewal/
 ### 8) 공개 선생님 검색 오류 수정 (2026-12-05 추가)
 - `#/teachers` 검색어 입력 시 필터가 `public_teachers_view`에 없는 `school`·`major` 열을 지정해 조회가 400으로 실패하고, 예시(시연용) 프로필이 대신 표시되던 문제를 고쳤습니다. 이제 검색은 공개 뷰에 있는 `lesson_area`·`sido`·`sigungu`·`instrument_name`(과목·악기 코드 포함)만 대조합니다.
 
+### 9) 레슨 상세 웹 지원 폼 + 관리자 매칭 통합 (2026-12-05 추가)
+- `#/lesson/레슨번호` 하단에 선생님 **웹 지원 폼**을 넣었습니다. 로그인 없이 `이름 · 휴대폰 번호 · 가능한 요일·시간 · 한 줄 어필(선택)`을 입력해 바로 접수됩니다. 기존 `[카톡으로 지원하기]`는 보조 수단으로 축소해 함께 두었습니다.
+- 공개 화면에는 **`선생님 지원 N명`**(기존 지원 댓글 + 웹 지원 합계) 숫자만 보여 줍니다. 지원자 이름·연락처·어필은 공개 API·화면에 내려가지 않고 `#/admin` 관리자만 봅니다. `public_lessons_view`에 `web_apply_count`(숫자)만 추가했습니다.
+- `ln_lesson_apply(lesson_no, name, phone, days, note)` (SECURITY DEFINER, anon 실행 가능):
+  - 휴대폰 번호에서 하이픈을 뺀 숫자로 `t_member.m_cell_digits`를 찾아 **등록 선생님 자동 매칭**(이름까지 같으면 우선). 일치하면 `teacher_no`를 연결해 전공·경력·`✓ 인증` 배지가 그대로 연동됩니다.
+  - 일치하는 회원이 없으면 **미등록 직접지원**(`teacher_no IS NULL`)으로 저장합니다.
+  - 같은 레슨에 같은 번호(또는 같은 선생님)로는 중복 저장하지 않습니다(부분 유니크 인덱스 + 선검사).
+  - 응답은 `{ok, duplicate, count}`만 반환하며 회원 정보는 절대 내려주지 않습니다.
+- 웹 지원은 `ln_match_candidates`에 `apply_source='web'`, `response='가능'`(수업 가능)으로 모이고, 관리자 레슨 상세의 후보 표에 `웹 지원`·`미등록` 배지와 입력한 연락처·가능 시간·어필이 표시됩니다. 미등록 지원자도 응답 토큰이 발급되어 `[학부모 전달용 프로필 요약]` → `[최종 선택]` → 예치금 2만 원 → `#/respond?token=...` 일정·정산까지 이어집니다.
+- 레슨이 `신규문의`·`상담완료`일 때 첫 웹 지원이 들어오면 진행 단계를 `선생님 응답대기`로 한 번만 올립니다(이미 진행된 레슨은 건드리지 않음). 문자·메일·푸시 자동 발송은 없습니다.
+
 ### DB 마이그레이션
-`db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음), `db/migrations/ln_admin_20261205_teacher_manage.sql` (선생님 숨김·삭제 RPC, 적용 완료).
+`db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음), `db/migrations/ln_admin_20261205_teacher_manage.sql` (선생님 숨김·삭제 RPC, 적용 완료), `db/migrations/ln_webapply_20261205.sql` (웹 지원 폼·미등록 후보·관리자 매칭 통합, 적용 완료).

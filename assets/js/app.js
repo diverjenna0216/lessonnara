@@ -304,7 +304,7 @@
     return '<a class="lesson-row" href="#/lesson/' + l.id + '">' +
       '<span class="lesson-title">' + esc(l.instrument) + ' 레슨<span class="sub">' + esc(l.region) + (l.instrument2 ? ' · ' + esc(l.instrument2) : '') + '</span></span>' +
       '<span class="lesson-meta"><span class="lesson-age">' + esc(l.age) + '</span><span class="lesson-date">' + esc(l.date) + '</span></span>' +
-      '<span class="lesson-reply' + (l.comments ? ' has' : '') + '" title="선생님 지원 댓글">' + ICON.reply + num(l.comments) + '</span>' +
+      '<span class="lesson-reply' + (l.comments ? ' has' : '') + '" title="선생님 지원">' + ICON.reply + num(l.comments) + '</span>' +
     '</a>';
   }
 
@@ -1066,7 +1066,7 @@
       ['수업 수준', esc(API.label(API.STUDY_LEVEL, r.study_level) || '협의')],
       ['연락 가능 시간', esc(r.contact_time || '협의')],
       ['등록일', esc(l.date)],
-      ['지원 댓글', num(l.comments) + '건'],
+      ['선생님 지원', '<span id="lesson-support-count">' + num(l.comments) + '명</span>'],
     ].map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('');
 
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
@@ -1076,11 +1076,31 @@
       '<h2 style="font-size:clamp(21px,2.6vw,27px);font-weight:800;letter-spacing:-.035em;margin-top:14px">' + esc(l.instrument) + ' 레슨 · ' + esc(l.region) + '</h2>' +
       '<dl class="kv" style="grid-template-columns:96px 1fr;margin-top:16px">' + kv + '</dl>' +
       '<div class="callout" style="margin-top:18px">레슨 상세 요청사항(성향·교재·악기 상태 등)과 신청자 연락처는 개인정보 보호를 위해 공개하지 않습니다. 조건에 맞는 선생님께는 레슨나라 매니저가 직접 안내드립니다.</div>' +
-      '<div class="thread" style="margin-top:18px">' +
-        '<h3 style="font-size:15px;font-weight:800">선생님 지원 안내</h3>' +
-        '<div class="thread-empty">레슨 지원은 레슨나라 매니저가 접수합니다. 카카오톡 채널 ‘레슨나라’로 <b>레슨번호 ' + l.id + '</b>와 레슨 가능한 요일·시간을 보내주세요. 댓글에는 전화번호를 남기지 마세요.</div>' +
-        '<div class="form-actions" style="margin-top:16px"><button class="btn btn-primary" type="button" data-action="kakao">' + ICON.chat + '카톡으로 지원하기</button><a class="btn btn-ghost" href="#/lessons">목록으로</a></div>' +
+      '<div class="thread" style="margin-top:22px" id="lesson-apply-wrap">' +
+        '<h3 style="font-size:16px;font-weight:800">이 레슨에 지원하기</h3>' +
+        '<p style="font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.7">로그인 없이 바로 지원할 수 있습니다. 입력한 이름·연락처·가능 시간은 <b>레슨나라 매니저만</b> 확인하며 사이트에는 공개되지 않습니다.</p>' +
+        '<div id="lesson-apply-box">' + lessonApplyForm(l.id) + '</div>' +
+        '<div style="margin-top:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="kakao">' + ICON.chat + '카톡으로 지원하기</button>' +
+          '<span style="font-size:12.5px;color:var(--muted);line-height:1.6">카카오톡 채널 ‘레슨나라’로 <b>레슨번호 ' + l.id + '</b>와 레슨 가능한 요일·시간을 보내셔도 됩니다.</span>' +
+        '</div>' +
+        '<div class="form-actions" style="margin-top:14px"><a class="btn btn-ghost btn-sm" href="#/lessons">목록으로</a></div>' +
       '</div>';
+  }
+
+  /* 레슨 상세 — 선생님 웹 지원 폼 (로그인 없이) */
+  function lessonApplyForm(id) {
+    return '<form class="form-card" data-form="lesson-apply" data-lesson="' + esc(id) + '" novalidate style="margin-top:14px;padding:clamp(16px,2.4vw,24px);box-shadow:none">' +
+      '<input type="hidden" name="lessonNo" value="' + esc(id) + '" />' +
+      '<div class="grid-2">' +
+        '<div class="field"><label for="la-name">이름' + req() + '</label><input class="input" id="la-name" name="name" data-label="이름" required maxlength="20" placeholder="예: 김하늘" /><span class="err">이름을 입력해주세요.</span></div>' +
+        '<div class="field"><label for="la-phone">휴대폰 번호' + req() + '</label><input class="input" id="la-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span></div>' +
+      '</div>' +
+      '<div class="field"><label for="la-days">가능한 요일·시간' + req() + '</label><input class="input" id="la-days" name="days" data-label="가능한 요일·시간" required maxlength="80" placeholder="예: 월·수 저녁 7시 이후, 토요일 오전" /><span class="err">가능한 요일·시간을 입력해주세요.</span><p class="field-help">레슨 가능한 요일과 시간대를 편하게 적어주세요. (80자 이내)</p></div>' +
+      '<div class="field" style="margin-top:14px"><label for="la-note">한 줄 어필 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="la-note" name="note" maxlength="200" placeholder="예: 송도까지 방문 가능하고 초등 저학년 지도 경험이 많습니다" /><p class="field-help">경력·전공·레슨 스타일을 한 줄로 알려주시면 매칭에 도움이 됩니다. (200자 이내)</p></div>' +
+      '<div class="agree-box" style="margin-top:16px"><label><input type="checkbox" name="agree" data-label="개인정보 수집 동의" required />지원 접수를 위한 이름·휴대폰 번호 수집에 동의합니다.</label><span class="err">최소 정보 수집에 동의해주세요.</span><p class="field-help" style="margin:8px 0 0 27px">수집한 정보는 레슨 매칭 목적에만 사용하고, 사이트에는 공개하지 않습니다.</p></div>' +
+      '<div class="form-actions" style="margin-top:16px"><button class="btn btn-primary" type="submit">' + ICON.check + '지원하기</button></div>' +
+    '</form>';
   }
 
   function localLessonDetail(id) {
@@ -2171,6 +2191,47 @@
       return;
     }
     const data = formDataObj(form);
+
+    if (kind === 'lesson-apply') {
+      const lessonNo = Number(data.lessonNo || form.dataset.lesson);
+      const btn = form.querySelector('button[type="submit"]');
+      const old = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '지원 접수 중…'; }
+      let res = null;
+      try {
+        res = await API.rpc('ln_lesson_apply', {
+          p_lesson_no: lessonNo,
+          p_name: String(data.name || '').trim(),
+          p_phone: String(data.phone || '').trim(),
+          p_days: String(data.days || '').trim(),
+          p_note: String(data.note || '').trim() || null,
+        });
+      } catch (err) {
+        if (btn) { btn.disabled = false; btn.innerHTML = old; }
+        toast((err && err.message) || '지원 접수에 실패했습니다. 잠시 후 다시 시도해주세요.');
+        return;
+      }
+      const count = (res && res.count != null) ? Number(res.count) : null;
+      const dup = !!(res && res.duplicate);
+      const cntEl = document.getElementById('lesson-support-count');
+      if (cntEl && count != null) cntEl.textContent = count + '명';
+      const box = document.getElementById('lesson-apply-box');
+      if (box) {
+        box.innerHTML = successView({
+          title: dup ? '이미 지원이 접수되어 있습니다' : '지원이 접수되었습니다',
+          desc: dup
+            ? '같은 레슨에 이미 지원하셨습니다. 레슨나라 매니저 확인 후 안내드립니다.'
+            : '레슨나라 매니저가 지원 내용을 확인한 뒤 조건에 맞으면 연락드립니다. 입력하신 이름·연락처는 사이트에 공개되지 않습니다.',
+          meta: [
+            '<span>레슨번호 <b>#' + lessonNo + '</b></span>',
+            (count != null ? '<span>선생님 지원 <b>' + count + '명</b></span>' : ''),
+          ].filter(Boolean),
+          actions: '<a class="btn btn-primary" href="#/lessons">다른 레슨 보기</a>',
+        });
+      }
+      toast(dup ? '이미 접수된 지원입니다.' : '지원이 접수되었습니다.');
+      return;
+    }
 
     if (kind === 'request') {
       const c1 = API.codesFor(data.subject1);
