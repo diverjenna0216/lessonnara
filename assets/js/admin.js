@@ -1295,20 +1295,25 @@ window.LNAdmin = (function () {
   function paintVerifyReq() {
     const box = document.getElementById('adm-verify-req');
     if (!box) return;
-    const rows = (state.teacher.all || []).filter((r) => !r.m_verified && !isInactive(r));
+    const all = state.teacher.all || [];
+    /* 현재 걸린 필터(과목·지역·이름 등)에 맞는 미인증 선생님만 보여 준다 */
+    const base = teacherFilterActive() ? all.filter(teacherMatches) : all;
+    const rows = base.filter((r) => !r.m_verified && !isInactive(r));
     if (!rows.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<div class="adm-verify-req card">' +
-      '<div class="adm-verify-req-head"><b>✓ 인증 요청 문구 복사</b> <span class="adm-st adm-wait">미인증 ' + num(rows.length) + '명</span>' +
-        '<p>선생님 이름과 본인 전용 링크가 자동으로 채워집니다. 카카오톡·문자에 붙여넣어 보내 주세요. (자동 발송 없음)</p></div>' +
-      rows.slice(0, 30).map((r) => '<div class="adm-verify-req-row">' +
-        '<span class="adm-name">' + esc(dash(r.m_name)) +
-          (birthLine(birthOf(r)) ? ' <span class="adm-birth">' + esc(birthLine(birthOf(r))) + '</span>' : '') + '</span>' +
-        '<span class="adm-dim">' + esc(teacherSubject(r)) + '</span>' +
-        '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-verify-copy" data-id="' + esc(r.m_user_no) + '">인증 요청 카톡 복사</button>' +
-        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-open" data-id="' + esc(r.m_user_no) + '">상세</button>' +
-      '</div>').join('') +
-      (rows.length > 30 ? '<p class="adm-dim" style="margin:8px 0 0;font-size:12px">목록이 많아 30명까지만 보입니다. [전공 인증 → 미인증]으로 걸러 확인하세요.</p>' : '') +
-    '</div>';
+    box.innerHTML = '<details class="adm-verify-req card">' +
+      '<summary><b>✓ 인증 요청 카톡 문구 복사</b> <span class="adm-st adm-wait">미인증 ' + num(rows.length) + '명</span>' +
+        '<span class="adm-dim">— 선생님 이름·본인 전용 링크가 자동으로 채워집니다 (자동 발송 없음 · 복사만)</span></summary>' +
+      '<div class="adm-verify-req-body">' +
+        '<p class="adm-dim" style="margin:8px 0 4px;font-size:12px">목록의 검색·필터가 그대로 적용됩니다. [전공 인증 → 미인증]이나 이름 검색으로 좁혀서 한 분씩 보내 주세요.</p>' +
+        rows.slice(0, 30).map((r) => '<div class="adm-verify-req-row">' +
+          '<span class="adm-name">' + esc(dash(r.m_name)) +
+            (birthLine(birthOf(r)) ? ' <span class="adm-birth">' + esc(birthLine(birthOf(r))) + '</span>' : '') + '</span>' +
+          '<span class="adm-dim">' + esc(teacherSubject(r)) + '</span>' +
+          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-verify-copy" data-id="' + esc(r.m_user_no) + '">인증 요청 카톡 복사</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-open" data-id="' + esc(r.m_user_no) + '">상세</button>' +
+        '</div>').join('') +
+        (rows.length > 30 ? '<p class="adm-dim" style="margin:8px 0 0;font-size:12px">목록이 많아 30명까지만 보입니다. 검색어나 필터로 좁혀 주세요.</p>' : '') +
+      '</div></details>';
   }
 
   /* 관리자 전용: 비공개 버킷의 서명 URL(10분)로만 사진 열람 */
