@@ -436,7 +436,7 @@ window.LNMatch = (function () {
       const c = st.candidate || {};
       const post = isPost(c);
       const answer = post ? (c.proceed || '') : (c.response || '');
-      const railStates = c.report_at
+      const railStates = c.report_at && (!post || answer === '가능')
         ? ['done', 'done', 'done']
         : !post
           ? [answer ? 'done' : 'on', 'lock', 'lock']

@@ -836,7 +836,7 @@ window.LNAdmin = (function () {
       '<div class="adm-status-row">' +
         '<label for="adm-status-select"><b>진행 상태</b></label>' +
         '<select class="input adm-select" id="adm-status-select" data-admin-action="status-set" data-id="' + esc(r.bd_idx) + '">' +
-          STATUS.map((st) => '<option value="' + esc(st) + '"' + (statusOf(r) === st ? ' selected' : '') + '>' + esc(st) + '</option>').join('') +
+          STATUS.map((st) => '<option value="' + esc(st) + '"' + (statusOf(r) === st ? ' selected' : '') + '>' + esc(stageText(st)) + '</option>').join('') +
         '</select>' +
         '<span class="adm-save-hint" id="adm-status-hint"></span>' +
       '</div>' +
