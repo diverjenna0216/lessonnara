@@ -902,7 +902,7 @@
 
   function pageLessons() {
     lessonState.page = 1;
-    const html = pageHead('새로 들어온 레슨', '학생·학부모님이 신청한 레슨입니다. 선생님은 원하는 레슨에 댓글로 레슨 가능한 요일과 시간을 남겨주세요.', [['레슨신청'], ['새로 들어온 레슨']]) +
+    const html = pageHead('새로 들어온 레슨', '학생·학부모님이 신청한 레슨입니다. 마음에 맞는 레슨을 열어 [지원하기]로 바로 지원할 수 있습니다.', [['레슨신청'], ['새로 들어온 레슨']]) +
       '<div class="page-body"><div class="container">' +
         '<div class="filter-bar" style="margin-bottom:18px">' +
           '<div class="field-inline grow">' + ICON.search + '<input class="input" id="lesson-q" type="search" placeholder="지역 또는 악기로 검색" value="' + esc(lessonState.q) + '" aria-label="레슨 검색" /></div>' +
@@ -919,7 +919,7 @@
           '<a class="btn btn-primary btn-sm" href="#/request">레슨 신청하기</a>' +
         '</div>' +
         '<div id="lesson-list"><div class="list-card"><div class="list-loading">레슨 목록을 불러오는 중…</div></div></div>' +
-        '<div class="callout" style="margin-top:18px">개인정보 보호를 위해 댓글에 핸드폰번호를 입력하지 마세요. 레슨 가능한 요일과 시간만 남겨주시면 매니저가 확인 후 연락드립니다.</div>' +
+        '<div class="callout" style="margin-top:18px">지원할 때는 이름·휴대폰 번호·가능한 요일과 시간만 남겨주세요. 연락처는 레슨나라 매니저만 확인하며 사이트에는 공개되지 않습니다.</div>' +
       '</div></div>';
 
     return { title: '새로 들어온 레슨 — 레슨나라', html: html, after: initLessons };
@@ -2006,7 +2006,7 @@
   }
 
   function regNextSteps(pending) {
-    return '<div class="reg-later"><b>다음에 하실 일</b><p>· 새로 들어온 레슨 게시판에서 원하시는 레슨에 댓글로 레슨 가능한 요일·시간을 남겨주세요.<br>· 댓글에는 전화번호 등 개인정보를 남기지 마세요.<br>· 방문상담은 무료(약 15분)이고 레슨 횟수에 포함되지 않습니다.</p></div>' +
+    return '<div class="reg-later"><b>다음에 하실 일</b><p>· 새로 들어온 레슨 게시판에서 원하시는 레슨을 열고 [지원하기]로 이름·휴대폰·가능한 요일·시간을 남겨주세요.<br>· 입력한 정보는 레슨나라 매니저만 확인하며 사이트에는 공개되지 않습니다.<br>· 방문상담은 무료(약 15분)이고 레슨 횟수에 포함되지 않습니다.</p></div>' +
       (pending ? '' : '<div class="reg-later"><b>전공 인증, 나중에 하셔도 돼요</b><p>이 페이지에서 ‘전공 인증 신청하기’ 버튼으로 언제든 다시 신청할 수 있습니다.</p></div>');
   }
 
