@@ -2589,9 +2589,10 @@
   /* chip day toggling + 선생님 등록 위저드 */
   document.addEventListener('change', (e) => {
     const cb = e.target;
-    if (cb.matches('input[type="checkbox"][name="days"]')) {
-      const label = cb.closest('.chip');
-      if (label) label.classList.toggle('active', cb.checked);
+    /* .chip 안의 체크박스(희망요일 days·선생님 등록 tdays·현행화 pf-days)는 모두 선택 표시를 맞춰 준다 */
+    if (cb.matches && cb.matches('input[type="checkbox"]')) {
+      const chipLabel = cb.closest('.chip');
+      if (chipLabel) chipLabel.classList.toggle('active', cb.checked);
     }
     if (cb.matches('input[name="verifyMethod"]')) {
       regState.method = cb.value;
