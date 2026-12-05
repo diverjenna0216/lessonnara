@@ -39,7 +39,7 @@ window.LNAdmin = (function () {
   let session = readSession();
 
   const blankLesson = () => ({ q: '', status: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', page: 1, all: null, rows: [], total: 0, open: null, row: null, comments: null, loading: false });
-  const blankTeacher = (all) => ({ q: '', verified: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', dong: '', includeBroad: false, career: '', edu: '', target: '', page: 1, all: all || null, rows: [], total: 0, open: null, loading: false });
+  const blankTeacher = (all) => ({ q: '', status: '', verified: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', dong: '', includeBroad: false, career: '', edu: '', target: '', page: 1, all: all || null, rows: [], total: 0, open: null, loading: false });
 
   const state = {
     tab: 'lessons',
@@ -315,8 +315,12 @@ window.LNAdmin = (function () {
     if (v === 'exam') return /입시|유학/.test(style);
     return true;
   }
+  function isInactive(x) { return Number(x.m_lesson_yn) !== 1; }
   function teacherMatches(x) {
     const s = state.teacher;
+    if (s.status === 'active' && isInactive(x)) return false;
+    if (s.status === 'inactive' && !isInactive(x)) return false;
+    if (s.status && s.status !== 'active' && s.status !== 'inactive' && String(x.m_status || '활성') !== String(s.status)) return false;
     if (s.sex && Number(x.m_sex) !== Number(s.sex)) return false;
     if (s.subject && !(Number(x.m_subject_1) === Number(s.subject) || Number(x.m_subject_2) === Number(s.subject))) return false;
     if (s.kind && !codeKindHit(x, s.kind, false)) return false;
@@ -356,7 +360,7 @@ window.LNAdmin = (function () {
   }
   function teacherFilterActive() {
     const s = state.teacher;
-    return !!(s.q || s.verified || s.sex || s.subject || s.kind || s.sido || s.sigungu || s.dong || s.career || s.edu || s.target);
+    return !!(s.q || s.status || s.verified || s.sex || s.subject || s.kind || s.sido || s.sigungu || s.dong || s.career || s.edu || s.target);
   }
   function lessonFilterActive() {
     const s = state.lesson;
@@ -510,7 +514,7 @@ window.LNAdmin = (function () {
     return '<div class="adm-summary" id="adm-summary">' +
         summaryCard('레슨 신청', 'lesson', 't_bbs_type_formail 총 건수') +
         summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청') +
-        summaryCard('선생님', 'teacher', '공개 프로필 등록 선생님') +
+        summaryCard('선생님', 'teacher', '공개 노출 · 비활성 1,473명은 관리자에서 조회') +
         summaryCard('전체 회원', 'member', '가입 회원 전체') +
       '</div>' +
       '<div class="adm-tabs" role="tablist" aria-label="관리자 메뉴">' +
@@ -668,8 +672,10 @@ window.LNAdmin = (function () {
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="adm-teacher-search">검색</button>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-reset">필터 초기화</button>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="미확인">미확인 선생님 현행화 링크 CSV</button>' +
+        '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="비활성">비활성 선생님 현행화 링크 CSV</button>' +
       '</div>' +
       '<div class="adm-fgrid">' +
+        fcell('활동 구분', selectHtml('adm-t-statusf', [['', '전체 (활성+비활성)'], ['active', '활성 (공개)'], ['inactive', '비활성 (미공개)'], ['미확인', '미확인'], ['휴식', '휴식'], ['탈퇴요청', '탈퇴요청']], s.status, 'adm-finput')) +
         fcell('성별', selectHtml('adm-t-sex', [['', '전체'], ['2', '여자'], ['1', '남자']], s.sex, 'adm-finput')) +
         fcell('과목', selectHtml('adm-t-subject', [['', '전체 과목'], ['1', '피아노'], ['2', '클래식악기'], ['3', '국악'], ['4', '실용음악'], ['5', '음악이론']], s.subject, 'adm-finput')) +
         fcell('세부 악기', kindSelectHtml('adm-t-kind', s.subject, s.kind)) +
@@ -686,7 +692,7 @@ window.LNAdmin = (function () {
         '<span class="adm-fhint">끄면 선택한 구·동이 명시된 선생님만, 켜면 ‘인천 전체’·‘지역 협의’ 선생님까지 함께 봅니다.</span>' +
       '</div>' +
     '</div>' +
-      '<p class="adm-note">조건에 맞는 선생님 <b id="adm-teacher-total">–</b>명 <span id="adm-teacher-scope" class="adm-dim"></span></p>' +
+      '<p class="adm-note">조건에 맞는 선생님 <b id="adm-teacher-total">–</b>명 <span id="adm-teacher-scope" class="adm-dim"></span> <span class="adm-dim">· 공개 목록(#/teachers)에는 활성 선생님만 나옵니다.</span></p>' +
       '<div class="adm-list" id="adm-teacher-list"><div class="list-loading">불러오는 중…</div></div>' +
       '<div class="adm-pager" id="adm-teacher-pager"></div>' +
       '<div id="adm-teacher-detail"></div>';
@@ -1096,8 +1102,19 @@ window.LNAdmin = (function () {
     s.loading = true;
     list.innerHTML = '<div class="list-loading">선생님 목록을 불러오는 중…</div>';
     try {
-      const rows = await apiGetAll('t_member', ['select=' + TEACHER_LIST_SELECT, 'm_lesson_yn=eq.1', 'order=m_visit_date.desc.nullslast,m_user_no.desc']);
-      s.all = rows.map(prepareTeacher);
+      /* 활성(공개) 선생님 + 비활성(미공개) 선생님 계정을 함께 불러옵니다.
+         비활성은 과목(m_subject_1)·선생님 구분(m_teacher_type)이 있는 예전 선생님 계정만 대상입니다. */
+      const order = 'order=m_visit_date.desc.nullslast,m_user_no.desc';
+      const active = await apiGetAll('t_member', ['select=' + TEACHER_LIST_SELECT, 'm_lesson_yn=eq.1', order]);
+      const inactive = await apiGetAll('t_member', ['select=' + TEACHER_LIST_SELECT, 'm_lesson_yn=eq.0', 'm_subject_1=not.is.null', 'm_teacher_type=not.is.null', order]);
+      const all = active.concat(inactive);
+      all.sort((a, b) => {
+        const da = a.m_visit_date ? String(a.m_visit_date) : '';
+        const db = b.m_visit_date ? String(b.m_visit_date) : '';
+        if (da !== db) return da < db ? 1 : -1;
+        return Number(b.m_user_no) - Number(a.m_user_no);
+      });
+      s.all = all.map(prepareTeacher);
       applyTeacherFilters();
     } catch (err) {
       list.innerHTML = '<div class="adm-empty">' + esc(err.message || '목록을 불러오지 못했습니다.') + '</div>';
@@ -1122,7 +1139,7 @@ window.LNAdmin = (function () {
     const totalEl = document.getElementById('adm-teacher-total');
     if (totalEl) totalEl.textContent = num(s.total);
     const scope = document.getElementById('adm-teacher-scope');
-    if (scope) scope.textContent = teacherFilterActive() ? '· 전체 ' + num((s.all || []).length) + '명 중' : '· 최근 등록 순';
+    if (scope) scope.textContent = teacherFilterActive() ? '· 전체 ' + num((s.all || []).length) + '명 중' : '· 최근 등록 순 (활성·비활성 전체)';
     if (!s.rows.length) {
       list.innerHTML = '<div class="adm-empty">조건에 맞는 선생님이 없습니다.' + (teacherFilterActive() ? ' ‘전체/협의’ 포함을 켜거나 조건을 줄여 보세요.' : '') + '</div>';
     } else {
@@ -1137,7 +1154,8 @@ window.LNAdmin = (function () {
         const majorSub = major.major && major.instrument && major.instrument !== major.major ? major.instrument : (major.major ? '' : '전공 미기재');
         return '<button class="adm-row adm-row-6" type="button" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
           '<span class="adm-name">' + esc(dash(r.m_name)) + (r.m_verified ? ' <span class="adm-st adm-done">✓ 인증</span>' : '') +
-            (r.m_status && r.m_status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(r.m_status) + '</span>' : '') + '</span>' +
+            (isInactive(r) ? ' <span class="adm-st adm-hold">비활성</span>' : '') +
+            (r.m_status && r.m_status !== '활성' && !(isInactive(r) && r.m_status === '비활성') ? ' <span class="adm-st adm-wait">' + esc(r.m_status) + '</span>' : '') + '</span>' +
           '<span class="adm-mono">' + esc(dash(phone)) + '</span>' +
           '<span class="adm-addr" title="' + esc(area) + '">' + esc(area ? area.slice(0, 34) : '-') + '</span>' +
           cell2(edu.type || '-', edu.schools.join(' → '), edu.type + (edu.schools.length ? ' · ' + edu.schools.join(' → ') : '')) +
@@ -1153,13 +1171,16 @@ window.LNAdmin = (function () {
     const phone = phoneOf(r, ['m_cell_1', 'm_cell_2', 'm_cell_3']);
     const addr = [r.m_addr_1, r.m_addr_2].filter(Boolean).join(' ');
     const area = [r.m_sido_1, r.m_sigungu_1].filter(Boolean).join(' ');
+    const inactive = isInactive(r);
     return '<div class="adm-detail card">' +
       '<div class="adm-detail-head">' +
-        '<div><span class="adm-detail-kicker">선생님 #' + esc(r.m_user_no) + '</span>' +
-          '<h2>' + esc(dash(r.m_name)) + ' 선생님</h2>' +
+        '<div><span class="adm-detail-kicker">선생님 #' + esc(r.m_user_no) + (inactive ? ' · 비활성' : '') + '</span>' +
+          '<h2>' + esc(dash(r.m_name)) + ' 선생님' +
+            (inactive ? ' <span class="adm-st adm-hold">비활성</span>' : ' <span class="adm-st adm-done">공개 중</span>') + '</h2>' +
           '<p>' + esc(teacherSubject(r)) + ' · ' + esc(area || '지역 미기재') + '</p></div>' +
         '<button class="adm-close" type="button" data-admin-action="detail-close" data-tab="teachers" aria-label="상세 닫기">✕</button>' +
       '</div>' +
+      (inactive ? '<div class="adm-inactive-note"><b>비활성 선생님입니다.</b><p>공개 선생님 목록(#/teachers)과 매칭 추천 기본 대상에서 빠져 있습니다. 현행화 링크를 보내 [저장하고 계속 활동하기]를 받거나, 아래에서 상태를 ‘활성’으로 저장하면 다시 공개됩니다. 링크는 자동 발송되지 않습니다.</p></div>' : '') +
       '<div class="adm-verify-row">' +
         '<div><b>✓ 인증 선생님 배지</b><p>승인하면 공개 선생님 목록(#/teachers)과 추천 후보, 학부모 전달 요약에 ‘✓ 인증 선생님’ 배지가 표시됩니다.</p>' +
         (r.m_verify_status === 'requested' ? '<p class="adm-dim">인증 신청: ' + esc(r.m_verify_method || '-') + ' · ' + esc(r.m_verify_note || '제출 내용 없음') + ' · ' + esc(dateOf(r.m_verify_at)) + '</p>' : '') +
@@ -1171,7 +1192,7 @@ window.LNAdmin = (function () {
       '<div class="adm-manage-row">' +
         '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. 복사해서 카카오톡으로 직접 보내 주세요. (자동 발송 없음)</p></div>' +
         '<select class="input adm-select" id="adm-t-status" aria-label="선생님 상태">' +
-          ['활성', '미확인', '휴식', '탈퇴요청'].map((st) => '<option value="' + st + '"' + ((r.m_status || '활성') === st ? ' selected' : '') + '>' + st + '</option>').join('') +
+          ['활성', '미확인', '휴식', '비활성', '탈퇴요청'].map((st) => '<option value="' + st + '"' + ((r.m_status || '활성') === st ? ' selected' : '') + '>' + st + '</option>').join('') +
         '</select>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="teacher-status-set" data-id="' + esc(r.m_user_no) + '">상태 저장</button>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-link" data-id="' + esc(r.m_user_no) + '">현행화 링크 복사</button>' +
@@ -1195,6 +1216,7 @@ window.LNAdmin = (function () {
         field('레슨 대상', esc(dash(r.m_lesson_student))) +
         field('레슨 방식', esc(dash(r.m_lesson_style))) +
         field('활동 상태', esc(r.m_status || '활성')) +
+        field('공개 상태', isInactive(r) ? '<span class="adm-st adm-hold">비활성 (미공개)</span>' : '<span class="adm-st adm-done">활성 (공개)</span>') +
         field('레슨 가능 요일', esc(dash(r.m_lesson_days))) +
         field('최근 현행화', esc(dateOf(r.m_profile_updated_at))) +
         field('등록일', esc(dateOf(r.m_visit_date))) +
@@ -1242,6 +1264,13 @@ window.LNAdmin = (function () {
     }
   }
 
+  /* 선생님 계정(공개·비활성)과 일반 회원을 구분 */
+  function memberKindOf(r) {
+    if (r.m_lesson_yn === 1) return '선생님';
+    if (r.m_subject_1 != null && String(r.m_subject_1).trim() !== '' && r.m_teacher_type != null) return '선생님(비활성)';
+    return '회원';
+  }
+
   /* ---------- members ---------- */
   async function loadMembers() {
     const s = state.member;
@@ -1277,7 +1306,11 @@ window.LNAdmin = (function () {
           '<span class="adm-mono">' + esc(dash(phone)) + '</span>' +
           '<span class="adm-mail">' + esc(dash(r.m_email)) + '</span>' +
           '<span class="adm-date">' + esc(dateOf(r.m_visit_date)) + '</span>' +
-          '<span>' + (r.m_lesson_yn === 1 ? '<span class="adm-st adm-ing">선생님</span>' : '<span class="adm-st adm-wait">회원</span>') + '</span>' +
+          '<span>' + (function () {
+            const k = memberKindOf(r);
+            const cls = k === '선생님' ? 'adm-ing' : k === '선생님(비활성)' ? 'adm-hold' : 'adm-mute';
+            return '<span class="adm-st ' + cls + '">' + esc(k) + '</span>';
+          })() + '</span>' +
         '</button>';
       }).join('');
     }
@@ -1298,7 +1331,7 @@ window.LNAdmin = (function () {
         '<div class="adm-detail-head">' +
           '<div><span class="adm-detail-kicker">회원 #' + esc(r.m_user_no) + '</span>' +
             '<h2>' + esc(dash(r.m_name)) + '</h2>' +
-            '<p>' + (r.m_lesson_yn === 1 ? '선생님 회원' : '일반 회원') + ' · 가입 ' + esc(dateOf(r.m_visit_date)) + '</p></div>' +
+            '<p>' + esc(memberKindOf(r)) + ' · 가입 ' + esc(dateOf(r.m_visit_date)) + '</p></div>' +
           '<button class="adm-close" type="button" data-admin-action="detail-close" data-tab="members" aria-label="상세 닫기">✕</button>' +
         '</div>' +
         '<dl class="adm-fields">' +
@@ -1308,6 +1341,7 @@ window.LNAdmin = (function () {
           field('카카오톡 ID', esc(dash(r.m_kakao_id))) +
           field('이메일', r.m_email ? '<a href="mailto:' + esc(r.m_email) + '">' + esc(r.m_email) + '</a>' : '') +
           field('주소', esc(addr || '-')) +
+          field('활동 상태', esc(r.m_status || '활성') + (isInactive(r) ? ' <span class="adm-st adm-hold">비활성</span>' : '')) +
           field('과목', esc(teacherSubject(r))) +
           field('출생연도', esc(dash(r.m_birth_year))) +
           field('가입일', esc(dateOf(r.m_visit_date))) +
@@ -1471,7 +1505,10 @@ window.LNAdmin = (function () {
         '<span class="adm-dim">링크는 자동 발송되지 않습니다.</span></p>' +
         (sel ? '<p class="adm-match-sel">확정 선생님: <b>' + esc(sel.name) + '</b> ' + responseChip(sel.response) + ' ' + depositChip(sel.deposit_status) + '</p>' : '') +
       '</div>' +
-      '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
+      '<div>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
+        '<label class="adm-rec-toggle" title="공개 목록에 없는 예전 선생님 계정(1,473명)도 후보로 함께 봅니다"><input type="checkbox" id="adm-rec-inactive" data-rec-inactive /> 비활성 선생님 포함</label>' +
+      '</div>' +
     '</div>';
 
     const recBox = '<div id="adm-match-recommend"></div>';
@@ -1502,24 +1539,30 @@ window.LNAdmin = (function () {
     return head + recBox + '<div class="adm-cands">' + rows + '</div>';
   }
 
+  function includeInactive() {
+    const el = document.getElementById('adm-rec-inactive');
+    return !!(el && el.checked);
+  }
+
   function recommendHtml(rec) {
     const cands = (rec && rec.candidates) || [];
-    if (!cands.length) return '<div class="adm-empty">추천할 선생님이 없습니다.</div>';
+    const inc = !!(rec && rec.include_inactive);
+    if (!cands.length) return '<div class="adm-empty">추천할 선생님이 없습니다. ' + (inc ? '' : '비활성 선생님까지 보려면 [비활성 선생님 포함]을 켜고 다시 추천해 주세요.') + '</div>';
     const rows = cands.map((c) => {
       const has = !!c.candidate_id;
-      return '<label class="adm-rec-row' + (has ? ' has' : '') + '">' +
+      return '<label class="adm-rec-row' + (has ? ' has' : '') + (c.inactive ? ' inactive' : '') + '">' +
         '<input type="checkbox" name="adm-rec" value="' + esc(c.teacher_no) + '"' + (has ? ' disabled' : '') + ' />' +
         '<span class="adm-rec-score">' + esc(c.score) + '</span>' +
         '<span class="adm-rec-main"><b>' + esc(c.name) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
           (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
-          (c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '') +
+          (c.inactive ? ' <span class="adm-st adm-hold">비활성</span>' : (c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '')) +
           (c.response ? ' ' + responseChip(c.response) : '') +
           '<span class="adm-rec-sub">' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.major, c.area, c.days].filter(Boolean).join(' · ')) + '</span>' +
         '</span>' +
       '</label>';
     }).join('');
     return '<div class="adm-rec">' +
-      '<div class="adm-rec-head"><b>조건 점수순 추천</b><span class="adm-dim">과목·지역·요일·경력·인증 가점 · 이미 후보인 선생님은 체크할 수 없습니다.</span></div>' +
+      '<div class="adm-rec-head"><b>조건 점수순 추천</b><span class="adm-dim">과목·지역·요일·경력·인증 가점 · 이미 후보인 선생님은 체크할 수 없습니다.' + (inc ? ' · 비활성 선생님은 -30점으로 후순위 포함(최대 15명)' : '') + '</span></div>' +
       '<div class="adm-rec-list">' + rows + '</div>' +
       '<div class="adm-rec-foot"><button class="btn btn-primary btn-sm" type="button" data-admin-action="match-create-links">선택한 선생님 응답 링크 만들기</button>' +
       '<span class="adm-dim">링크를 만든 뒤 각 후보의 [카톡 문구+링크]를 복사해 직접 전달해 주세요.</span></div>' +
@@ -1550,7 +1593,7 @@ window.LNAdmin = (function () {
     if (btn) btn.disabled = true;
     box.innerHTML = '<div class="list-loading">조건에 맞는 선생님을 찾는 중…</div>';
     try {
-      const rec = await apiRpc('ln_admin_recommend', { p_lesson_no: matchState.lesson });
+      const rec = await apiRpc('ln_admin_recommend', { p_lesson_no: matchState.lesson, p_include_inactive: includeInactive() });
       matchState.rec = rec;
       box.innerHTML = recommendHtml(rec);
     } catch (err) {
@@ -1563,7 +1606,7 @@ window.LNAdmin = (function () {
     if (!ids.length) { toastAdmin('링크를 만들 선생님을 체크해 주세요.'); return; }
     if (btn) btn.disabled = true;
     try {
-      await apiRpc('ln_admin_prepare_links', { p_lesson_no: matchState.lesson, p_teacher_nos: ids });
+      await apiRpc('ln_admin_prepare_links', { p_lesson_no: matchState.lesson, p_teacher_nos: ids, p_allow_inactive: includeInactive() });
       toastAdmin(ids.length + '명 응답 링크를 만들었습니다. [카톡 문구+링크]를 복사해 전달해 주세요.');
       await loadMatch(matchState.lesson);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
@@ -1643,10 +1686,11 @@ window.LNAdmin = (function () {
       '<div class="adm-edit-actions"><button class="btn btn-primary btn-sm" type="button" data-admin-action="settings-save">설정 저장</button></div>' +
       '</div>' +
       '<div class="adm-detail card">' +
-        '<div class="adm-detail-head"><div><span class="adm-detail-kicker">선생님 프로필 현행화</span><h2>미확인 선생님 정리</h2>' +
-          '<p>오래 활동 기록이 없는 선생님(미확인)의 현행화 링크를 CSV로 내려 카카오톡·문자로 직접 전달하세요. 링크는 자동 발송되지 않습니다.</p></div></div>' +
+        '<div class="adm-detail-head"><div><span class="adm-detail-kicker">선생님 프로필 현행화</span><h2>미확인·비활성 선생님 정리</h2>' +
+          '<p>오래 활동 기록이 없는 선생님(미확인)과 공개 목록에 없는 예전 선생님 계정(비활성 1,473명)의 현행화 링크를 CSV로 내려 카카오톡·문자로 직접 전달하세요. 링크는 자동 발송되지 않습니다. 비활성 선생님이 링크에서 [저장하고 계속 활동하기]를 누르면 다시 공개 목록에 노출됩니다.</p></div></div>' +
         '<div class="adm-edit-actions">' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="미확인">미확인 선생님 링크 CSV</button>' +
+          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="비활성">비활성 선생님 링크 CSV (1,473명)</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-csv" data-status="활성">활성 선생님 링크 CSV</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-csv" data-status="휴식">휴식 선생님 링크 CSV</button>' +
         '</div>' +
@@ -1761,6 +1805,7 @@ window.LNAdmin = (function () {
   });
 
   const T_FILTER_IDS = {
+    'adm-t-statusf': 'status',
     'adm-t-sex': 'sex', 'adm-t-subject': 'subject', 'adm-t-kind': 'kind', 'adm-t-sido': 'sido',
     'adm-t-sigungu': 'sigungu', 'adm-t-verified': 'verified', 'adm-t-career': 'career',
     'adm-t-edu': 'edu', 'adm-t-target': 'target',

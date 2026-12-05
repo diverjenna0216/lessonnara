@@ -367,7 +367,8 @@ window.LNMatch = (function () {
     return DAYS.map((d) => '<label class="chip' + (on.indexOf(d) >= 0 ? ' active' : '') + '"><input type="checkbox" name="pf-days" value="' + d + '"' + (on.indexOf(d) >= 0 ? ' checked' : '') + ' style="display:none" />' + d + '</label>').join('');
   }
 
-  function statusLabel(s) { return { '활성': '활동 중', '미확인': '확인 필요', '휴식': '휴식 중', '탈퇴요청': '탈퇴 요청' }[s] || s || '활동 중'; }
+  function statusLabel(s) { return { '활성': '활동 중', '미확인': '확인 필요', '휴식': '휴식 중', '비활성': '비활성 (공개 목록 미노출)', '탈퇴요청': '탈퇴 요청' }[s] || s || '활동 중'; }
+  function isDormant(p) { return !p || p.status === '비활성' || p.status === '휴식' || p.status === '탈퇴요청'; }
 
   function profileBody(p) {
     const verified = p.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '';
@@ -387,7 +388,11 @@ window.LNMatch = (function () {
         '</dl>' + verifyLine +
       '</div>' +
       '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">내 정보 수정</span>' +
-        '<h2>계속 활동하기</h2><p>지역·요일·경력·소개를 지금 상태로 고쳐 주세요. 저장하면 바로 매칭에 반영됩니다.</p></div>' +
+        '<h2>' + (isDormant(p) ? '계속 활동하기' : '내 정보 수정') + '</h2><p>' +
+        (isDormant(p)
+          ? '지금은 공개 선생님 목록에 노출되지 않은 상태입니다. 지역·요일·경력을 지금 상태로 확인하고 [저장하고 계속 활동하기]를 누르면 다시 선생님 목록에 노출됩니다.'
+          : '지역·요일·경력·소개를 지금 상태로 고쳐 주세요. 저장하면 바로 매칭에 반영됩니다.') +
+        '</p></div>' +
         '<div class="tk-form">' +
           '<div class="grid-2">' +
             '<div><label class="tk-label" for="pf-career">레슨 경력</label><select class="input" id="pf-career">' +

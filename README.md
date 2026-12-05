@@ -196,5 +196,14 @@ lessonnara-renewal/
 - `악기 보유 여부(보유/미보유/대여희망)`, `레슨 시작 희망 시기(즉시/이번 달/다음 달/상담 후 결정)` 추가 → `bd_inst_owned`, `bd_start_when`.
 - 저장 RPC: `ln_submit_lesson_request(...)` (기존 `submit_lesson_request`는 그대로 유지).
 
+### 6) 비활성 선생님 1,473명 관리자 조회·현행화 (2026-12-05 추가)
+- `t_member.m_lesson_yn = 0`이면서 과목(`m_subject_1`)·선생님 구분(`m_teacher_type`)이 있는 예전 계정 1,473명을 `m_status = '비활성'`으로 구분했습니다. (기존에는 모두 `휴식`으로 뭉쳐 있었음)
+- **공개 화면은 그대로**: `public_teachers_view`, `#/teachers`, `#/`는 `m_lesson_yn = 1`인 활성 선생님만 노출합니다.
+- **관리자(`#/admin`) 선생님 관리**: 활성 + 비활성 2,241명을 함께 조회하고, `활동 구분` 필터(전체/활성(공개)/비활성(미공개)/미확인/휴식/탈퇴요청)와 목록 `비활성` 배지로 구분합니다. 상세에서 상태를 `비활성`으로 저장하면 `m_lesson_yn = 0`, `활성`으로 저장하면 `m_lesson_yn = 1`이 됩니다.
+- **전체 회원 탭**: 과목·선생님 구분이 있는 계정은 `선생님(비활성)`으로 표시해 일반 회원과 구분합니다.
+- **매칭 후보 추천**: `ln_admin_recommend(lesson_no, include_inactive)` — 기본은 활성/미확인만, 관리자 화면의 `[비활성 선생님 포함]`을 켜면 비활성도 점수순 최대 15명까지 -30점으로 후순위 포함합니다. 응답 링크도 `ln_admin_prepare_links(..., allow_inactive)`로 비활성 선생님에게 발급할 수 있습니다.
+- **프로필 현행화**: `ln_admin_profile_tokens('비활성')` + 관리자 `[비활성 선생님 현행화 링크 CSV]`로 1,473명 전원의 고유 토큰 링크를 내려받아 직접 전달합니다. 비활성 선생님이 `#/profile-update?token=`에서 [저장하고 계속 활동하기]를 누르면 `m_status = '활성'`, `m_lesson_yn = 1`로 전환되어 공개 목록에 다시 노출됩니다.
+- **자동 발송 없음**: 링크는 관리자가 복사·CSV로 내려 직접 전달하는 방식만 제공합니다.
+
 ### DB 마이그레이션
-`db/migrations/ln_match_20261205_s1~s7.sql` (S1~S5, S7 적용 완료 / S6 없음).
+`db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음).
