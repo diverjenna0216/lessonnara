@@ -1,7 +1,7 @@
 /* =========================================================
    레슨나라 — 토큰 링크 화면 (로그인 없이)
    #/respond?token=...   #/match-report?token=...   선생님 응답·일정·정산
-   #/deposit?token=...   학부모 매칭 예치금 안내·입금 확인 요청
+   #/deposit?token=...   학부모님 방문상담 예치금 안내·입금 확인 요청
    #/profile-update?token=...  선생님 프로필 현행화(활동/휴식/탈퇴·인증 신청)
 
    - 링크는 관리자 화면에서만 만들고, 관리자가 직접 복사해 전달합니다.
@@ -29,6 +29,8 @@ window.LNMatch = (function () {
   };
 
   const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '예치금 대기', '방문상담 예정', '첫수업/정산대기', '완료'];
+  const STAGE_TEXT = { '예치금 대기': '방문상담 예치금 대기' };
+  const stageText = (s) => STAGE_TEXT[s] || s;
 
   function toast(msg, bad) {
     const root = document.getElementById('toast-root');
@@ -149,9 +151,9 @@ window.LNMatch = (function () {
 
     let body = '';
     if (status === '입금확인') {
-      body = '<div class="tk-done-line"><b>예치금 입금이 확인되었습니다.</b><span>이제 선생님과 직접 연락해 일정을 잡을 수 있습니다.</span></div>';
+      body = '<div class="tk-done-line"><b>방문상담 예치금 입금이 확인되었습니다.</b><span>이제 선생님과 직접 연락해 일정을 잡을 수 있습니다.</span></div>';
     } else if (status === '환불' || status === '몰수') {
-      body = '<div class="tk-done-line"><b>예치금 처리 결과: ' + esc(statusText) + '</b><span>자세한 내용은 매니저에게 문의해 주세요.</span></div>';
+      body = '<div class="tk-done-line"><b>방문상담 예치금 처리 결과: ' + esc(statusText) + '</b><span>자세한 내용은 매니저에게 문의해 주세요.</span></div>';
     } else if (status === '요청') {
       body = '<div class="tk-done-line"><b>' + esc(statusText) + '</b><span>관리자가 입금을 확인하면 연락처가 열립니다.</span></div>';
     } else if (opts.askButton) {
@@ -166,13 +168,13 @@ window.LNMatch = (function () {
     }
 
     return '<div class="tk-card tk-deposit">' +
-      '<div class="tk-card-head"><span class="tk-kicker">매칭 예치금</span>' +
+      '<div class="tk-card-head"><span class="tk-kicker">방문상담 예치금</span>' +
         '<h2>' + won(amount) + '</h2>' +
-        '<p>선생님 매칭을 확정할 때 내는 예치금입니다. 첫 달 매칭 수수료에서 차감됩니다.</p></div>' +
+        '<p>선생님 매칭을 확정할 때 내는 방문상담 예치금입니다. 첫 달 매칭 수수료에서 차감됩니다.</p></div>' +
       account +
       '<ul class="tk-bullets">' +
         '<li>수업이 시작되지 않으면 <b>100% 환불 또는 다음 레슨으로 이월</b>됩니다.</li>' +
-        '<li>선생님의 무단 잠적·직거래가 확인되면 예치금이 <b>몰수</b>될 수 있습니다.</li>' +
+        '<li>선생님의 무단 잠적·직거래가 확인되면 방문상담 예치금이 <b>몰수</b>될 수 있습니다.</li>' +
         '<li>입금 확인 전에는 선생님·학부모 연락처가 서로에게 공개되지 않습니다.</li>' +
       '</ul>' +
       (function () {
@@ -185,47 +187,28 @@ window.LNMatch = (function () {
     '</div>';
   }
 
-  /* 선생님 화면: 예치금은 진행 상태만 간단히 (입금 계좌·요청 버튼은 학부모 화면 전용) */
+  /* 선생님 화면: 방문상담 예치금은 진행 상태만 간단히 (입금 계좌·요청 버튼은 학부모 화면 전용) */
   function teacherDepositStatus(st) {
     const c = st.candidate || {};
     const status = c.deposit_status || 'none';
     const label = {
-      'none': ['학부모님 예치금 입금 대기', '매니저가 학부모님께 예치금을 안내했습니다. 입금이 확인되면 학부모님 연락처가 열립니다.'],
+      'none': ['학부모님 방문상담 예치금 입금 대기', '매니저가 학부모님께 방문상담 예치금을 안내했습니다. 입금이 확인되면 학부모님 연락처가 열립니다.'],
       '요청': ['학부모님 입금 확인 요청', '학부모님이 입금 확인을 요청했습니다. 매니저가 확인하면 학부모님 연락처가 열립니다.'],
-      '입금확인': ['학부모님 예치금 입금 확인 완료', '이제 학부모님께 직접 연락해 방문상담 일정을 잡아 주세요.'],
-      '환불': ['예치금 환불 처리', '자세한 내용은 매니저에게 문의해 주세요.'],
-      '몰수': ['예치금 몰수 처리', '자세한 내용은 매니저에게 문의해 주세요.'],
-    }[status] || ['예치금 안내', '매니저에게 문의해 주세요.'];
-    return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">학부모님 예치금</span><h2>' + esc(label[0]) + '</h2><p>' + esc(label[1]) + '</p></div></div>';
+      '입금확인': ['학부모님 방문상담 예치금 입금 확인 완료', '이제 학부모님께 직접 연락해 방문상담 일정을 잡아 주세요.'],
+      '환불': ['방문상담 예치금 환불 처리', '자세한 내용은 매니저에게 문의해 주세요.'],
+      '몰수': ['방문상담 예치금 몰수 처리', '자세한 내용은 매니저에게 문의해 주세요.'],
+    }[status] || ['방문상담 예치금 안내', '매니저에게 문의해 주세요.'];
+    return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">학부모님 방문상담 예치금</span><h2>' + esc(label[0]) + '</h2><p>' + esc(label[1]) + '</p></div></div>';
   }
 
-  function contactBox(st) {
-    const c = st.contact;
-    if (!c) return '';
-    return '<div class="tk-card tk-contact">' +
-      '<div class="tk-card-head"><span class="tk-kicker">학부모님 연락처</span><h2>이제 직접 연락할 수 있습니다</h2>' +
-        '<p>방문상담 일정을 잡아 주세요. 첫 통화에서 레슨 장소·시간을 정리하면 됩니다.</p></div>' +
-      '<dl class="tk-list">' +
-        '<div><dt>학부모님</dt><dd>' + esc(dash(c.writer)) + '</dd></div>' +
-        '<div><dt>휴대폰</dt><dd><a class="tk-tel" href="tel:' + esc(String(c.phone || '').replace(/[^0-9+]/g, '')) + '">' + esc(dash(c.phone)) + '</a></dd></div>' +
-        (c.kakao ? '<div><dt>카카오톡</dt><dd>' + esc(c.kakao) + '</dd></div>' : '') +
-        '<div><dt>지역</dt><dd>' + esc(dash(c.addr)) + (c.post ? ' (' + esc(c.post) + ')' : '') + '</dd></div>' +
-      '</dl>' +
-      (st.candidate && st.candidate.consult_date
-        ? '<p class="tk-note">방문상담 예정일: <b>' + esc(st.candidate.consult_date) + '</b>' +
-            (st.candidate.first_lesson_date ? ' · 첫 수업: <b>' + esc(st.candidate.first_lesson_date) + '</b>' : '') + '</p>'
-        : '') +
-    '</div>';
-  }
-
-  /* 학부모 화면: 예치금 입금 확인 후 확정 선생님 연락처 공개 */
+  /* 학부모 화면: 방문상담 예치금 입금 확인 후 확정 선생님 연락처 공개 */
   function teacherContactBox(st) {
     const t = st.teacher_contact;
     if (!t) return '';
     return '<div class="tk-card tk-contact">' +
       '<div class="tk-card-head"><span class="tk-kicker">확정 선생님 연락처</span><h2>' + esc(dash(t.name)) + ' 선생님' +
         (t.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h2>' +
-        '<p>예치금 입금이 확인되어 선생님 연락처가 열렸습니다. 선생님과 직접 방문상담 일정을 잡아 주세요.</p></div>' +
+        '<p>방문상담 예치금 입금이 확인되어 선생님 연락처가 열렸습니다. 선생님과 직접 방문상담 일정을 잡아 주세요.</p></div>' +
       '<dl class="tk-list">' +
         '<div><dt>선생님</dt><dd>' + esc(dash(t.name)) + '</dd></div>' +
         '<div><dt>휴대폰</dt><dd><a class="tk-tel" href="tel:' + esc(String(t.phone || '').replace(/[^0-9+]/g, '')) + '">' + esc(dash(t.phone)) + '</a></dd></div>' +
@@ -238,51 +221,163 @@ window.LNMatch = (function () {
     '</div>';
   }
 
+  /* ================= 3단계 진행 흐름 (선생님 전용 링크) =================
+     1단계 진행 가능/어려움 → 2단계 학부모님 연락처 → 3단계 방문상담·첫 수업 일정
+     방문상담 예치금 입금 확인(#/admin) 전에는 1단계(가용 여부)만 열립니다. */
+  const FLOW_STEPS = ['진행 여부', '학부모님 연락처', '방문상담·첫 수업'];
+  let respondUI = { ack: false, reopen: false };
+
+  function flowRail(states) {
+    return '<ol class="tk-flow" aria-label="진행 단계">' + FLOW_STEPS.map((label, i) => {
+      const n = i + 1;
+      const state = states[i] || 'lock';
+      const cls = state === 'done' ? 'done' : state === 'on' ? 'on' : '';
+      return '<li class="' + cls + '"><span>' + (state === 'done' ? '✓' : n) + '</span>' + esc(label) + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  function flowCard(n, state, title, lead, body, foot) {
+    const tag = state === 'done' ? '<span class="tk-flow-tag done">완료</span>'
+      : state === 'on' ? '<span class="tk-flow-tag on">진행</span>'
+      : '<span class="tk-flow-tag">대기</span>';
+    return '<section class="tk-card tk-flow-card ' + state + '">' +
+      '<div class="tk-flow-head">' +
+        '<span class="tk-flow-num">' + (state === 'done' ? '✓' : n) + '</span>' +
+        '<div class="tk-flow-title"><h2>' + esc(title) + '</h2>' + (lead ? '<p>' + lead + '</p>' : '') + '</div>' + tag +
+      '</div>' + (body || '') + (foot ? '<p class="tk-note">' + foot + '</p>' : '') + '</section>';
+  }
+
+  /* 예치금 입금 확인 이후 = 3단계 흐름이 열린 상태 (연락처는 1단계 '진행 가능' 후 공개) */
+  function isPost(c) { return !!(c && c.selected && (c.deposit_status || '') === '입금확인'); }
+
+  function answerLabel(v) { return { '가능': '진행 가능', '어려움': '진행 어려움', '휴식': '당분간 레슨 휴식' }[v] || v || ''; }
+
+  /* 1단계 — 이 레슨 진행할 수 있나요? */
+  function step1Card(st) {
+    const c = st.candidate || {};
+    const post = isPost(c);                    /* 방문상담 예치금 입금 확인 후 = 3단계 흐름 */
+    const answer = post ? (c.proceed || '') : (c.response || '');
+    const act = post ? 'proceed' : 'respond';
+    const showForm = !answer || respondUI.reopen;
+    const lead = post
+      ? '학부모님 방문상담 예치금 입금까지 확인되었습니다. 이 레슨을 진행할 수 있는지 먼저 알려 주세요.'
+      : '학부모님께 전달하기 전에 진행 가능 여부만 먼저 확인합니다.';
+
+    if (!showForm) {
+      const bad = answer !== '가능';
+      return flowCard(1, bad ? 'on' : 'done', '이 레슨 진행할 수 있나요?', null,
+        '<div class="tk-answer' + (bad ? ' bad' : '') + '"><b>' + esc(answerLabel(answer)) + '</b>' +
+          (bad && c.decline_reason ? '<span>사유: ' + esc(c.decline_reason) + '</span>' : '') +
+          '<span>' + (bad ? '매니저가 확인하고 다시 안내드립니다.' : (post ? (respondUI.ack || c.report_at ? '학부모님 연락처가 열려 있습니다.' : '아래 2단계에서 학부모님 연락처가 열립니다.') : '매니저가 학부모님과 일정을 조율합니다.')) + '</span></div>' +
+        '<button class="tk-link-btn" type="button" data-tk-action="reopen">답변 바꾸기</button>');
+    }
+
+    return flowCard(1, 'on', '이 레슨 진행할 수 있나요?', lead,
+      '<div class="tk-form">' +
+        (!post ? '<label class="tk-label" for="tk-days">수업 가능한 요일·시간 (선택)</label>' +
+          '<input class="input" id="tk-days" maxlength="100" placeholder="예: 월·수 저녁 7시 이후" value="' + esc(c.avail_days || '') + '" />' : '') +
+        '<label class="tk-label" for="tk-reason">진행이 어려울 때만 사유 (선택)</label>' +
+        '<input class="input" id="tk-reason" maxlength="200" placeholder="예: 12월 일정이 맞지 않습니다" />' +
+        '<div class="tk-actions tk-actions-2">' +
+          '<button class="btn btn-primary btn-lg" type="button" data-tk-action="' + act + '" data-value="가능">진행 가능</button>' +
+          '<button class="btn btn-ghost btn-lg tk-danger" type="button" data-tk-action="' + act + '" data-value="어려움">진행 어려움</button>' +
+        '</div>' +
+        (!post ? '<button class="tk-link-btn" type="button" data-tk-action="respond" data-value="휴식">당분간 레슨을 쉬고 싶어요</button>' : '') +
+        (respondUI.reopen ? '<button class="tk-link-btn" type="button" data-tk-action="reopen-off">바꾸지 않고 그대로 두기</button>' : '') +
+      '</div>',
+      post ? '‘진행 가능’을 고르면 다음 단계에서 학부모님 연락처가 열립니다.' : null);
+  }
+
+  /* 2단계 — 학부모님 연락처 */
+  function step2Card(st) {
+    const c = st.candidate || {};
+    const post = isPost(c);
+    const answer = post ? (c.proceed || '') : (c.response || '');
+    const depositOK = (c.deposit_status || '') === '입금확인';
+
+    if (!c.selected) return '';
+    if (!depositOK) return teacherDepositStatus(st);
+    if (answer !== '가능') {
+      return flowCard(2, 'lock', '학부모님 연락처', null,
+        '<p class="tk-lock-line">1단계에서 <b>[진행 가능]</b>을 선택하면 학부모님 연락처가 열립니다.</p>');
+    }
+
+    const k = st.contact || {};
+    const tel = String(k.phone || '').replace(/[^0-9+]/g, '');
+    const digits = String(k.phone || '').trim();
+    return flowCard(2, respondUI.ack ? 'done' : 'on', '학부모님 연락처',
+      '이제 학부모님께 직접 전화해 방문상담 일정을 정하실 수 있습니다.',
+      '<dl class="tk-list">' +
+        '<div><dt>학부모님</dt><dd>' + esc(dash(k.writer)) + '</dd></div>' +
+        '<div><dt>휴대폰</dt><dd><a class="tk-tel" href="tel:' + esc(tel) + '">' + esc(dash(k.phone)) + '</a></dd></div>' +
+        (k.kakao ? '<div><dt>카카오톡</dt><dd>' + esc(k.kakao) + '</dd></div>' : '') +
+        '<div><dt>지역</dt><dd>' + esc(dash(k.addr)) + (k.post ? ' (' + esc(k.post) + ')' : '') + '</dd></div>' +
+      '</dl>' +
+      '<div class="tk-actions tk-actions-2">' +
+        '<a class="btn btn-primary btn-lg" href="tel:' + esc(tel) + '">' + '전화 걸기</a>' +
+        '<button class="btn btn-ghost btn-lg" type="button" data-tk-action="copy-phone" data-copy="' + esc(digits) + '">번호 복사</button>' +
+      '</div>' +
+      (respondUI.ack
+        ? '<p class="tk-note">통화 확인 완료 — 아래 3단계에서 일정을 입력해 주세요.</p>'
+        : '<button class="btn btn-soft btn-block" type="button" data-tk-action="ack-contact">통화했습니다 · 일정 입력하기</button>'),
+      '통화가 어려우면 매니저(카카오톡 채널 ‘레슨나라’)에게 알려 주세요.');
+  }
+
+  /* 3단계 — 방문상담·첫 수업 일정 */
+  function step3Card(st) {
+    const c = st.candidate || {};
+    const post = isPost(c);
+    const answer = post ? (c.proceed || '') : (c.response || '');
+    if (!c.selected || (c.deposit_status || '') !== '입금확인') return '';
+    if (c.report_at) return reportCard(st);
+    if (answer !== '가능') {
+      return flowCard(3, 'lock', '방문상담·첫 수업 일정', null,
+        '<p class="tk-lock-line">1단계에서 <b>[진행 가능]</b>을 선택하면 일정 입력이 열립니다.</p>');
+    }
+    if (!respondUI.ack) {
+      return flowCard(3, 'lock', '방문상담·첫 수업 일정', null,
+        '<p class="tk-lock-line">2단계에서 <b>[통화했습니다 · 일정 입력하기]</b>를 누르면 열립니다. ' +
+        '학부모님과 통화해 정한 <b>방문상담 날짜</b>와 <b>첫 수업 시작일</b>을 입력해 주세요.</p>');
+    }
+    return flowCard(3, 'on', '방문상담·첫 수업 일정', '통화로 정한 일정을 입력해 주세요. 두 날짜 모두 입력해야 저장됩니다.',
+      '<div class="tk-form">' +
+        '<div class="grid-2">' +
+          '<div><label class="tk-label" for="tk-consult">방문상담 날짜 <span class="tk-req">필수</span></label>' +
+            '<input class="input" id="tk-consult" type="date" value="' + esc(c.consult_date || '') + '" required /></div>' +
+          '<div><label class="tk-label" for="tk-consult-time">방문상담 시간 (선택)</label>' +
+            '<input class="input" id="tk-consult-time" maxlength="20" placeholder="예: 오후 7시" value="' + esc(c.consult_time || '') + '" /></div>' +
+        '</div>' +
+        '<label class="tk-label" for="tk-first">첫 수업 시작일 <span class="tk-req">필수</span></label>' +
+        '<input class="input" id="tk-first" type="date" value="' + esc(c.first_lesson_date || '') + '" required />' +
+        '<label class="tk-label" for="tk-fee">월 수업료 (원) <span class="tk-req">필수</span></label>' +
+        '<input class="input" id="tk-fee" type="number" min="0" step="10000" placeholder="예: 160000" value="' + esc(c.monthly_fee || '') + '" />' +
+        '<div class="tk-calc" id="tk-calc">' + calcHtml(c.monthly_fee, st) + '</div>' +
+        '<label class="tk-check"><input type="checkbox" id="tk-agree"' + (c.agree_at ? ' checked' : '') + ' /> ' +
+          '매칭 수수료(첫 달 레슨비의 ' + esc(calcRate(st)) + '%) 정산과 <b>직거래 금지</b> 안내에 동의합니다.</label>' +
+        '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="report">일정·정산 저장</button>' +
+      '</div>');
+  }
+
   function reportCard(st) {
     const c = st.candidate || {};
     if (!c.report_at) return '';
-    return '<div class="tk-card">' +
-      '<div class="tk-card-head"><span class="tk-kicker">입력한 일정·정산</span><h2>접수되었습니다</h2></div>' +
+    const support = Number(c.fee_parent_support || 0);
+    const pays = c.fee_parent_pays != null ? Number(c.fee_parent_pays) : Math.max(Number(c.monthly_fee || 0) - support, 0);
+    return '<div class="tk-card tk-flow-card done">' +
+      '<div class="tk-flow-head"><span class="tk-flow-num">✓</span>' +
+        '<div class="tk-flow-title"><h2>입력한 일정·정산</h2><p>접수되었습니다. 변경이 필요하면 매니저에게 알려 주세요.</p></div>' +
+        '<span class="tk-flow-tag done">완료</span></div>' +
       '<dl class="tk-list">' +
-        '<div><dt>방문상담</dt><dd>' + esc(dash(c.consult_date)) + '</dd></div>' +
+        '<div><dt>방문상담</dt><dd>' + esc(dash(c.consult_date)) + (c.consult_time ? ' ' + esc(c.consult_time) : '') + '</dd></div>' +
         '<div><dt>첫 수업</dt><dd>' + esc(dash(c.first_lesson_date)) + '</dd></div>' +
         '<div><dt>월 수업료</dt><dd>' + won(c.monthly_fee) + '</dd></div>' +
-        (Number(c.fee_parent_support || 0) > 0 ? '<div><dt>학부모 12월 이벤트 지원</dt><dd>-' + won(c.fee_parent_support) + '</dd></div>' : '') +
-        '<div><dt>학부모 → 선생님 입금액</dt><dd>' + won(Math.max(Number(c.monthly_fee || 0) - Number(c.fee_parent_support || 0), 0)) + '</dd></div>' +
-        '<div><dt>매칭 수수료(' + esc(c.fee_rate || 50) + '%)</dt><dd>' + won(c.fee_total) + '</dd></div>' +
-        '<div><dt>예치금 차감</dt><dd>-' + won(c.fee_deposit_deduct || 20000) + '</dd></div>' +
-        (Number(c.fee_parent_support || 0) > 0 ? '<div><dt>학부모 지원 차감</dt><dd>-' + won(c.fee_parent_support) + '</dd></div>' : '') +
-        '<div><dt>정산할 잔액</dt><dd><b>' + won(c.fee_remaining) + '</b></dd></div>' +
+        '<div><dt>총 매칭 수수료 (' + esc(c.fee_rate || 50) + '%)</dt><dd>' + won(c.fee_total) + '</dd></div>' +
+        '<div><dt>학부모 실입금액 (선생님께)</dt><dd>' + won(pays) + (support > 0 ? ' <span class="tk-dim">(첫 달 레슨비 − 학부모 할인 ' + won(support) + ')</span>' : '') + '</dd></div>' +
+        '<div><dt>방문상담 예치금 차감</dt><dd>-' + won(c.fee_deposit_deduct || 20000) + '</dd></div>' +
+        (support > 0 ? '<div><dt>학부모 할인분 레슨나라 부담</dt><dd>-' + won(support) + '</dd></div>' : '') +
+        '<div><dt>선생님 → 레슨나라 입금액</dt><dd><b>' + won(c.fee_remaining) + '</b></dd></div>' +
       '</dl>' +
       (c.agree_at ? '<p class="tk-note">수수료 정산·직거래 금지 안내에 동의하셨습니다.</p>' : '') +
-    '</div>';
-  }
-
-  function respondCard(st) {
-    const c = st.candidate || {};
-    if (c.response) {
-      const label = { '가능': '수업 가능', '어려움': '이번엔 어려움', '휴식': '당분간 레슨 휴식' }[c.response] || c.response;
-      return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">보낸 응답</span><h2>' + esc(label) + '</h2>' +
-        (c.avail_days ? '<p>가능 시간: ' + esc(c.avail_days) + '</p>' : '') + '</div>' +
-        (c.selected ? '<p class="tk-note">이미 매칭이 확정된 건입니다. 일정 변경은 매니저에게 알려주세요.</p>' : respondForm(st)) + '</div>';
-    }
-    return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">1분 응답</span><h2>이 레슨, 진행할 수 있나요?</h2>' +
-      '<p>버튼 하나로 답해 주세요. 매니저가 확인하고 학부모님께 전달합니다.</p></div>' + respondForm(st) + '</div>';
-  }
-
-  function respondForm(st) {
-    const c = st.candidate || {};
-    if (c.selected) return '';
-    return '<div class="tk-form">' +
-      '<label class="tk-label" for="tk-days">수업 가능한 요일·시간 (선택)</label>' +
-      '<input class="input" id="tk-days" maxlength="100" placeholder="예: 월·수 저녁 7시 이후" value="' + esc(c.avail_days || '') + '" />' +
-      '<label class="tk-label" for="tk-note">남길 말 (선택)</label>' +
-      '<input class="input" id="tk-note" maxlength="200" placeholder="예: 송도까지 방문 가능합니다" />' +
-      '<div class="tk-actions tk-actions-3">' +
-        '<button class="btn btn-primary btn-lg" type="button" data-tk-action="respond" data-value="가능">수업 가능</button>' +
-        '<button class="btn btn-ghost btn-lg" type="button" data-tk-action="respond" data-value="어려움">이번엔 어려움</button>' +
-        '<button class="btn btn-ghost btn-lg" type="button" data-tk-action="respond" data-value="휴식">당분간 레슨 휴식</button>' +
-      '</div>' +
     '</div>';
   }
 
@@ -311,51 +406,22 @@ window.LNMatch = (function () {
     const pays = Math.max(n - support, 0);
     const raw = total - deduct - support;
     const remain = Math.max(raw, 0);
-    return (support > 0 ? '<div class="tk-calc-badge">12월 이벤트 지원 ' + won(support) + ' 적용</div>' : '') +
+    return (support > 0 ? '<div class="tk-calc-badge">12월 학부모 할인 ' + won(support) + ' 적용 · 레슨나라 부담</div>' : '') +
       (rate < base ? '<div class="tk-calc-badge">친구 추천 이벤트 수수료 ' + rate + '% 적용</div>' : '') +
       '<div class="tk-calc-row"><span>첫 달 레슨비</span><b>' + won(n) + '</b></div>' +
-      (support > 0 ? '<div class="tk-calc-row"><span>학부모 12월 이벤트 지원</span><b>-' + won(support) + '</b></div>' : '') +
-      '<div class="tk-calc-row"><span>학부모 → 선생님 입금액</span><b>' + won(pays) + '</b></div>' +
+      (support > 0 ? '<div class="tk-calc-row"><span>12월 학부모 할인</span><b>-' + won(support) + '</b></div>' : '') +
+      '<div class="tk-calc-row"><span>학부모 실입금액 (선생님께)</span><b>' + won(pays) + '</b></div>' +
       '<div class="tk-calc-row"><span>총 매칭 수수료 (' + rate + '%)</span><b>' + won(total) + '</b></div>' +
-      '<div class="tk-calc-row"><span>예치금 차감</span><b>-' + won(deduct) + '</b></div>' +
-      (support > 0 ? '<div class="tk-calc-row"><span>학부모 지원 차감</span><b>-' + won(support) + '</b></div>' : '') +
-      '<div class="tk-calc-row tk-calc-total"><span>정산할 잔액</span><b>' + won(remain) + '</b></div>' +
+      '<div class="tk-calc-row"><span>방문상담 예치금 차감</span><b>-' + won(deduct) + '</b></div>' +
+      (support > 0 ? '<div class="tk-calc-row"><span>학부모 할인분 레슨나라 부담</span><b>-' + won(support) + '</b></div>' : '') +
+      '<div class="tk-calc-row tk-calc-total"><span>선생님 → 레슨나라 입금액</span><b>' + won(remain) + '</b></div>' +
       (raw < 0 ? '<div class="tk-calc-warn">차감 합계가 수수료보다 많아 잔액은 0원으로 처리됩니다.</div>' : '');
-  }
-
-  function reportForm(st) {
-    const c = st.candidate || {};
-    if (c.settled_at) {
-      return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">일정·정산</span>' +
-        '<h2>정산이 완료되었습니다</h2><p>첫 수업 일정과 레슨비 정산이 마감되었습니다. 변경이 필요하면 매니저(카카오톡 채널 ‘레슨나라’)에게 알려 주세요.</p></div></div>';
-    }
-    if ((c.deposit_status || '') !== '입금확인') {
-      return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">일정·정산 입력</span>' +
-        '<h2>예치금 입금 확인 후 입력할 수 있습니다</h2>' +
-        '<p>관리자가 학부모님 예치금 입금을 확인하면 이 화면에서 방문상담 날짜·첫 수업일·월 수업료를 입력할 수 있습니다.</p></div></div>';
-    }
-    return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">일정·정산 입력</span>' +
-      '<h2>방문상담·첫 수업 일정을 알려주세요</h2><p>입력하면 관리자 화면의 진행 단계가 자동으로 바뀝니다.</p></div>' +
-      '<div class="tk-form">' +
-        '<div class="grid-2">' +
-          '<div><label class="tk-label" for="tk-consult">방문상담 날짜</label><input class="input" id="tk-consult" type="date" value="' + esc(c.consult_date || '') + '" /></div>' +
-          '<div><label class="tk-label" for="tk-first">첫 수업 시작일</label><input class="input" id="tk-first" type="date" value="' + esc(c.first_lesson_date || '') + '" /></div>' +
-        '</div>' +
-        '<label class="tk-label" for="tk-fee">월 수업료 (원)</label>' +
-        '<input class="input" id="tk-fee" type="number" min="0" step="10000" placeholder="예: 160000" value="' + esc(c.monthly_fee || '') + '" />' +
-        '<div class="tk-calc" id="tk-calc">' + calcHtml(c.monthly_fee, st) + '</div>' +
-        '<label class="tk-check"><input type="checkbox" id="tk-agree"' + (c.agree_at ? ' checked' : '') + ' /> ' +
-          '매칭 수수료(첫 달 레슨비의 ' + esc(calcRate(st)) + '%) 정산과 <b>직거래 금지</b> 안내에 동의합니다.</label>' +
-        '<label class="tk-label" for="tk-memo">남길 말 (선택)</label>' +
-        '<input class="input" id="tk-memo" maxlength="200" placeholder="예: 12/10 오후 7시 방문상담" />' +
-        '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="report">일정·정산 입력 저장</button>' +
-      '</div></div>';
   }
 
   function stageBar(stageName) {
     const idx = STAGES.indexOf(stageName) + 1;
     return '<ol class="tk-steps">' + STAGES.map((s, i) =>
-      '<li class="' + (i + 1 < idx ? 'done' : i + 1 === idx ? 'on' : '') + '"><span>' + (i + 1) + '</span>' + esc(s) + '</li>'
+      '<li class="' + (i + 1 < idx ? 'done' : i + 1 === idx ? 'on' : '') + '"><span>' + (i + 1) + '</span>' + esc(stageText(s)) + '</li>'
     ).join('') + '</ol>';
   }
 
@@ -367,17 +433,26 @@ window.LNMatch = (function () {
     API.rpc('ln_match_get', { p_token: current.token }).then((st) => {
       if (!st || !st.lesson) throw new Error('응답을 읽지 못했습니다.');
       current.st = st;
+      const c = st.candidate || {};
+      const post = isPost(c);
+      const answer = post ? (c.proceed || '') : (c.response || '');
+      const railStates = c.report_at
+        ? ['done', 'done', 'done']
+        : !post
+          ? [answer ? 'done' : 'on', 'lock', 'lock']
+          : answer !== '가능'
+            ? [answer ? 'done' : 'on', 'lock', 'lock']
+            : ['done', respondUI.ack ? 'done' : 'on', respondUI.ack ? 'on' : 'lock'];
       root.innerHTML = '<div class="tk-stack">' +
         respondVerifyNudge(st) +
         stageBar(st.stage) +
+        flowRail(railStates) +
         lessonCard(st.lesson) +
         (st.teacher && (st.teacher.name || st.teacher.masked) ? '<div class="tk-card tk-teacher"><span class="tk-kicker">담당 선생님</span><h3>' +
           esc(st.teacher.name || st.teacher.masked) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3></div>' : '') +
-        respondCard(st) +
-        (st.candidate && st.candidate.selected ? teacherDepositStatus(st) : '') +
-        contactBox(st) +
-        reportForm(st) +
-        reportCard(st) +
+        step1Card(st) +
+        step2Card(st) +
+        step3Card(st) +
         '<div class="tk-foot">문의: 카카오톡 채널 ‘레슨나라’ · ' + esc(D.company.email) + '</div>' +
         '</div>';
     }).catch((err) => { root.innerHTML = errBox(err && err.message); });
@@ -386,6 +461,7 @@ window.LNMatch = (function () {
   function pageRespond(q) {
     const token = tokenFrom(q);
     current = { kind: 'respond', token: token };
+    respondUI = { ack: false, reopen: false };
     return {
       title: '선생님 매칭 안내 — 레슨나라',
       html: shell('선생님 매칭 안내', '로그인 없이 이 링크에서 바로 응답하고 일정을 입력할 수 있습니다.', '<div id="tk-root">' + loading() + '</div>'),
@@ -408,7 +484,7 @@ window.LNMatch = (function () {
       const sel = !!(st.candidate && st.candidate.selected);
       root.innerHTML = '<div class="tk-stack">' +
         stageBar(st.stage) +
-        (sel ? '' : '<div class="tk-card tk-alert"><b>아직 선생님 매칭이 확정되지 않았습니다</b><p>매니저가 선생님을 확정하면 이 화면에서 예치금을 안내받을 수 있습니다.</p></div>') +
+        (sel ? '' : '<div class="tk-card tk-alert"><b>아직 선생님 매칭이 확정되지 않았습니다</b><p>매니저가 선생님을 확정하면 이 화면에서 방문상담 예치금을 안내받을 수 있습니다.</p></div>') +
         lessonCard(st.lesson) +
         (st.teacher && (st.teacher.masked || st.teacher.name) ? '<div class="tk-card tk-teacher"><span class="tk-kicker">확정 선생님</span><h3>' +
           esc(st.teacher_contact ? (st.teacher_contact.name || st.teacher.name) : (st.teacher.masked || st.teacher.name)) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3>' +
@@ -425,8 +501,8 @@ window.LNMatch = (function () {
     const token = tokenFrom(q);
     current = { kind: 'deposit', token: token };
     return {
-      title: '매칭 예치금 안내 — 레슨나라',
-      html: shell('매칭 예치금 안내', '선생님 매칭 확정을 위한 예치금 안내입니다. 입금 후 ‘입금 확인 요청’을 눌러 주세요.', '<div id="tk-root">' + loading() + '</div>'),
+      title: '방문상담 예치금 안내 — 레슨나라',
+      html: shell('방문상담 예치금 안내', '선생님 매칭 확정을 위한 방문상담 예치금 안내입니다. 입금 후 ‘입금 확인 요청’을 눌러 주세요.', '<div id="tk-root">' + loading() + '</div>'),
       after: function () {
         const root = document.getElementById('tk-root');
         if (!root) return;
@@ -675,12 +751,77 @@ window.LNMatch = (function () {
       return;
     }
 
+    if (act === 'reopen') {
+      respondUI.reopen = true;
+      if (current.kind === 'deposit') renderDeposit(root); else renderRespond(root);
+      return;
+    }
+    if (act === 'reopen-off') {
+      respondUI.reopen = false;
+      if (current.kind === 'deposit') renderDeposit(root); else renderRespond(root);
+      return;
+    }
+
+    if (act === 'ack-contact') {
+      respondUI.ack = true;
+      renderRespond(root);
+      const box = document.getElementById('tk-step-3');
+      if (box) setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+      return;
+    }
+    if (act === 'copy-phone') {
+      const text = btn.dataset.copy || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => toast('학부모님 번호를 복사했습니다.'),
+          () => toast('복사가 차단되었습니다. 번호를 직접 확인해 주세요.', true));
+      } else {
+        toast('복사가 지원되지 않는 브라우저입니다. 번호를 직접 확인해 주세요.', true);
+      }
+      return;
+    }
+
+    if (act === 'proceed') {
+      const value = btn.dataset.value || '';
+      const reason = ((document.getElementById('tk-reason') || {}).value || '').trim();
+      if (value === '어려움' && !reason) {
+        toast('진행이 어려운 사유를 간단히 적어 주세요.', true);
+        const el = document.getElementById('tk-reason');
+        if (el) el.focus();
+        return;
+      }
+      btn.disabled = true;
+      API.rpc('ln_respond_proceed', { p_token: current.token, p_proceed: value, p_reason: value === '어려움' ? reason : null })
+        .then(() => {
+          respondUI.reopen = false;
+          toast(value === '가능' ? '진행 가능으로 답했습니다. 학부모님 연락처가 열렸습니다.' : '사유와 함께 전달했습니다. 매니저가 확인합니다.');
+          renderRespond(root);
+          if (value === '가능') {
+            const box = document.getElementById('tk-step-2');
+            if (box) setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+          }
+        })
+        .catch((err) => { btn.disabled = false; toast((err && err.message) || '응답을 보내지 못했습니다.', true); });
+      return;
+    }
+
     if (act === 'respond') {
       const days = (document.getElementById('tk-days') || {}).value || '';
-      const note = (document.getElementById('tk-note') || {}).value || '';
+      const note = (document.getElementById('tk-reason') || document.getElementById('tk-note') || {}).value || '';
+      const value = btn.dataset.value || '';
+      if (value === '어려움' && !note.trim()) {
+        toast('진행이 어려운 사유를 간단히 적어 주세요.', true);
+        const el = document.getElementById('tk-reason');
+        if (el) el.focus();
+        return;
+      }
       btn.disabled = true;
-      API.rpc('ln_match_respond', { p_token: current.token, p_response: btn.dataset.value, p_days: days, p_note: note })
+      API.rpc('ln_match_respond', {
+        p_token: current.token, p_response: value, p_days: days,
+        p_note: note, p_reason: value === '어려움' ? note : null,
+      })
         .then((r) => {
+          respondUI.reopen = false;
           toast(r && r.response === '휴식' ? '휴식으로 전환했습니다. 매니저가 확인합니다.' : '응답을 보냈습니다.');
           if (current.kind === 'deposit') renderDeposit(root); else renderRespond(root);
         })
@@ -699,16 +840,18 @@ window.LNMatch = (function () {
     }
 
     if (act === 'report') {
-      const consult = (document.getElementById('tk-consult') || {}).value || null;
-      const first = (document.getElementById('tk-first') || {}).value || null;
+      const consult = (document.getElementById('tk-consult') || {}).value || '';
+      const consultTime = ((document.getElementById('tk-consult-time') || {}).value || '').trim();
+      const first = (document.getElementById('tk-first') || {}).value || '';
       const fee = Number((document.getElementById('tk-fee') || {}).value || 0);
       const agree = !!(document.getElementById('tk-agree') || {}).checked;
-      const memo = (document.getElementById('tk-memo') || {}).value || '';
+      if (!consult) { toast('방문상담 날짜를 선택해 주세요.', true); const el = document.getElementById('tk-consult'); if (el) el.focus(); return; }
+      if (!first) { toast('첫 수업 시작일을 선택해 주세요.', true); const el = document.getElementById('tk-first'); if (el) el.focus(); return; }
       if (!fee) { toast('월 수업료를 입력해 주세요.', true); return; }
       if (!agree) { toast('수수료 정산·직거래 금지 안내에 동의해 주세요.', true); return; }
       btn.disabled = true;
-      API.rpc('ln_match_report', { p_token: current.token, p_consult_date: consult, p_first_lesson: first, p_monthly_fee: fee, p_agree: agree, p_note: memo })
-        .then((r) => { toast('저장했습니다. 정산 잔액 ' + won(r && r.fee_remaining)); renderRespond(root); })
+      API.rpc('ln_match_report', { p_token: current.token, p_consult_date: consult, p_first_lesson: first, p_monthly_fee: fee, p_agree: agree, p_consult_time: consultTime || null, p_note: null })
+        .then((r) => { toast('저장했습니다. 선생님 → 레슨나라 입금액 ' + won(r && r.fee_remaining)); renderRespond(root); })
         .catch((err) => { btn.disabled = false; toast((err && err.message) || '저장하지 못했습니다.', true); });
       return;
     }
