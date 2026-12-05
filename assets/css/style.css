@@ -1162,6 +1162,9 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .tk-danger{color:#b42318}
 .tk-foot{margin:6px 0 10px;text-align:center;font-size:12px;color:var(--muted)}
 .toast.bad{background:#b42318}
+@media (min-width:720px){
+  .tk-steps{flex-wrap:wrap;overflow:visible}
+}
 @media (max-width:640px){
   .tk-card{padding:18px 16px 16px;border-radius:16px}
   .tk-list{grid-template-columns:1fr 1fr;gap:8px 12px}

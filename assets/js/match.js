@@ -140,7 +140,11 @@ window.LNMatch = (function () {
         '<li>선생님의 무단 잠적·직거래가 확인되면 예치금이 <b>몰수</b>될 수 있습니다.</li>' +
         '<li>입금 확인 전에는 선생님·학부모 연락처가 서로에게 공개되지 않습니다.</li>' +
       '</ul>' +
-      (s.deposit_policy ? '<p class="tk-note">' + esc(s.deposit_policy) + '</p>' : '') +
+      (function () {
+        const pol = String(s.deposit_policy || '');
+        const isDefault = pol.indexOf('100%') >= 0 && pol.indexOf('몰수') >= 0;
+        return (pol && !isDefault) ? '<p class="tk-note">' + esc(pol) + '</p>' : '';
+      })() +
       '<p class="tk-status-line">현재 상태: <b>' + esc(statusText) + '</b></p>' +
       body +
     '</div>';
