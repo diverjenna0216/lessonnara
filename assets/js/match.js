@@ -55,6 +55,7 @@ window.LNMatch = (function () {
 
   function subjLabel(s, k) {
     if (!s) return '과목 미기재';
+    if (s === 1) return k === 2 ? '오르간' : (k >= 4 ? '실용음악피아노' : '클래식피아노');
     return API.instrumentLabel(s, k) || API.subjectLabel(s) || '과목 미기재';
   }
   function gradeLabel(code) { return API.label(API.SCHOLARSHIP, code) || '-'; }
@@ -263,7 +264,7 @@ window.LNMatch = (function () {
         (st.teacher && st.teacher.masked ? '<div class="tk-card tk-teacher"><span class="tk-kicker">담당 선생님</span><h3>' +
           esc(st.teacher.masked) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3></div>' : '') +
         respondCard(st) +
-        depositBox(st, { askButton: !!st.candidate && st.candidate.selected }) +
+        (st.candidate && st.candidate.selected ? depositBox(st, { askButton: true }) : '') +
         contactBox(st) +
         reportForm(st) +
         reportCard(st) +
