@@ -415,10 +415,10 @@ window.LNAdmin = (function () {
     const t = Number(r.m_teacher_type || 0);
     const type = (t === 5 && r.m_edu_etc) ? String(r.m_edu_etc).trim() : API.label(API.TEACHER_TYPE, t);
     const schools = [r.m_school_2, r.m_school_3].map((v) => String(v == null ? '' : v).trim()).filter(Boolean);
-    return { type: type || '', schools: schools, grade: gradeText(r) };
+    return { type: type || '', schools: schools, grade: schoolGradeText(r) };
   }
   /* 학년 표기: '3학년 (2026년 기준)' — 대학교 재학(1)·휴학(6)에서만 */
-  function gradeText(r) {
+  function schoolGradeText(r) {
     const g = Number(r.m_school_grade || 0);
     if (!g) return '';
     const y = Number(r.m_grade_base_year || 0);
@@ -1251,7 +1251,7 @@ window.LNAdmin = (function () {
         field('과목', esc(teacherSubject(r))) +
         field('희망 장소', esc(dash(r.m_hope_place))) +
         field('학력 구분', esc((Number(r.m_teacher_type) === 5 && r.m_edu_etc) ? r.m_edu_etc : (API.label(API.TEACHER_TYPE, r.m_teacher_type) || '-'))) +
-        field('학년', esc(gradeText(r) || '- (재학·휴학일 때만 기록)')) +
+        field('학년', esc(schoolGradeText(r) || '- (재학·휴학일 때만 기록)')) +
         field('학년 기준연도', esc(r.m_grade_base_year ? r.m_grade_base_year + '년' : '-')) +
         field('대학교', esc(dash(r.m_school_2))) +
         field('대학원', esc(dash(r.m_school_3))) +
