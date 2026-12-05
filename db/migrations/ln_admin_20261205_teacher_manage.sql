@@ -115,6 +115,11 @@ begin
   delete from public.ln_match_candidates where teacher_no = p_teacher_no;
   delete from public.ln_teacher_tokens where teacher_no = p_teacher_no;
   delete from public.ln_teacher_logs where teacher_no = p_teacher_no;
+  -- 게시글·댓글 본문은 회원 기록이라 그대로 두되, 삭제된 회원번호를 가리키지 않도록 연결만 끊는다.
+  -- (신규 등록 RPC가 max(m_user_no)+1 을 쓰므로 삭제 후 번호가 재사용될 수 있음)
+  update public.t_bbs_type_formail set m_user_no = null where m_user_no = p_teacher_no;
+  update public.t_bbs_type_normal set m_user_no = null where m_user_no = p_teacher_no;
+  update public.t_bbs_comment set m_user_no = null where m_user_no = p_teacher_no;
   delete from public.t_member where m_user_no = p_teacher_no and m_subject_1 is not null;
 
   if not found then
