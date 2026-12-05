@@ -2071,10 +2071,20 @@ window.LNAdmin = (function () {
     const cands = st.candidates || [];
     const head = '<div class="adm-next" id="adm-next">';
     if (!sel) {
+      const ready = cands.filter((c) => c.response === '가능')[0];
       return head + '<div class="adm-next-head"><b>지금 할 일</b><span class="adm-st adm-ing">' + esc(l.stage || '신규문의') + '</span></div>' +
-        '<p>' + (cands.length
-          ? '선생님 응답을 기다리는 중입니다. [카톡 문구+링크]를 복사해 전달하고, 응답이 오면 [최종 선택]을 눌러 주세요.'
-          : '‘조건 맞는 선생님 추천’으로 후보를 고르고 [카톡 문구+링크]를 복사해 전달해 주세요.') + '</p>' +
+        '<p>' + (ready
+          ? '<b>' + esc(ready.name || ready.masked) + '</b> 선생님이 <b>수업 가능</b>으로 응답했습니다. 학부모님께 [학부모 전달용 요약]을 보낸 뒤 <b>[최종 선택]</b>을 눌러 주세요.'
+          : (cands.length
+            ? '선생님 응답을 기다리는 중입니다. [카톡 문구+링크]를 복사해 전달하고, 응답이 오면 [최종 선택]을 눌러 주세요.'
+            : '‘조건 맞는 선생님 추천’으로 후보를 고르고 [카톡 문구+링크]를 복사해 전달해 주세요.')) + '</p>' +
+        (ready
+          ? '<div class="adm-next-actions">' +
+              '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(ready.id) + '">최종 선택(확정)</button>' +
+              '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(ready.id) + '">학부모 전달용 요약</button>' +
+              '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(ready.id) + '">선생님 카톡 문구+링크</button>' +
+            '</div>'
+          : '') +
         '</div>';
     }
     const dep = sel.deposit_status || 'none';
