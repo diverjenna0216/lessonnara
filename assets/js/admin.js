@@ -2081,7 +2081,11 @@ window.LNAdmin = (function () {
     if (dep !== '입금확인') {
       const amt = Number((st.settings || {}).deposit_amount == null ? 20000 : (st.settings || {}).deposit_amount);
       return head + '<div class="adm-next-head"><b>지금 할 일 · 학부모 예치금</b><span class="adm-st ' + (dep === '요청' ? 'adm-ing' : 'adm-wait') + '">' + esc(dep === '요청' ? '입금 확인 요청' : dep === '환불' ? '환불' : dep === '몰수' ? '몰수' : '예치금 전') + '</span></div>' +
-        '<p><b>' + esc(sel.name || sel.masked) + '</b> 선생님으로 확정되었습니다. 학부모님께 예치금 <b>' + num(amt) + '원</b> 안내 링크를 보내고, 입금이 확인되면 <b>[예치금 입금 확인]</b>을 눌러 주세요.</p>' +
+        '<p>' + (dep === '환불'
+          ? '예치금이 <b>환불</b> 처리된 상태입니다. 다시 진행하려면 학부모님께 예치금 안내 링크를 다시 보내고, 입금이 확인되면 <b>[예치금 입금 확인]</b>을 눌러 주세요.'
+          : dep === '몰수'
+            ? '예치금이 <b>몰수</b> 처리된 상태입니다. 다시 진행하려면 <b>[예치금 입금 확인]</b>을 다시 누르거나 신청 상세의 진행 상태를 확인해 주세요.'
+            : '<b>' + esc(sel.name || sel.masked) + '</b> 선생님으로 확정되었습니다. 학부모님께 예치금 <b>' + num(amt) + '원</b> 안내 링크를 보내고, 입금이 확인되면 <b>[예치금 입금 확인]</b>을 눌러 주세요.') + '</p>' +
         (dep === '요청'
           ? '<p class="adm-next-alert">학부모님이 [입금 확인 요청]을 보냈습니다' + (sel.deposit_depositor ? ' · 입금자명 <b>' + esc(sel.deposit_depositor) + '</b>' : '') +
             (sel.deposit_memo ? ' · ' + esc(sel.deposit_memo) : '') + ' — 입금 내역을 확인하고 아래 버튼을 눌러 주세요.</p>'
