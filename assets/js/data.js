@@ -15,9 +15,8 @@ window.LN = (function () {
   };
 
   const stats = {
-    teachers: 2183,
-    teachersM: 299,
-    teachersF: 1884,
+    /* 2026-12-06 제이(@jei338) 요청 — 공개 화면·공개 소스에 전체 선생님 인원수(숫자)를 두지 않는다.
+       (teachers·teachersM·teachersF 제거. 관리자 화면은 실DB 집계를 따로 쓴다.) */
     lessons: 770,
     since: 2014,
     regions: 17,

@@ -499,7 +499,8 @@
     const teacherSection =
       '<section class="section" style="background:linear-gradient(180deg,#fff,#f8f5ff)"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">레슨나라선생님</span>' +
-          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>전체 선생님 <span id="home-count-all">–</span>명의 최근 활동 프로필입니다.</p></div>' +
+          /* 2026-12-06 제이(@jei338) 요청 — 공개 화면에는 전체 선생님 인원수를 표시하지 않는다. */
+          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>최근 활동 프로필입니다.</p></div>' +
           '<a class="link-more" href="#/teachers">전체 선생님' + ICON.arrow + '</a></div>' +
         '<div style="display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">' +
           '<span class="pill pill-verified">' + ICON.badge + '전공 인증 배지 운영</span>' +
@@ -525,6 +526,9 @@
         )).join('') + '</div>' +
       '</div></section>';
 
+    /* 2026-12-06 제이(@jei338) 요청 — 홈 '함께하는 프로그램' 섹션은 홈 화면에서 노출하지 않는다.
+       (상단 메뉴·전체 메뉴·푸터의 #/contact, #/musicchef, #/instruments 페이지는 그대로 열린다.)
+       다시 보이게 하려면 아래 원본을 주석에서 풀어 promo 에 넣으면 된다.
     const promo =
       '<section class="section"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">함께하는 프로그램</span><h2>제휴 · 뮤직쉐프 · 악기구입</h2></div></div>' +
@@ -534,6 +538,8 @@
           '<a class="promo p3" href="#/instruments"><span class="tag">Instrument</span><div><h3>악기 구입 안내</h3><p>레슨나라에서 좋은 악기를 구입할 수 있습니다.</p></div><span class="go">안내 보기' + ICON.arrow + '</span></a>' +
         '</div>' +
       '</div></section>';
+    */
+    const promo = '';
 
     const cta =
       '<section style="padding:0 0 76px"><div class="container">' +
@@ -568,9 +574,7 @@
       select: API.TEACHER_LIST_SELECT,
       order: 'reg_date.desc.nullslast,teacher_no.desc',
       limit: 3,
-      count: true,
     }).then((res) => {
-      if (res.total != null) setText('home-count-all', num(res.total));
       if (!wrap.isConnected) return;
       wrap.innerHTML = res.rows.map((r) => teacherCard(API.teacherFromRow(r, D))).join('');
     }).catch(() => {
@@ -727,7 +731,8 @@
           '</div>' +
           '<div class="stat-strip" style="margin-top:16px">' +
             '<div class="stat"><b>' + D.stats.regions + '개</b><span>시·도 방문</span></div>' +
-            '<div class="stat"><b>' + num(D.stats.teachers) + '</b><span>등록 선생님</span></div>' +
+            /* 2026-12-06 제이(@jei338) 요청 — 등록 선생님 인원수는 공개 화면에 표시하지 않는다. */
+            '<div class="stat"><b>1:1</b><span>과목·지역 맞춤 매칭</span></div>' +
             '<div class="stat"><b>15분</b><span>무료 방문상담</span></div>' +
             '<div class="stat"><b>0원</b><span>학부모 수수료</span></div>' +
           '</div>' +
@@ -1220,7 +1225,7 @@
      (관리자 페이지 #/admin 과 등록 폼 #/teacher-register 의 성별 입력·필터는 매칭 관리용으로 유지) */
   const teacherState = { subject: '', q: '', sido: '', gu: '', instrument: '', shown: 12 };
   const TEACHER_CHIPS = ['클래식피아노', '실용음악피아노', '클래식악기', '국악', '실용음악', '음악이론', '리코더', '오카리나', '칼림바'];
-  const teacherLive = { rows: [], total: 0, totalAll: null, loading: false, reqId: 0, fallback: false };
+  const teacherLive = { rows: [], total: 0, loading: false, reqId: 0, fallback: false };
   const guCache = {};
 
   function teacherFilter() {
@@ -1311,10 +1316,7 @@
           '<button class="chip' + (!teacherState.subject && !teacherState.instrument ? ' active' : '') + '" data-action="teacher-subject" data-value="">전체 과목</button>' +
           TEACHER_CHIPS.map((name) => '<button class="chip' + ((teacherState.subject === name || teacherState.instrument === name) ? ' active' : '') + '" data-action="teacher-subject" data-value="' + esc(name) + '">' + esc(name) + '</button>').join('') +
         '</div>' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">' +
-          '<p style="font-size:13px;color:var(--muted)">조건에 맞는 선생님 <b id="teacher-total" style="color:var(--violet-700)">–</b>명 · 현재 <b id="teacher-shown">0</b>명 표시</p>' +
-          '<span style="font-size:12.5px;color:var(--muted)">전체 등록 선생님 <b id="teacher-all" style="color:var(--ink-2)">–</b>명</span>' +
-        '</div>' +
+        /* 2026-12-06 제이(@jei338) 요청 — 공개 선생님 목록의 인원수(전체·조건·표시)는 노출하지 않는다. */
         '<div id="teacher-list" class="teacher-grid"><div class="list-loading" style="grid-column:1/-1">선생님 목록을 불러오는 중…</div></div>' +
         '<div style="text-align:center;margin-top:22px"><button class="btn btn-ghost" id="teacher-more" data-action="teacher-more">선생님 더 보기</button></div>' +
         '<p style="font-size:12px;color:var(--muted);margin-top:14px;line-height:1.7">선생님 보호를 위해 공개 프로필에는 이름을 ‘최OO’처럼 마스킹하고, 거주지 주소 대신 <b>방문 레슨이 가능한 시·도·구·군</b>만 표시합니다.</p>' +
@@ -1382,10 +1384,6 @@
     list.innerHTML = teacherLive.rows.length
       ? teacherLive.rows.map(teacherCard).join('')
       : '<div class="empty" style="grid-column:1/-1"><span class="ic">' + ICON.users + '</span><h3>조건에 맞는 선생님이 없습니다</h3><p>다른 지역이나 과목으로 검색해 보세요.</p></div>';
-    const totalEl = document.getElementById('teacher-total');
-    if (totalEl) totalEl.textContent = num(teacherLive.total);
-    const shownEl = document.getElementById('teacher-shown');
-    if (shownEl) shownEl.textContent = num(teacherLive.rows.length);
     const more = document.getElementById('teacher-more');
     if (more) more.style.display = teacherLive.total > teacherLive.rows.length ? '' : 'none';
     if (teacherLive.fallback) {
@@ -1396,18 +1394,8 @@
     }
   }
 
-  function loadTeacherCounts() {
-    if (!API || !API.count) return;
-    API.count('public_teachers_view').then((n) => {
-      teacherLive.totalAll = n;
-      const all = document.getElementById('teacher-all');
-      if (all) all.textContent = num(n);
-    }).catch(() => {});
-  }
-
   function initTeachers() {
     renderTeacherList();
-    loadTeacherCounts();
     if (teacherState.sido) loadGuOptions(teacherState.sido);
     const q = document.getElementById('teacher-q');
     let t = null;
