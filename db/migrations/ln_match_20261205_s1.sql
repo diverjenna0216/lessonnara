@@ -82,9 +82,9 @@ insert into public.ln_settings (key, value) values (
   jsonb_build_object(
     'deposit_amount', 20000,
     'fee_rate', 50,
-    'bank_name', '',
-    'bank_account', '',
-    'bank_holder', '',
+    'bank_name', '카카오뱅크',
+    'bank_account', '3333170649855',
+    'bank_holder', '송지애',
     'deposit_policy', '매칭 예치금은 수업이 시작되지 않으면 100% 환불 또는 다음 레슨으로 이월됩니다. 선생님의 무단 잠적·직거래가 확인되면 몰수될 수 있습니다.'
   )
 ) on conflict (key) do nothing;

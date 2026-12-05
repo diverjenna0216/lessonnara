@@ -346,7 +346,7 @@
     return '<article class="teacher-card teacher-card-static">' +
       '<span class="teacher-top">' +
         '<span class="avatar-lg ' + (t.gender === 'M' ? 'm' : 'f') + '">' + esc(name.slice(0, 1)) + '</span>' +
-        '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (t.verified ? regBadge('전공 인증', 'sm') : '') + '</span>' +
+        '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (t.verified ? regBadge('✓ 인증 선생님', 'sm') : '') + '</span>' +
         '<span class="teacher-meta">' + esc(t.subject) + ' · ' + (t.gender === 'M' ? '남자' : '여자') + ' 선생님</span></span>' +
       '</span>' +
       '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(areaLabel(t)) + '</span>' +
@@ -1687,6 +1687,16 @@
           ['월', '화', '수', '목', '금', '토', '일'].map((d) => '<label class="chip"><input type="checkbox" name="days" value="' + d + '" style="display:none" />' + d + '</label>').join('') +
         '</div><span class="err">희망레슨요일을 하나 이상 선택해주세요.</span></div>' +
         '<div class="grid-2">' +
+          '<div class="field"><label>악기 보유 여부' + req() + '</label><div class="check-row" data-required-group="inst">' +
+            '<label class="check"><input type="radio" name="instOwned" value="보유" required />보유 (집에 악기 있음)</label>' +
+            '<label class="check"><input type="radio" name="instOwned" value="미보유" />미보유</label>' +
+            '<label class="check"><input type="radio" name="instOwned" value="대여희망" />대여 희망</label></div><span class="err">악기 보유 여부를 선택해주세요.</span>' +
+            '<p class="field-help">선생님 매칭 시 악기 준비 방법을 함께 안내해 드려요.</p></div>' +
+          '<div class="field"><label for="rq-start">레슨 시작 희망 시기' + req() + '</label><select class="input" id="rq-start" name="startWhen" data-label="레슨 시작 희망 시기" required>' +
+            '<option value="">선택</option><option>즉시</option><option>이번 달</option><option>다음 달</option><option>상담 후 결정</option></select>' +
+            '<p class="field-help">급한 일정이면 선생님 응답이 빠른 분을 우선으로 찾아드립니다.</p></div>' +
+        '</div>' +
+        '<div class="grid-2">' +
           '<div class="field"><label for="rq-time">희망 레슨시간' + req() + '</label><select class="input" id="rq-time" name="time" data-label="희망 레슨시간" required>' +
             '<option value="">선택</option>' + ['오전 9시~12시', '오후 1시~3시', '오후 3시~6시', '오후 6시~9시', '저녁 9시 이후', '시간 협의'].map((x) => '<option>' + esc(x) + '</option>').join('') + '</select></div>' +
           '<div class="field"><label for="rq-contacttime">연락가능시간대' + req() + '</label><input class="input" id="rq-contacttime" name="contactTime" data-label="연락가능시간대" required placeholder="예: 평일 오후 / 오후 3시 이후 / 상관없음" /></div>' +
@@ -1763,7 +1773,7 @@
   }
 
   function regBadge(text, cls) {
-    return '<span class="pill pill-verified' + (cls ? ' ' + cls : '') + '">' + ICON.badge + (text || '전공 인증') + '</span>';
+    return '<span class="pill pill-verified' + (cls ? ' ' + cls : '') + '">' + ICON.badge + (text || '✓ 인증 선생님') + '</span>';
   }
 
   function regBanner(step) {
@@ -1860,6 +1870,10 @@
         '<input type="hidden" name="areas" id="tr-areas" value="" />' +
         '<span class="err">방문 레슨 가능 지역을 하나 이상 선택해주세요.</span>' +
       '</div>' +
+      '<div class="field"><label>레슨 가능 요일 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label>' +
+        '<div class="chip-row" data-role="tr-days">' +
+          ['월', '화', '수', '목', '금', '토', '일'].map((d) => '<label class="chip"><input type="checkbox" name="tdays" value="' + d + '" style="display:none" />' + d + '</label>').join('') +
+        '</div><p class="field-help">레슨이 가능한 요일을 골라 두면 조건에 맞는 레슨을 먼저 추천받을 수 있어요. (나중에 수정 가능)</p></div>' +
       '<div class="field"><label for="tr-intro">자기소개 · 경력 사항' + req() + '</label><textarea class="input reg-intro" id="tr-intro" name="intro" data-label="자기소개" required maxlength="500" rows="7" placeholder="- ㅇㅇ예중, ㅇㅇ예고 피아노전공 졸업&#10;- ㅇㅇ대학교 ㅇㅇ학과 피아노전공&#10;- ㅇㅇㅇ대학원 ㅇㅇ과 ㅇㅇㅇ 전공&#10;- 레슨경력 6년이상&#10;등의 본인을 어필 할 수 있는 자격증 및 경력사항 입력"></textarea><span class="err">자기소개를 입력해주세요.</span><p class="field-help">전공·경력·자격증·레슨 스타일을 줄을 나눠 편하게 적어주세요. (500자 이내)</p></div>' +
       '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="최소 정보 수집 동의" required />프로필 등록을 위한 최소 정보(활동명·연락처·과목·지역·소개) 수집에 동의합니다.</label><span class="err">최소 정보 수집에 동의해주세요.</span><p class="field-help" style="margin:8px 0 0 27px">수집한 정보는 레슨 연결 목적으로만 사용하며, 레슨나라 데이터베이스에 안전하게 저장됩니다. 연락처는 공개되지 않습니다.</p></div>' +
       '<div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">' + ICON.check + '간편 등록 완료하기</button><a class="btn btn-ghost btn-lg" href="#/guide/teacher">선생님안내 보기</a></div>' +
@@ -1912,7 +1926,7 @@
       '<div class="teacher-card reg-preview-card">' +
         '<span class="teacher-top">' +
           '<span class="avatar-lg f">' + esc(name.slice(0, 1)) + '</span>' +
-          '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (state === 'pending' ? regBadge('전공 인증', 'sm') : '') + '</span>' +
+          '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (state === 'pending' ? regBadge('인증 심사 중', 'sm') : '') + '</span>' +
           '<span class="teacher-meta">' + esc(app.subject) + ' 레슨 · ' + esc(groupsLabel(groups, { full: true })) + '</span></span>' +
         '</span>' +
         '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(groupsLabel(groups, { full: true })) + '</span>' +
@@ -2068,8 +2082,8 @@
     const fd = new FormData(form);
     const o = {};
     fd.forEach((v, k) => {
-      if (k === 'days') {
-        o.days = (o.days || []).concat(v);
+      if (k === 'days' || k === 'tdays') {
+        o[k] = (o[k] || []).concat(v);
       } else if (o[k] === undefined) {
         o[k] = v;
       }
@@ -2126,6 +2140,8 @@
       p_content: data.note,
       p_subject_name1: data.subject1,
       p_subject_name2: data.subject2 || null,
+      p_inst_owned: data.instOwned || null,
+      p_start_when: data.startWhen || null,
     };
   }
 
@@ -2165,7 +2181,7 @@
       if (btn) { btn.disabled = true; btn.innerHTML = '접수 중…'; }
       let lessonNo = null;
       try {
-        lessonNo = await API.rpc('submit_lesson_request', buildRequestPayload(data, c1, c2));
+        lessonNo = await API.rpc('ln_submit_lesson_request', buildRequestPayload(data, c1, c2));
       } catch (err) {
         if (btn) { btn.disabled = false; btn.innerHTML = oldBtn; }
         toast((err && err.message) || '접수에 실패했습니다. 잠시 후 다시 시도해주세요.');
@@ -2229,8 +2245,9 @@
       const gOld = gBtn ? gBtn.innerHTML : '';
       if (gBtn) { gBtn.disabled = true; gBtn.innerHTML = '등록 중…'; }
       let teacherNo = null;
+      let profileToken = '';
       try {
-        teacherNo = await API.rpc('register_teacher', {
+        const reg = await API.rpc('ln_register_teacher', {
           p_name: data.name,
           p_sex: data.gender === '남자' ? 1 : 2,
           p_phone: phone,
@@ -2247,12 +2264,21 @@
           p_grad_school: (data.gradSchool || '').trim() || null,
           p_edu_etc: data.teacherType === '5' ? ((data.eduEtc || '').trim() || null) : null,
         });
+        teacherNo = reg && reg.teacher_no;
+        profileToken = (reg && reg.token) || '';
+        const tdays = (data.tdaysList && data.tdaysList.length) ? data.tdaysList : data.tdays;
+        const dayList = Array.isArray(tdays) ? tdays : (tdays ? [tdays] : []);
+        if (profileToken && dayList.length) {
+          try {
+            await API.rpc('ln_profile_update', { p_token: profileToken, p_action: 'activate', p_payload: { days: dayList.join(', ') } });
+          } catch (e) { /* 요일 저장은 실패해도 등록은 유지 */ }
+        }
       } catch (err) {
         if (gBtn) { gBtn.disabled = false; gBtn.innerHTML = gOld; }
         toast((err && err.message) || '등록에 실패했습니다. 잠시 후 다시 시도해주세요.');
         return;
       }
-      const rec = Object.assign({ id: 'TR' + teacherNo, teacherNo: teacherNo, at: today(), verified: '' }, data, {
+      const rec = Object.assign({ id: 'TR' + teacherNo, teacherNo: teacherNo, profileToken: profileToken, at: today(), verified: '' }, data, {
         subject: kindName,
         subjectGroup: API.SUBJECT[subj] || '',
         phone: phone,
@@ -2287,6 +2313,24 @@
       if (m === 'link' && !/^https?:\/\//i.test(String(data.link || '').trim())) {
         flag('#tr-link', 'http로 시작하는 링크를 입력해주세요.');
         return;
+      }
+      const vNote = m === 'mail' ? String(data.acmail || '').trim()
+        : m === 'link' ? String(data.link || '').trim()
+        : m === 'kakao' ? '카카오톡 채널로 사진 전송'
+        : ('서류 사진 제출' + (data.proof && data.proof.name ? ' · ' + data.proof.name : ''));
+      const pBtn = form.querySelector('button[type="submit"]');
+      if (pBtn) { pBtn.disabled = true; pBtn.innerHTML = '접수 중…'; }
+      if (app.profileToken) {
+        try {
+          await API.rpc('ln_profile_update', { p_token: app.profileToken, p_action: 'verify', p_payload: { method: m, note: vNote } });
+          app.verifySent = true;
+        } catch (err) {
+          if (pBtn) { pBtn.disabled = false; pBtn.innerHTML = '전공 인증 신청하기'; }
+          toast((err && err.message) || '인증 신청을 접수하지 못했습니다. 잠시 후 다시 시도해주세요.');
+          return;
+        }
+      } else {
+        toast('등록 정보를 다시 확인할 수 없어 인증 신청은 매니저에게 카카오톡으로 보내 주세요.');
       }
       app.verified = 'pending';
       app.verifyMethod = m;
@@ -2567,6 +2611,9 @@
     if (path === '#/instruments') return pageInstruments();
     if (path === '#/musicchef') return pageMusicchef();
     if (path === '#/sitemap') return pageSitemap();
+    if (path === '#/respond' || path === '#/match-report') return (window.LNMatch) ? window.LNMatch.pageRespond(currentQuery()) : pageNotFound();
+    if (path === '#/deposit') return (window.LNMatch) ? window.LNMatch.pageDeposit(currentQuery()) : pageNotFound();
+    if (path === '#/profile-update') return (window.LNMatch) ? window.LNMatch.pageProfile(currentQuery()) : pageNotFound();
     if (path === '#/admin') return (window.LNAdmin && window.LNAdmin.page) ? window.LNAdmin.page() : pageNotFound();
     return pageNotFound();
   }

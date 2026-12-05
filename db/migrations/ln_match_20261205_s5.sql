@@ -39,7 +39,7 @@ begin
     raise exception '예치금은 0원 ~ 200,000원 사이로 정해주세요.';
   end if;
   if v_rate is null or v_rate < 0 or v_rate > 100 then
-    raise exception '매칭 수수료율은 0 ~ 100% 사이로 정해주세요.';
+    raise exception '매칭 수수료율은 0 ~ 100 사이(퍼센트)로 정해주세요.';
   end if;
   if length(coalesce(v->>'bank_name', '')) > 40 or length(coalesce(v->>'bank_account', '')) > 60
      or length(coalesce(v->>'bank_holder', '')) > 40 or length(coalesce(v->>'deposit_policy', '')) > 1000 then
@@ -135,7 +135,7 @@ begin
         'response', t.cand_response, 'selected', t.selected, 'deposit_status', t.deposit_status,
         'responded_at', t.responded_at,
         'score', t.score
-      ) order by t.score desc, t.m_visit_date desc nulls last)
+      ) order by t.score desc, t.reg_date desc nulls last)
       from (select * from cand order by score desc limit 40) t
     ), '[]'::jsonb)
   ) into v_out;

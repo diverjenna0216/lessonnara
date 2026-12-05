@@ -45,7 +45,7 @@ begin
   if v_settings is null then v_settings := '{}'::jsonb; end if;
 
   v_contact := case
-    when c.selected and c.deposit_status = '입금확인' then jsonb_build_object(
+    when v_role = 'teacher' and c.selected and c.deposit_status = '입금확인' then jsonb_build_object(
       'writer', l.bd_writer,
       'phone', l.bd_cell,
       'kakao', l.bd_kakao_id,
