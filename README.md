@@ -243,5 +243,9 @@ lessonnara-renewal/
 - 공개 화면(`#/`, `#/teachers`, 검색 결과)의 선생님 카드 하단 날짜 라벨을 `등록 {날짜}` → **`최근 활동 {날짜}`**로 바꿨습니다. `public_teachers_view.reg_date`는 원래 `m_visit_date`(최근 활동일)라 DB·뷰는 그대로입니다.
 - 레슨 목록·레슨 상세의 `등록 {날짜}`는 레슨 글 등록일(`public_lessons_view.reg_date`)이므로 그대로 유지합니다.
 
+### 13) 홈 선생님 영역 리드 문구 `최근 활동` (2026-12-05 추가)
+- 홈(`#/home`) 선생님 영역 리드의 `남자 선생님 N명 · 여자 선생님 M명의 최근 등록 프로필입니다.` → **`…의 최근 활동 프로필입니다.`**로 수정했습니다. 카운트·목록은 `public_teachers_view.reg_date`(= `m_visit_date`, 최근 활동일) 기준이라 화면 표기와 뜻을 맞췄습니다.
+- `#/teacher-register` 완료 화면의 `최근 등록한 프로필:` 문구와 통계의 `누적 등록 선생님`, `전체 등록 선생님`은 등록 자체를 뜻하므로 그대로 둡니다.
+
 ### DB 마이그레이션
 `db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음), `db/migrations/ln_admin_20261205_teacher_manage.sql` (선생님 숨김·삭제 RPC, 적용 완료), `db/migrations/ln_webapply_20261205.sql` (웹 지원 폼·미등록 후보·관리자 매칭 통합, 적용 완료), `db/migrations/ln_grade_photo_20261205.sql` (학년·기준연도·비공개 프로필 사진, 적용 완료).

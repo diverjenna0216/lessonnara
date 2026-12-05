@@ -442,7 +442,7 @@
     const teacherSection =
       '<section class="section" style="background:linear-gradient(180deg,#fff,#f8f5ff)"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">레슨나라선생님</span>' +
-          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>남자 선생님 <span id="home-count-m">–</span>명 · 여자 선생님 <span id="home-count-f">–</span>명의 최근 등록 프로필입니다.</p></div>' +
+          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>남자 선생님 <span id="home-count-m">–</span>명 · 여자 선생님 <span id="home-count-f">–</span>명의 최근 활동 프로필입니다.</p></div>' +
           '<a class="link-more" href="#/teachers">전체 선생님' + ICON.arrow + '</a></div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">' +
           '<div class="tabs" role="tablist" aria-label="선생님 성별">' +
