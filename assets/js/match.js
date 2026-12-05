@@ -269,7 +269,6 @@ window.LNMatch = (function () {
         reportCard(st) +
         '<div class="tk-foot">문의: 카카오톡 채널 ‘레슨나라’ · ' + esc(D.company.email) + '</div>' +
         '</div>';
-      bindGetFee(root, st);
     }).catch((err) => { root.innerHTML = errBox(err && err.message); });
   }
 
