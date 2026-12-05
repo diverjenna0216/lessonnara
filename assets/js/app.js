@@ -350,7 +350,7 @@
         '<span class="teacher-meta">' + esc(t.subject) + ' · ' + (t.gender === 'M' ? '남자' : '여자') + ' 선생님</span></span>' +
       '</span>' +
       '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(areaLabel(t)) + '</span>' +
-      '<span class="teacher-foot"><span class="date">등록 ' + esc(t.date) + '</span></span>' +
+      '<span class="teacher-foot"><span class="date">최근 활동 ' + esc(t.date) + '</span></span>' +
     '</article>';
   }
 
