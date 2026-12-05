@@ -338,9 +338,8 @@ svg{width:1.1em;height:1.1em;flex:none}
 .avatar-lg{
   width:56px;height:56px;border-radius:18px;display:grid;place-items:center;flex:none;
   font-size:20px;font-weight:800;color:#fff;
+  background:linear-gradient(150deg,#a78bfa,#5b3bc4);
 }
-.avatar-lg.m{background:linear-gradient(150deg,#7c9ef7,#3f57c9)}
-.avatar-lg.f{background:linear-gradient(150deg,#f0a3c8,#b34f92)}
 .teacher-name{display:block;font-size:16.5px;font-weight:800;letter-spacing:-.02em}
 .teacher-meta{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
 .teacher-edu{display:flex;gap:6px;margin-top:9px;font-size:12.5px;color:var(--ink-2);line-height:1.5}
