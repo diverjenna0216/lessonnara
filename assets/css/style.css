@@ -1365,3 +1365,121 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .tk-nudge-wait b{font-size:14px;color:var(--violet-800)}
 .tk-nudge-wait p{font-size:12.5px;margin-top:5px;line-height:1.65}
 .success-icon.vn-warn-icon{background:var(--violet-100);color:var(--violet-600)}
+
+/* =========================================================
+   2026-12-05 · 선생님 링크 3단계 흐름 (진행 여부 → 연락처 → 일정)
+   ========================================================= */
+.tk-flow{list-style:none;display:flex;gap:8px;margin:0;padding:0;overflow-x:auto;scrollbar-width:none}
+.tk-flow::-webkit-scrollbar{display:none}
+.tk-flow li{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:7px;padding:9px 11px;border-radius:12px;border:1px solid var(--line-2);background:#fff;font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.tk-flow li span{flex:none;width:20px;height:20px;border-radius:50%;background:var(--gray-100);color:var(--muted);display:grid;place-items:center;font-size:11px}
+.tk-flow li.done{border-color:var(--violet-200);background:var(--violet-50);color:var(--violet-700)}
+.tk-flow li.done span{background:var(--violet-600);color:#fff}
+.tk-flow li.on{border-color:var(--violet-600);background:var(--violet-600);color:#fff;box-shadow:0 8px 18px -12px rgba(91,59,196,.9)}
+.tk-flow li.on span{background:rgba(255,255,255,.25);color:#fff}
+.tk-flow-card{position:relative}
+.tk-flow-card.lock{background:#fbfaff;border-color:var(--line-2);box-shadow:none}
+.tk-flow-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.tk-flow-num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--violet-100);color:var(--violet-700);display:grid;place-items:center;font-size:14px;font-weight:900}
+.tk-flow-card.done .tk-flow-num{background:var(--mint-500);color:#fff}
+.tk-flow-card.on .tk-flow-num{background:var(--violet-600);color:#fff}
+.tk-flow-card.lock .tk-flow-num{background:var(--gray-100);color:var(--muted)}
+.tk-flow-title{flex:1 1 auto;min-width:0}
+.tk-flow-title h2{margin:1px 0 3px;font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+.tk-flow-card.lock .tk-flow-title h2{color:var(--ink-2)}
+.tk-flow-title p{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+.tk-flow-tag{flex:none;padding:3px 9px;border-radius:999px;background:var(--gray-100);color:var(--muted);font-size:11px;font-weight:800}
+.tk-flow-tag.on{background:var(--violet-600);color:#fff}
+.tk-flow-tag.done{background:var(--mint-100);color:#0b6c60}
+.tk-actions-2 .btn{flex:1 1 160px}
+.tk-answer{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:12px;background:var(--mint-100);color:#0b6c60}
+.tk-answer b{font-size:14.5px}
+.tk-answer span{font-size:12.5px;line-height:1.55}
+.tk-answer.bad{background:#fff2f2;color:#b42318}
+.tk-link-btn{background:none;border:0;padding:8px 0 0;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--violet-700);text-decoration:underline;cursor:pointer;align-self:flex-start}
+.tk-link-btn:hover{color:var(--violet-900)}
+.tk-lock-line{margin:0;font-size:13px;color:var(--muted);line-height:1.7}
+.tk-lock-line b{color:var(--violet-700)}
+.tk-req{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#fdeaf5;color:#a1166b;font-size:10.5px;font-weight:800;vertical-align:1px}
+.tk-card .btn-block{margin-top:12px}
+@media (min-width:720px){ .tk-flow li{justify-content:center} }
+@media (max-width:640px){
+  .tk-flow{gap:6px}
+  .tk-flow li{padding:7px 9px;font-size:11px;flex:0 0 auto}
+  .tk-flow-title h2{font-size:17px}
+  .tk-actions-2{flex-direction:column}
+  .tk-actions-2 .btn{flex:0 0 auto;width:100%;height:auto}
+}
+
+/* =========================================================
+   2026-12-05 · 관리자 📅 일정 캘린더
+   ========================================================= */
+.adm-cal-head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.adm-cal-title{display:flex;align-items:center;gap:8px}
+.adm-cal-title b{font-size:18px;letter-spacing:-.02em;color:var(--ink)}
+.adm-cal-nav{width:34px;height:34px;border-radius:10px;border:1px solid var(--line-2);background:#fff;font-size:18px;font-weight:800;color:var(--violet-700);cursor:pointer;line-height:1}
+.adm-cal-nav:hover{background:var(--violet-50);border-color:var(--violet-200)}
+.adm-cal-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.adm-cal-count{font-size:12.5px;color:var(--muted)}
+.adm-cal-count b{color:var(--violet-700)}
+.adm-cal-legend{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--muted)}
+.adm-cal-key{display:inline-flex;align-items:center;gap:6px;font-weight:800}
+.adm-cal-key::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--violet-500)}
+.adm-cal-key.lesson::before{background:var(--mint-500)}
+.adm-cal-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-sm)}
+.adm-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:680px}
+.adm-cal-wd{padding:10px 8px;background:var(--violet-50);border-bottom:1px solid var(--line);font-size:11.5px;font-weight:800;color:var(--violet-700);text-align:center}
+.adm-cal-wd.sun{color:#b42318}
+.adm-cal-wd.sat{color:#1f5fa8}
+.adm-cal-cell{position:relative;min-height:104px;padding:6px 6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:left}
+.adm-cal-cell:nth-child(7n){border-right:0}
+.adm-cal-cell.blank{background:#fcfbfe;cursor:default}
+.adm-cal-cell.has{background:#fffdf9}
+.adm-cal-cell:hover{background:var(--violet-50)}
+.adm-cal-cell.on{outline:2px solid var(--violet-500);outline-offset:-2px;background:var(--violet-50)}
+.adm-cal-cell.today .adm-cal-num{background:var(--violet-600);color:#fff}
+.adm-cal-num{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:7px;font-size:12px;font-weight:800;color:var(--ink-2);align-self:flex-start}
+.adm-cal-evs{display:flex;flex-direction:column;gap:3px;min-width:0}
+.adm-cal-ev{display:flex;align-items:center;gap:4px;width:100%;border:0;border-radius:7px;padding:3px 5px;font-family:inherit;font-size:10.5px;font-weight:800;text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.adm-cal-ev.consult{background:var(--violet-100);color:var(--violet-800)}
+.adm-cal-ev.lesson{background:var(--mint-100);color:#0b6c60}
+.adm-cal-ev:hover{filter:brightness(.96)}
+.adm-cal-dot{flex:none;width:5px;height:5px;border-radius:50%;background:currentColor}
+.adm-cal-more{font-size:10px;font-weight:800;color:var(--muted);padding-left:4px}
+.adm-cal-daybox{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow-sm)}
+.adm-cal-dayhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.adm-cal-dayhead b{font-size:14px}
+.adm-cal-dayhead .btn{margin-left:auto}
+.adm-cal-dayrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px dashed var(--line-2);font-size:12.5px}
+.adm-cal-dayrow b{font-size:13px}
+.adm-cal-list{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.adm-cal-listrow{display:grid;grid-template-columns:1.1fr 1.1fr .9fr .9fr 1.4fr .5fr;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--ink-2)}
+.adm-cal-listrow:last-child{border-bottom:0}
+.adm-cal-listrow.head{background:var(--violet-50);font-size:11.5px;font-weight:800;color:var(--violet-700)}
+@media (max-width:720px){
+  .adm-cal{min-width:0}
+  .adm-cal-wd{padding:7px 2px;font-size:10.5px}
+  .adm-cal-cell{min-height:74px;padding:4px 3px 5px;gap:2px}
+  .adm-cal-num{min-width:18px;height:18px;font-size:10.5px;border-radius:6px;padding:0 3px}
+  .adm-cal-ev{font-size:9px;padding:2px 3px;gap:3px;border-radius:5px}
+  .adm-cal-dot{width:4px;height:4px}
+  .adm-cal-more{font-size:8.5px;padding-left:2px}
+  .adm-cal-listrow{grid-template-columns:1fr 1fr;gap:4px 10px}
+  .adm-cal-listrow.head{display:none}
+  .adm-cal-listrow span:nth-child(n+5){grid-column:1 / -1}
+}
+
+/* 관리자 일정 직접 입력 */
+.adm-sched{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.adm-sched-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.adm-sched-head b{font-size:14px}
+.adm-sched-form{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.adm-sched-form .adm-ef{min-width:150px}
+.adm-sched-alert{margin:10px 0 0;padding:9px 11px;border-radius:10px;background:#fff2f2;border:1px solid #ffc9c9;color:#b42318;font-size:12px;line-height:1.6}
+
+/* 정산 계산기 검산 요약 */
+.adm-settle-sum{margin-top:10px;padding:10px 12px;border-radius:12px;background:#f6f4ff;border:1px dashed var(--violet-200);display:flex;flex-direction:column;gap:4px}
+.adm-settle-sum>b{font-size:11.5px;color:var(--violet-700);letter-spacing:.02em}
+.adm-settle-sum>div{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--ink-2)}
+.adm-settle-sum>div b{color:var(--violet-800)}
+.adm-settle-warn2{margin-top:8px;font-size:11.5px;color:#8a5a12;line-height:1.6}

@@ -11,6 +11,8 @@ window.LNAdmin = (function () {
   const KEY = 'ln_admin_session_v1';
   const PAGE = 20;
   const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '예치금 대기', '방문상담 예정', '첫수업/정산대기', '완료'];
+  /* 단계 값(DB)은 그대로 두고 화면 표기만 ‘방문상담 예치금’으로 통일한다 */
+  const stageText = (s) => (s === '예치금 대기' ? '방문상담 예치금 대기' : s);
   const STATUS = STAGES;
   const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_school_grade,m_grade_base_year,m_photo_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo';
   const STATUS_CLASS = {
@@ -52,6 +54,7 @@ window.LNAdmin = (function () {
     lesson: blankLesson(),
     teacher: blankTeacher(),
     member: { q: '', page: 1, rows: [], total: 0, open: null, loading: false },
+    cal: null,
     pwd: false,
     error: '',
   };
@@ -474,7 +477,7 @@ window.LNAdmin = (function () {
     return '신규문의';
   }
   function statusChip(s) {
-    return '<span class="adm-st adm-' + (STATUS_CLASS[s] || 'wait') + '">' + esc(s) + '</span>';
+    return '<span class="adm-st adm-' + (STATUS_CLASS[s] || 'wait') + '">' + esc(stageText(s)) + '</span>';
   }
   function phoneLinks(phone) {
     if (!phone || phone === '-') return '<span class="adm-dim">-</span>';
@@ -558,6 +561,7 @@ window.LNAdmin = (function () {
         tabBtn('lessons', '레슨 신청 관리') +
         tabBtn('teachers', '선생님 관리') +
         tabBtn('match', '매칭·설정') +
+        tabBtn('calendar', '📅 일정 캘린더') +
         tabBtn('members', '전체 회원') +
       '</div>' +
       '<div id="adm-panel"></div>' +
@@ -597,13 +601,23 @@ window.LNAdmin = (function () {
       const on = b.dataset.tab === tab;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', String(on));
+      if (on && b.parentElement) {
+        const rail = b.parentElement;
+        const left = b.offsetLeft - (rail.clientWidth - b.offsetWidth) / 2;
+        rail.scrollLeft = Math.max(0, left);
+      }
     });
     const panel = document.getElementById('adm-panel');
     if (!panel) return;
-    panel.innerHTML = tab === 'lessons' ? lessonsPanel() : tab === 'teachers' ? teachersPanel() : tab === 'match' ? matchPanel() : membersPanel();
+    panel.innerHTML = tab === 'lessons' ? lessonsPanel()
+      : tab === 'teachers' ? teachersPanel()
+      : tab === 'match' ? matchPanel()
+      : tab === 'calendar' ? calendarPanel()
+      : membersPanel();
     if (tab === 'lessons') { loadLessons(force); }
     else if (tab === 'teachers') { loadTeachers(force); }
     else if (tab === 'match') { loadMatchPanel(); }
+    else if (tab === 'calendar') { loadCalendar(force); }
     else { loadMembers(force); }
     paintInactiveHints();
   }
@@ -682,7 +696,7 @@ window.LNAdmin = (function () {
     return '<label class="adm-f"><span>' + esc(label) + '</span>' + inner + '</label>';
   }
   function statusOptions(value) {
-    return [['', '상태 전체']].concat(STATUS.map((st) => [st, st])).concat([['숨김', '숨김']]).map((o) => optionHtml(o[0], o[1], value)).join('');
+    return [['', '상태 전체']].concat(STATUS.map((st) => [st, stageText(st)])).concat([['숨김', '숨김']]).map((o) => optionHtml(o[0], o[1], value)).join('');
   }
 
   function lessonsPanel() {
@@ -1769,7 +1783,7 @@ window.LNAdmin = (function () {
   }
 
   /* =========================================================
-     2026-12-05 · 매칭 후보 추천 / 응답·예치금 링크 / 설정
+     2026-12-05 · 매칭 후보 추천 / 응답·방문상담 예치금 링크 / 설정
      - 링크는 여기서 만들고 '복사'만 합니다. 자동 발송은 하지 않습니다.
      ========================================================= */
   let matchState = { lesson: null, st: null, rec: null };
@@ -1802,7 +1816,7 @@ window.LNAdmin = (function () {
     return '<span class="adm-st adm-' + (STATUS_CLASS[st] || 'wait') + '">' + esc(st) + '</span>';
   }
   function depositChip(v) {
-    const map = { none: ['adm-wait', '예치금 전'], '요청': ['adm-ing', '입금 확인 요청'], '입금확인': ['adm-done', '입금 확인'], '환불': ['adm-hold', '환불'], '몰수': ['adm-hold', '몰수'] };
+    const map = { none: ['adm-wait', '방문상담 예치금 전'], '요청': ['adm-ing', '입금 확인 요청'], '입금확인': ['adm-done', '입금 확인'], '환불': ['adm-hold', '환불'], '몰수': ['adm-hold', '몰수'] };
     const m = map[v] || map.none;
     return '<span class="adm-st ' + m[0] + '">' + m[1] + '</span>';
   }
@@ -1810,6 +1824,13 @@ window.LNAdmin = (function () {
     if (!v) return '<span class="adm-st adm-wait">응답 대기</span>';
     if (v === '가능') return '<span class="adm-st adm-done">수업 가능</span>';
     return '<span class="adm-st adm-hold">' + esc(v === '휴식' ? '레슨 휴식' : '이번엔 어려움') + '</span>';
+  }
+
+  /* 방문상담 예치금 확인 후 1단계(진행 가능/어려움) 응답 */
+  function proceedChip(v) {
+    if (v === '가능') return '<span class="adm-st adm-done">진행 가능(1단계)</span>';
+    if (v === '어려움') return '<span class="adm-st adm-hold">진행 어려움(1단계)</span>';
+    return '';
   }
 
   function lessonLine(st) {
@@ -1855,7 +1876,8 @@ window.LNAdmin = (function () {
     } else {
       lines.push('· 과목: ' + subjText(c.subject_1, c.kind_1));
       if (c.career) lines.push('· 경력: ' + (API.label(API.CAREER, c.career) || c.career));
-      if (c.school || c.major) lines.push('· 학력: ' + [c.school, c.major].filter(Boolean).join(' '));
+      if (c.school || c.major) lines.push('· 학력(대학교): ' + [c.school, c.major].filter(Boolean).join(' '));
+      if (c.grad_school || c.grad_major) lines.push('· 학력(대학원): ' + [c.grad_school, c.grad_major].filter(Boolean).join(' '));
       if (c.area) lines.push('· 레슨 가능 지역: ' + c.area);
       if (c.days || c.avail_days) lines.push('· 가능 요일: ' + (c.days || c.avail_days));
       if (c.verified) lines.push('· ✓ 인증 선생님');
@@ -1869,14 +1891,13 @@ window.LNAdmin = (function () {
   function teacherContactText(c, st) {
     const l = st.lesson || {};
     const rows = [];
-    rows.push('[레슨나라] ' + (c.name || c.masked) + ' 선생님, 매칭이 확정되었습니다. 학부모님 예치금 입금도 확인되었습니다.');
+    rows.push('[레슨나라] ' + (c.name || c.masked) + ' 선생님, 매칭이 확정되었습니다.');
     rows.push('- 레슨번호: #' + (l.no || '-'));
     rows.push('- 과목: ' + subjText(l.subject_1, l.kind_1) + (l.subject_2 ? ' · ' + subjText(l.subject_2, l.kind_2) : ''));
     if (l.writer || l.cell) {
-      rows.push('- 학부모님: ' + (l.writer || '-') + (l.cell ? ' (' + l.cell + ')' : ''));
-      if (l.kakao) rows.push('- 카카오톡: ' + l.kakao);
+      rows.push('- 학생이름: ' + (l.writer || '-') + (l.cell ? ' (' + l.cell + ')' : ''));
     } else {
-      rows.push('- 학부모님 연락처: 관리자 화면의 신청 상세에서 확인해 주세요.');
+      rows.push('- 레슨생 연락처: 관리자 화면의 신청 상세에서 확인해 주세요.');
     }
     if (l.addr) rows.push('- 레슨 지역: ' + l.addr + (l.post ? ' (' + l.post + ')' : ''));
     if (l.hope_day) rows.push('- 희망 요일: ' + l.hope_day);
@@ -1884,12 +1905,11 @@ window.LNAdmin = (function () {
       rows.push('- 방문상담: ' + (c.consult_date || '협의') + ' / 첫 수업: ' + (c.first_lesson_date || '협의'));
     }
     rows.push('');
-    rows.push('학부모님께 연락해 방문상담·첫 수업 일정을 잡아 주세요. 첫 달 레슨비는 학부모님께 직접 받고, 매칭 수수료를 레슨나라로 입금해 주시면 됩니다.');
-    if (!c.report_at) {
-      rows.push('');
-      rows.push('아래 링크에서 방문상담 날짜·첫 수업일·월 수업료를 입력해 주세요. 수수료·예치금 차감이 자동 계산됩니다. (로그인 없이)');
-      rows.push(linkFor('respond', c.token));
-    }
+    rows.push('최대한 빨리 안내드린 레슨생 번호로 연락하셔서 방문상담과 첫 수업 일정을 잡아주세요. 첫달 레슨비는 학부모님께 직접 받으셔서, 매칭 수수료를 레슨나라로 입금해주시면 됩니다.');
+    rows.push('(방문상담 예치금은 레슨이 성사되어질 경우, 전체 수수료에서 차감 후 계산되어집니다.)');
+    rows.push('상담 전화가 끝난 후 방문일정 입력 페이지에 날짜를 바로 입력해주셔야 추후 방문상담 예치금 반환이 문제없이 반환되어집니다.');
+    rows.push('');
+    rows.push('방문일정 입력 페이지: ' + linkFor('respond', c.token));
     return rows.join('\n');
   }
 
@@ -1897,18 +1917,18 @@ window.LNAdmin = (function () {
   function parentContactText(c, st) {
     const l = st.lesson || {};
     const rows = [];
-    rows.push('[레슨나라] 학부모님, 예치금 입금이 확인되어 매칭이 확정되었습니다.');
+    rows.push('[레슨나라] 학부모님, 선생님 스케줄이 확인되어 매칭이 확정되었습니다.');
     rows.push('- 레슨번호: #' + (l.no || '-'));
     rows.push('- 확정 선생님: ' + (c.name || '-') + ' 선생님' + (c.verified ? ' (✓ 인증 선생님)' : ''));
     if (c.phone) rows.push('- 선생님 연락처: ' + c.phone);
-    if (c.kakao) rows.push('- 선생님 카카오톡: ' + c.kakao);
     rows.push('- 과목: ' + subjText(c.subject_1, c.kind_1));
     if (c.career) rows.push('- 경력: ' + (API.label(API.CAREER, c.career) || c.career));
     if (c.consult_date || c.first_lesson_date) {
       rows.push('- 방문상담: ' + (c.consult_date || '협의') + ' / 첫 수업: ' + (c.first_lesson_date || '협의'));
     }
     rows.push('');
-    rows.push('선생님과 직접 연락해 방문상담 일정을 잡아 주세요. 첫 달 레슨비는 선생님께 직접 지급하시면 됩니다.');
+    rows.push('선생님이 수업 중이 아니실 때 최대한 빨리 연락드릴 예정이오니, 안내드린 선생님 번호로 전화가 오면 잘 받아주세요.');
+    rows.push('방문 상담 일정을 잡으신 후 레슨 첫 시작 전 선생님께 레슨비를 직접 지급하시면 됩니다.');
     rows.push('문의: 카카오톡 채널 ‘레슨나라’');
     return rows.join('\n');
   }
@@ -1918,7 +1938,7 @@ window.LNAdmin = (function () {
     const l = st.lesson || {};
     return ['[레슨나라] ' + (c.name || c.masked) + ' 선생님, 방문상담·첫 수업 일정과 첫 달 레슨비를 입력해 주세요.',
       '- 레슨번호: #' + (l.no || '-') + ' · ' + subjText(l.subject_1, l.kind_1),
-      '아래 링크에서 로그인 없이 바로 입력하실 수 있습니다. 입력하시면 매칭 수수료와 예치금 차감이 자동 계산됩니다.',
+      '아래 링크에서 로그인 없이 바로 입력하실 수 있습니다. 입력하시면 매칭 수수료와 방문상담 예치금 차감이 자동 계산됩니다.',
       linkFor('respond', c.token)].join('\n');
   }
 
@@ -1930,10 +1950,10 @@ window.LNAdmin = (function () {
     const amt = l.companion_yn ? 20000 : 10000;
     return '<div class="adm-event-strip">' +
       '<span class="adm-st adm-ref">12월 이벤트 대상</span> ' +
-      '<b>학부모 첫 달 레슨비 ' + num(amt) + '원 지원</b>' +
+      '<b>학부모 첫 달 레슨비 ' + num(amt) + '원 할인</b>' +
       '<span class="adm-dim">신청일 ' + esc(reg) + ' · ' + (l.companion_yn
         ? '가족·친구 동반 신청(-' + num(20000) + '원)'
-        : '일반 신청(-' + num(10000) + '원)') + ' · 정산 계산기에 자동 적용됩니다.</span>' +
+        : '일반 신청(-' + num(10000) + '원)') + ' · 할인액은 레슨나라가 수수료에서 부담합니다(정산 계산기에 자동 적용).</span>' +
       (l.companion_note ? '<span class="adm-dim">동반: ' + esc(l.companion_note) + '</span>' : '') +
     '</div>';
   }
@@ -1977,13 +1997,13 @@ window.LNAdmin = (function () {
     if (!c) {
       return '<div class="adm-settle adm-settle-empty">' +
         '<b>정산 계산기</b>' +
-        '<p>선생님을 <b>최종 선택</b>하면 첫 달 레슨비·수수료·예치금·12월 이벤트를 자동 계산하는 정산 계산기가 열립니다.</p>' +
+        '<p>선생님을 <b>최종 선택</b>하면 첫 달 레슨비·수수료·방문상담 예치금·12월 이벤트를 자동 계산하는 정산 계산기가 열립니다.</p>' +
       '</div>';
     }
     if (c.settled_at) {
       return '<div class="adm-settle adm-settle-empty">' +
         '<b>정산 계산기</b> <span class="adm-st adm-done">정산 완료</span>' +
-        '<p>이 건은 정산 완료 처리되었습니다. (첫 달 레슨비 ' + num(c.monthly_fee) + '원 · 수수료 ' + esc(c.fee_rate || 50) + '% ' + num(c.fee_total) + '원 · 레슨나라 입금 잔액 <b>' + num(c.fee_remaining) + '원</b>)</p>' +
+        '<p>이 건은 정산 완료 처리되었습니다. (첫 달 레슨비 ' + num(c.monthly_fee) + '원 · 수수료 ' + esc(c.fee_rate || 50) + '% ' + num(c.fee_total) + '원 · 선생님 → 레슨나라 입금액 <b>' + num(c.fee_remaining) + '원</b>)</p>' +
         '<p class="adm-dim">금액을 고치려면 [정산 완료 취소]를 먼저 눌러 주세요. (메모: ' + esc(c.settle_note || '') + ')</p>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-settle-undo" data-id="' + esc(c.id) + '">정산 완료 취소</button>' +
       '</div>';
@@ -2001,8 +2021,8 @@ window.LNAdmin = (function () {
         '<div><b>정산 계산기</b> ' + (inDec ? '<span class="adm-st adm-ref">12월 이벤트 자동 적용</span>' : '') +
           (c.fee_ref_event ? ' <span class="adm-st adm-done">친구 추천 40%</span>' : '') + '</div>' +
         '<p>확정 선생님 <b>' + esc(c.masked || c.name) + '</b> · ' + (c.deposit_status === '입금확인'
-          ? '<span class="adm-st adm-done">예치금 입금 확인</span>'
-          : '<span class="adm-st ' + (c.deposit_status === 'none' ? 'adm-wait' : 'adm-ing') + '">' + esc({ none: '예치금 전', '요청': '입금 확인 요청', '환불': '환불', '몰수': '몰수' }[c.deposit_status] || '예치금') + '</span>') + '</p>' +
+          ? '<span class="adm-st adm-done">방문상담 예치금 입금 확인</span>'
+          : '<span class="adm-st ' + (c.deposit_status === 'none' ? 'adm-wait' : 'adm-ing') + '">' + esc({ none: '방문상담 예치금 전', '요청': '입금 확인 요청', '환불': '환불', '몰수': '몰수' }[c.deposit_status] || '방문상담 예치금') + '</span>') + '</p>' +
       '</div>' +
       '<div class="adm-settle-form">' +
         '<label class="adm-ef"><span>첫 달 레슨비 (원)</span><input class="input" id="adm-settle-fee" type="number" min="0" step="10000" placeholder="예: 200000" value="' + esc(s.fee) + '" /></label>' +
@@ -2010,12 +2030,12 @@ window.LNAdmin = (function () {
           rateOpts.map((r) => '<option value="' + r + '"' + (Number(s.rate) === Number(r) ? ' selected' : '') + '>' + r + '%' +
             (Number(r) === Number(friend) ? ' · 친구 추천 이벤트' : Number(r) === Number(base) ? ' · 기본' : ' · 저장값') + '</option>').join('') +
         '</select></label>' +
-        '<label class="adm-settle-check"><input type="checkbox" id="adm-settle-event"' + (s.applied ? ' checked' : '') + ' /> <span>학부모 12월 이벤트 지원금 적용</span></label>' +
-        '<label class="adm-ef"><span>학부모 지원금 (원)</span><input class="input" id="adm-settle-support" type="number" min="0" step="10000" value="' + esc(s.support) + '"' + (s.applied ? '' : ' disabled') + ' /></label>' +
+        '<label class="adm-settle-check"><input type="checkbox" id="adm-settle-event"' + (s.applied ? ' checked' : '') + ' /> <span>12월 학부모 할인 적용 (레슨나라 부담)</span></label>' +
+        '<label class="adm-ef"><span>학부모 할인금 (원)</span><input class="input" id="adm-settle-support" type="number" min="0" step="10000" value="' + esc(s.support) + '"' + (s.applied ? '' : ' disabled') + ' /></label>' +
       '</div>' +
       '<p class="adm-settle-note" id="adm-settle-eventnote">' + (inDec
-        ? '신청일 ' + esc(reg) + ' · ' + (l.companion_yn ? '가족·친구 동반 신청' : '일반 신청') + ' → <b>-' + num(Number(l.parent_support_auto || 0)) + '원</b> 자동 적용' + (l.companion_note ? ' (동반: ' + esc(l.companion_note) + ')' : '')
-        : '신청일 ' + esc(reg || '-') + ' · 12월 이벤트 기간(2026-12-01~12-31) 밖이라 학부모 지원금은 자동 적용되지 않습니다. 필요하면 직접 입력하세요.') + '</p>' +
+        ? '신청일 ' + esc(reg) + ' · ' + (l.companion_yn ? '가족·친구 동반 신청' : '일반 신청') + ' → 학부모 할인 <b>-' + num(Number(l.parent_support_auto || 0)) + '원</b> 자동 적용 (레슨나라가 수수료에서 부담)' + (l.companion_note ? ' (동반: ' + esc(l.companion_note) + ')' : '')
+        : '신청일 ' + esc(reg || '-') + ' · 12월 이벤트 기간(2026-12-01~12-31) 밖이라 학부모 할인은 자동 적용되지 않습니다. 필요하면 직접 입력하세요.') + '</p>' +
       '<p class="adm-settle-note" id="adm-settle-refnote">' + (s.refEligible
         ? '<b>친구 추천 이벤트 대상</b> (추천인 ' + esc(c.referrer_name || '-') + (c.referrer_major ? ' · ' + esc(c.referrer_major) : '') + ') → 수수료 <b>' + friend + '%</b> 자동 적용'
         : (c.referrer_name
@@ -2040,13 +2060,20 @@ window.LNAdmin = (function () {
     }
     box.innerHTML = '<div class="adm-settle-out">' +
       '<div class="adm-settle-line"><span>학부모 → 선생님 입금액</span><b>' + num(k.pays) + '원</b></div>' +
-      '<div class="adm-settle-sub">첫 달 레슨비 ' + num(k.fee) + '원 − 학부모 지원 ' + num(k.support) + '원</div>' +
+      '<div class="adm-settle-sub">첫 달 레슨비 ' + num(k.fee) + '원' + (k.support > 0 ? ' − 12월 학부모 할인 ' + num(k.support) + '원' : '') + '</div>' +
       '<div class="adm-settle-line"><span>총 매칭 수수료 (' + k.rate + '%)</span><b>' + num(k.total) + '원</b></div>' +
-      '<div class="adm-settle-line"><span>예치금 차감</span><b>−' + num(k.deposit) + '원</b></div>' +
-      '<div class="adm-settle-line"><span>학부모 지원 차감</span><b>−' + num(k.support) + '원</b></div>' +
-      '<div class="adm-settle-line adm-settle-total"><span>선생님 → 레슨나라 최종 입금 잔액</span><b>' + num(k.remain) + '원</b></div>' +
-      '<div class="adm-settle-sub">계산식: ' + num(k.total) + ' − ' + num(k.deposit) + ' − ' + num(k.support) + ' = ' + num(k.remain) + '원</div>' +
+      '<div class="adm-settle-line"><span>− 방문상담 예치금 (학부모가 이미 입금)</span><b>−' + num(k.deposit) + '원</b></div>' +
+      (k.support > 0 ? '<div class="adm-settle-line"><span>− 학부모 할인분 레슨나라 부담</span><b>−' + num(k.support) + '원</b></div>' : '') +
+      '<div class="adm-settle-line adm-settle-total"><span>선생님 → 레슨나라 입금액</span><b>' + num(k.remain) + '원</b></div>' +
+      '<div class="adm-settle-sub">계산식: ' + num(k.total) + ' − ' + num(k.deposit) + (k.support > 0 ? ' − ' + num(k.support) : '') + ' = ' + num(k.remain) + '원</div>' +
       (k.raw < 0 ? '<div class="adm-settle-warn">차감 합계가 수수료보다 ' + num(-k.raw) + '원 많아 잔액은 0원으로 처리됩니다. (음수 잔액은 청구하지 않습니다)</div>' : '') +
+      '<div class="adm-settle-sum"><b>검산 요약</b>' +
+        '<div><span>학부모 실입금액 (선생님께)</span><b>' + num(k.pays) + '원</b></div>' +
+        '<div><span>선생님 → 레슨나라 입금액</span><b>' + num(k.remain) + '원</b></div>' +
+        '<div><span>선생님 최종 수령액 (수수료 정산 후)</span><b>' + num(Math.max(k.pays - k.remain, 0)) + '원</b></div>' +
+        '<div><span>레슨나라 실수입 (방문상담 예치금 포함)</span><b>' + num(k.deposit + k.remain) + '원</b></div>' +
+      '</div>' +
+      (k.support > 0 ? '<div class="adm-settle-warn2">12월 학부모 할인 ' + num(k.support) + '원은 학부모가 덜 내고 레슨나라가 수수료에서 부담하는 금액입니다. 위에서 <b>학부모 입금액 계산</b>과 <b>수수료 차감</b>에 각각 한 번씩만 반영되며, 같은 금액을 두 번 차감하지 않습니다.</div>' : '') +
     '</div>';
   }
 
@@ -2075,7 +2102,7 @@ window.LNAdmin = (function () {
         p_parent_support: k.support,
         p_save: true,
       });
-      toastAdmin('정산을 저장했습니다. 학부모 입금 ' + num(r.parent_pays) + '원 · 레슨나라 잔액 ' + num(r.fee_remaining) + '원');
+      toastAdmin('정산을 저장했습니다. 학부모 실입금 ' + num(r.parent_pays) + '원 · 선생님 → 레슨나라 ' + num(r.fee_remaining) + '원');
       await loadMatch(matchState.lesson);
     } catch (err) {
       toastAdmin(err.message || '정산을 저장하지 못했습니다.');
@@ -2094,7 +2121,7 @@ window.LNAdmin = (function () {
     const head = '<div class="adm-next" id="adm-next">';
     if (!sel) {
       const ready = cands.filter((c) => c.response === '가능')[0];
-      return head + '<div class="adm-next-head"><b>지금 할 일</b><span class="adm-st adm-ing">' + esc(l.stage || '신규문의') + '</span></div>' +
+      return head + '<div class="adm-next-head"><b>지금 할 일</b><span class="adm-st adm-ing">' + esc(stageText(l.stage || '신규문의')) + '</span></div>' +
         '<p>' + (ready
           ? '<b>' + esc(ready.name || ready.masked) + '</b> 선생님이 <b>수업 가능</b>으로 응답했습니다. 학부모님께 [학부모 전달용 요약]을 보낸 뒤 <b>[최종 선택]</b>을 눌러 주세요.'
           : (cands.length
@@ -2112,25 +2139,25 @@ window.LNAdmin = (function () {
     const dep = sel.deposit_status || 'none';
     if (dep !== '입금확인') {
       const amt = Number((st.settings || {}).deposit_amount == null ? 20000 : (st.settings || {}).deposit_amount);
-      return head + '<div class="adm-next-head"><b>지금 할 일 · 학부모 예치금</b><span class="adm-st ' + (dep === '요청' ? 'adm-ing' : 'adm-wait') + '">' + esc(dep === '요청' ? '입금 확인 요청' : dep === '환불' ? '환불' : dep === '몰수' ? '몰수' : '예치금 전') + '</span></div>' +
+      return head + '<div class="adm-next-head"><b>지금 할 일 · 학부모님 방문상담 예치금</b><span class="adm-st ' + (dep === '요청' ? 'adm-ing' : 'adm-wait') + '">' + esc(dep === '요청' ? '입금 확인 요청' : dep === '환불' ? '환불' : dep === '몰수' ? '몰수' : '방문상담 예치금 전') + '</span></div>' +
         '<p>' + (dep === '환불'
-          ? '예치금이 <b>환불</b> 처리된 상태입니다. 다시 진행하려면 학부모님께 예치금 안내 링크를 다시 보내고, 입금이 확인되면 <b>[예치금 입금 확인]</b>을 눌러 주세요.'
+          ? '방문상담 예치금이 <b>환불</b> 처리된 상태입니다. 다시 진행하려면 학부모님께 방문상담 예치금 안내 링크를 다시 보내고, 입금이 확인되면 <b>[방문상담 예치금 입금 확인]</b>을 눌러 주세요.'
           : dep === '몰수'
-            ? '예치금이 <b>몰수</b> 처리된 상태입니다. 다시 진행하려면 <b>[예치금 입금 확인]</b>을 다시 누르거나 신청 상세의 진행 상태를 확인해 주세요.'
-            : '<b>' + esc(sel.name || sel.masked) + '</b> 선생님으로 확정되었습니다. 학부모님께 예치금 <b>' + num(amt) + '원</b> 안내 링크를 보내고, 입금이 확인되면 <b>[예치금 입금 확인]</b>을 눌러 주세요.') + '</p>' +
+            ? '방문상담 예치금이 <b>몰수</b> 처리된 상태입니다. 다시 진행하려면 <b>[방문상담 예치금 입금 확인]</b>을 다시 누르거나 신청 상세의 진행 상태를 확인해 주세요.'
+            : '<b>' + esc(sel.name || sel.masked) + '</b> 선생님으로 확정되었습니다. 학부모님께 방문상담 예치금 <b>' + num(amt) + '원</b> 안내 링크를 보내고, 입금이 확인되면 <b>[방문상담 예치금 입금 확인]</b>을 눌러 주세요.') + '</p>' +
         (dep === '요청'
           ? '<p class="adm-next-alert">학부모님이 [입금 확인 요청]을 보냈습니다' + (sel.deposit_depositor ? ' · 입금자명 <b>' + esc(sel.deposit_depositor) + '</b>' : '') +
             (sel.deposit_memo ? ' · ' + esc(sel.deposit_memo) : '') + ' — 입금 내역을 확인하고 아래 버튼을 눌러 주세요.</p>'
           : '') +
         '<div class="adm-next-actions">' +
-          '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-deposit" data-id="' + esc(sel.id) + '">학부모 예치금 링크 복사</button>' +
-          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(sel.id) + '" data-kind="confirm">예치금 입금 확인</button>' +
+          '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-deposit" data-id="' + esc(sel.id) + '">학부모님 방문상담 예치금 링크 복사</button>' +
+          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(sel.id) + '" data-kind="confirm">방문상담 예치금 입금 확인</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(sel.id) + '">선생님 카톡 문구+링크</button>' +
         '</div></div>';
     }
     if (sel.settled_at) {
       return head + '<div class="adm-next-head"><b>정산 완료</b><span class="adm-st adm-done">완료</span></div>' +
-        '<p>정산이 완료되었습니다. 선생님 → 레슨나라 입금 잔액은 <b>' + num(sel.fee_remaining) + '원</b>' +
+        '<p>정산이 완료되었습니다. 선생님 → 레슨나라 입금액은 <b>' + num(sel.fee_remaining) + '원</b>' +
           (sel.settle_note ? ' · 메모: ' + esc(sel.settle_note) : '') + '</p>' +
         '<div class="adm-next-actions">' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님 연락처 문구</button>' +
@@ -2138,8 +2165,14 @@ window.LNAdmin = (function () {
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-settle-undo" data-id="' + esc(sel.id) + '">정산 완료 취소</button>' +
         '</div></div>';
     }
-    return head + '<div class="adm-next-head"><b>지금 할 일 · 연락처 전달 & 일정</b><span class="adm-st adm-done">예치금 입금 확인</span></div>' +
-      '<p>예치금 입금이 확인되었습니다. 아래 문구를 복사해 <b>선생님·학부모님께 각각</b> 보내 주세요. 이때 서로의 연락처가 공개됩니다.</p>' +
+    return head + '<div class="adm-next-head"><b>지금 할 일 · 연락처 전달 & 일정</b><span class="adm-st adm-done">방문상담 예치금 입금 확인</span> ' + proceedChip(sel.proceed) + '</div>' +
+      '<p>방문상담 예치금 입금이 확인되었습니다. 아래 문구를 복사해 <b>선생님·학부모님께 각각</b> 보내 주세요. 학부모님 연락처는 선생님이 링크에서 <b>진행 가능</b>을 누르면 열립니다.</p>' +
+      (sel.proceed === '어려움'
+        ? '<p class="adm-next-alert">선생님이 <b>진행 어려움</b>으로 답했습니다' + (sel.decline_reason ? ' · 사유: ' + esc(sel.decline_reason) : '') +
+          ' — 학부모님 연락처와 일정 입력이 닫혀 있습니다. 다른 선생님을 다시 선택하거나 선생님과 협의해 주세요.</p>'
+        : (sel.proceed === '가능'
+          ? '<p class="adm-dim">1단계 응답 완료: 학부모님 연락처가 열렸습니다. 선생님이 3단계에서 일정을 입력하면 📅 캘린더에 표시됩니다.</p>'
+          : '<p class="adm-dim">선생님이 링크 1단계에서 <b>진행 가능</b>을 누르면 학부모님 연락처가 열립니다.</p>')) +
       '<div class="adm-next-actions">' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님께 학부모 연락처 문구</button>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-parent-contact" data-id="' + esc(sel.id) + '">학부모님께 선생님 연락처 문구</button>' +
@@ -2147,12 +2180,63 @@ window.LNAdmin = (function () {
         (sel.report_at
           ? '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-settle-done" data-id="' + esc(sel.id) + '">정산 완료 처리</button>'
           : '') +
-        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(sel.id) + '" data-kind="reset">예치금 확인 취소</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(sel.id) + '" data-kind="reset">방문상담 예치금 확인 취소</button>' +
       '</div>' +
       (sel.report_at
         ? '<p class="adm-dim">선생님 입력: 방문상담 ' + esc(sel.consult_date || '미정') + ' · 첫 수업 ' + esc(sel.first_lesson_date || '미정') + ' · 월 레슨비 ' + num(sel.monthly_fee) + '원</p>'
         : '<p class="adm-dim">선생님이 링크에서 일정·레슨비를 입력하면 [정산 완료 처리]가 열립니다. (정산 계산기에서 먼저 저장해도 됩니다)</p>') +
       '</div>';
+  }
+
+  /* 관리자 일정 직접 입력·수정 (저장하면 캘린더·진행 단계에 반영) */
+  function scheduleEditorHtml(st, sel) {
+    if (!sel) return '';
+    return '<div class="adm-sched" id="adm-sched">' +
+      '<div class="adm-sched-head"><b>방문상담 · 첫 수업 일정</b> ' +
+        (sel.report_at ? '<span class="adm-st adm-done">선생님 입력 완료</span>' : '<span class="adm-st adm-wait">미입력</span>') +
+        (sel.settled_at ? ' <span class="adm-st adm-done">정산 완료</span>' : '') +
+        '<span class="adm-dim">선생님이 #/respond 3단계에서 입력한 일정입니다. 직접 고쳐 저장하면 <b>📅 일정 캘린더</b>에 바로 반영됩니다.</span></div>' +
+      '<div class="adm-sched-form">' +
+        '<label class="adm-ef"><span>방문상담 날짜</span><input class="input" id="adm-sched-consult" type="date" value="' + esc(sel.consult_date || '') + '" /></label>' +
+        '<label class="adm-ef"><span>상담 시간 (선택)</span><input class="input" id="adm-sched-time" maxlength="20" placeholder="예: 오후 7시" value="' + esc(sel.consult_time || '') + '" /></label>' +
+        '<label class="adm-ef"><span>첫 수업 시작일</span><input class="input" id="adm-sched-first" type="date" value="' + esc(sel.first_lesson_date || '') + '" /></label>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-schedule-save" data-id="' + esc(sel.id) + '">일정 저장</button>' +
+      '</div>' +
+      (sel.proceed === '어려움'
+        ? '<p class="adm-sched-alert">선생님이 <b>진행 어려움</b>으로 답했습니다' + (sel.decline_reason ? ' · 사유: ' + esc(sel.decline_reason) : '') +
+          ' — 학부모님 연락처와 일정 입력이 닫혀 있습니다. 다른 선생님을 다시 선택하거나 진행 방향을 정해 주세요.</p>'
+        : (sel.proceed === '가능' ? '<p class="adm-dim">선생님 1단계 응답: <b>진행 가능</b>' + (sel.proceed_at ? ' · ' + esc(dateOf(sel.proceed_at)) : '') + '</p>'
+          : (sel.deposit_status === '입금확인' ? '<p class="adm-dim">선생님이 아직 1단계(진행 가능 여부)에 답하지 않았습니다. 답하면 학부모님 연락처가 열립니다.</p>' : ''))) +
+    '</div>';
+  }
+
+  async function saveSchedule(candidateId, btn) {
+    const c = candById(candidateId);
+    if (!c) return;
+    const consult = (document.getElementById('adm-sched-consult') || {}).value || '';
+    const time = ((document.getElementById('adm-sched-time') || {}).value || '').trim();
+    const first = (document.getElementById('adm-sched-first') || {}).value || '';
+    if (!consult) { toastAdmin('방문상담 날짜를 선택해 주세요.'); return; }
+    if (!first) { toastAdmin('첫 수업 시작일을 선택해 주세요.'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiRpc('ln_admin_schedule_save', {
+        p_lesson_no: matchState.lesson,
+        p_candidate_id: Number(c.id),
+        p_consult_date: consult,
+        p_first_lesson: first,
+        p_consult_time: time || null,
+        p_note: null,
+      });
+      toastAdmin('일정을 저장했습니다. 📅 일정 캘린더에 반영됩니다.');
+      await loadMatch(matchState.lesson);
+      const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
+      if (lrow && r && r.stage) { lrow.bd_stage = r.stage; applyLessonFilters(); }
+      if (r && r.stage) syncStageSelect(r.stage);
+      calState().rows = [];
+    } catch (err) {
+      toastAdmin(err.message || '일정을 저장하지 못했습니다.');
+    } finally { if (btn) btn.disabled = false; }
   }
 
   function matchBlockHtml(st) {
@@ -2163,19 +2247,19 @@ window.LNAdmin = (function () {
     const unregN = cands.filter((c) => c.registered === false).length;
     const head = '<div class="adm-match-head">' +
       '<div><b>매칭 후보 · 선생님 응답</b>' +
-        '<p>추천 → 응답 링크 복사(직접 전달) → 응답 확인 → 최종 선택 → 예치금 확인 → 연락처 전달 → 일정·정산 순서로 진행합니다. ' +
+        '<p>추천 → 응답 링크 복사(직접 전달) → 응답 확인 → 최종 선택 → 방문상담 예치금 확인 → 연락처 전달 → 일정·정산 순서로 진행합니다. ' +
         '<span class="adm-dim">링크는 자동 발송되지 않습니다.</span></p>' +
         (webN ? '<p class="adm-match-sel"><span class="adm-st adm-web">웹 지원 ' + webN + '명</span> ' +
           (unregN ? '<span class="adm-st adm-wait">미등록 직접지원 ' + unregN + '명</span> ' : '') +
           '<span class="adm-dim">홈페이지 레슨 상세에서 바로 지원한 선생님입니다.</span></p>' : '') +
-        (sel ? '<p class="adm-match-sel">확정 선생님: <b>' + esc(sel.name) + '</b> ' + responseChip(sel.response) + ' ' + depositChip(sel.deposit_status) +
+        (sel ? '<p class="adm-match-sel">확정 선생님: <b>' + esc(sel.name) + '</b> ' + responseChip(sel.response) + ' ' + proceedChip(sel.proceed) + ' ' + depositChip(sel.deposit_status) +
           (sel.settled_at ? ' <span class="adm-st adm-done">정산 완료</span>' : '') + '</p>' : '') +
       '</div>' +
       '<div>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
         '<label class="adm-rec-toggle" title="공개 목록에 없는 예전 선생님 계정도 후보로 함께 봅니다"><input type="checkbox" id="adm-rec-inactive" data-rec-inactive /> 비활성 선생님 포함</label>' +
         (nextStageOf(l.stage)
-          ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-advance">다음 단계 → ' + esc(nextStageOf(l.stage)) + '</button>'
+          ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-advance">다음 단계 → ' + esc(stageText(nextStageOf(l.stage))) + '</button>'
           : '') +
       '</div>' +
     '</div>';
@@ -2199,8 +2283,10 @@ window.LNAdmin = (function () {
           (c.status && c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '') +
           '<p>' + esc(sub) + '</p>' +
           '<p class="adm-dim">' + responseChip(c.response) +
+            (c.proceed ? ' ' + proceedChip(c.proceed) : '') +
             ((c.avail_days || (unreg && c.apply_days)) ? ' ' + esc(c.avail_days || c.apply_days) : '') +
             ((web && c.apply_note) ? ' · ' + esc(c.apply_note) : '') +
+            (c.decline_reason ? ' · 사유: ' + esc(c.decline_reason) : '') +
             (c.deposit_status !== 'none' ? ' ' + depositChip(c.deposit_status) : '') + '</p>' +
         '</div>' +
         '<div class="adm-cand-actions">' +
@@ -2210,15 +2296,15 @@ window.LNAdmin = (function () {
           (sel2 ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(c.id) + '">최종 선택</button>') +
           (sel2 && c.deposit_status !== '입금확인' ? '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="confirm">입금 확인(연락처 공개)</button>' : '') +
           (sel2 && c.deposit_status !== '입금확인' ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="refund">환불</button>' : '') +
-          (sel2 && c.deposit_status && c.deposit_status !== 'none' ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="reset">예치금 확인 취소</button>' : '') +
-          (sel2 && c.deposit_status === '입금확인' ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="forfeit">예치금 몰수</button>' : '') +
-          (sel2 ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-deposit" data-id="' + esc(c.id) + '">학부모 예치금 링크</button>' : '') +
+          (sel2 && c.deposit_status && c.deposit_status !== 'none' ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="reset">방문상담 예치금 확인 취소</button>' : '') +
+          (sel2 && c.deposit_status === '입금확인' ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="forfeit">방문상담 예치금 몰수</button>' : '') +
+          (sel2 ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-deposit" data-id="' + esc(c.id) + '">학부모님 방문상담 예치금 링크</button>' : '') +
           (c.report_at ? '<span class="adm-dim">일정 입력됨 · ' + esc(dateOf(c.report_at)) + '</span>' : '') +
         '</div>' +
       '</div>';
     }).join('') : '<div class="adm-empty">아직 후보가 없습니다. ‘조건 맞는 선생님 추천’으로 후보를 골라 링크를 만들거나, 선생님이 레슨 상세에서 직접 지원하면 이 표에 자동으로 모입니다.</div>';
 
-    return head + eventStripHtml(st) + nextStepHtml(st, sel) + recBox + '<div class="adm-cands">' + rows + '</div>' +
+    return head + eventStripHtml(st) + nextStepHtml(st, sel) + scheduleEditorHtml(st, sel) + recBox + '<div class="adm-cands">' + rows + '</div>' +
       '<div id="adm-settle-wrap">' + settleHtml(st) + '</div>';
   }
 
@@ -2245,7 +2331,7 @@ window.LNAdmin = (function () {
           (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
           (c.inactive ? ' <span class="adm-st adm-hold">비활성</span>' : (c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '')) +
           (c.response ? ' ' + responseChip(c.response) : '') +
-          '<span class="adm-rec-sub">' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.major, c.area, c.days].filter(Boolean).join(' · ')) + '</span>' +
+          '<span class="adm-rec-sub">' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.major, c.grad_school, c.grad_major, c.area, c.days].filter(Boolean).join(' · ')) + '</span>' +
         '</span>' +
       '</label>';
     }).join('');
@@ -2314,7 +2400,7 @@ window.LNAdmin = (function () {
   async function selectTeacher(id, btn) {
     const c = candById(id);
     if (!c) return;
-    if (!window.confirm((c.name || c.masked) + ' 선생님으로 최종 선택할까요?\n선택하면 진행 단계가 ‘예치금 대기’로 바뀝니다.')) return;
+    if (!window.confirm((c.name || c.masked) + ' 선생님으로 최종 선택할까요?\n선택하면 진행 단계가 ‘방문상담 예치금 대기’로 바뀝니다.')) return;
     if (btn) btn.disabled = true;
     try {
       const r = await apiRpc('ln_admin_select_teacher', {
@@ -2322,7 +2408,7 @@ window.LNAdmin = (function () {
         p_teacher_no: c.teacher_no == null ? null : c.teacher_no,
         p_candidate_id: Number(c.id),
       });
-      toastAdmin('최종 선택했습니다. 아래 [학부모 예치금 링크 복사]로 학부모님께 예치금을 안내해 주세요.');
+      toastAdmin('최종 선택했습니다. 아래 [학부모님 방문상담 예치금 링크 복사]로 학부모님께 방문상담 예치금을 안내해 주세요.');
       await loadMatch(matchState.lesson, true);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
       if (lrow) { lrow.bd_stage = (r && r.stage) || '예치금 대기'; applyLessonFilters(); }
@@ -2337,11 +2423,11 @@ window.LNAdmin = (function () {
   async function depositAction(id, kind, btn) {
     const c = candById(id);
     if (!c) return;
-    const label = { confirm: '예치금 입금 확인', refund: '예치금 환불', forfeit: '예치금 몰수', reset: '예치금 확인 취소(예치금 대기로 되돌리기)' }[kind] || kind;
+    const label = { confirm: '방문상담 예치금 입금 확인', refund: '방문상담 예치금 환불', forfeit: '방문상담 예치금 몰수', reset: '방문상담 예치금 확인 취소(방문상담 예치금 대기로 되돌리기)' }[kind] || kind;
     const warn = kind === 'confirm'
       ? '\n확인하면 진행 단계가 ‘방문상담 예정’으로 바뀌고 선생님·학부모에게 서로의 연락처가 공개됩니다.'
-      : kind === 'reset' ? '\n입금 확인을 취소하고 ‘예치금 대기’로 되돌립니다. 다시 [입금 확인]을 누를 수 있습니다.'
-      : kind === 'forfeit' ? '\n예치금을 몰수하고 레슨을 ‘완료’로 마감합니다.' : '';
+      : kind === 'reset' ? '\n입금 확인을 취소하고 ‘방문상담 예치금 대기’로 되돌립니다. 다시 [입금 확인]을 누를 수 있습니다.'
+      : kind === 'forfeit' ? '\n방문상담 예치금을 몰수하고 레슨을 ‘완료’로 마감합니다.' : '';
     if (!window.confirm((c.name || c.masked) + ' 건을 ‘' + label + '’ 처리할까요?' + warn)) return;
     if (btn) btn.disabled = true;
     try {
@@ -2352,9 +2438,9 @@ window.LNAdmin = (function () {
         p_action: kind,
       });
       if (r && r.unchanged) {
-        toastAdmin('이미 예치금 입금이 확인된 건입니다.');
+        toastAdmin('이미 방문상담 예치금 입금이 확인된 건입니다.');
       } else if (kind === 'confirm') {
-        toastAdmin('예치금 입금을 확인했습니다. 아래 [선생님께 학부모 연락처 문구]와 [학부모님께 선생님 연락처 문구]를 복사해 보내 주세요.');
+        toastAdmin('방문상담 예치금 입금을 확인했습니다. 아래 [선생님께 학부모 연락처 문구]와 [학부모님께 선생님 연락처 문구]를 복사해 보내 주세요.');
       } else {
         toastAdmin(label + ' 처리했습니다.');
       }
@@ -2376,7 +2462,7 @@ window.LNAdmin = (function () {
       const r = await apiRpc('ln_admin_settle_done', {
         p_lesson_no: matchState.lesson, p_candidate_id: Number(c.id), p_note: null,
       });
-      toastAdmin('정산을 완료 처리했습니다. (레슨나라 입금 잔액 ' + num(r && r.fee_remaining) + '원)');
+      toastAdmin('정산을 완료 처리했습니다. (선생님 → 레슨나라 입금액 ' + num(r && r.fee_remaining) + '원)');
       await loadMatch(matchState.lesson, true);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
       if (lrow) { lrow.bd_stage = '완료'; applyLessonFilters(); }
@@ -2408,11 +2494,11 @@ window.LNAdmin = (function () {
     const cur = (st.lesson || {}).stage || '신규문의';
     const next = nextStageOf(cur);
     if (!next) { toastAdmin('이미 마지막 단계(완료)입니다.'); return; }
-    if (!window.confirm('진행 단계를 ‘' + cur + '’에서 ‘' + next + '’(으)로 바꿀까요?')) return;
+    if (!window.confirm('진행 단계를 ‘' + stageText(cur) + '’에서 ‘' + stageText(next) + '’(으)로 바꿀까요?')) return;
     if (btn) btn.disabled = true;
     try {
       await apiRpc('ln_admin_stage', { p_lesson_no: matchState.lesson, p_stage: next });
-      toastAdmin('진행 단계를 ‘' + next + '’(으)로 바꿨습니다.');
+      toastAdmin('진행 단계를 ‘' + stageText(next) + '’(으)로 바꿨습니다.');
       await loadMatch(matchState.lesson, true);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
       if (lrow) { lrow.bd_stage = next; applyLessonFilters(); }
@@ -2420,6 +2506,157 @@ window.LNAdmin = (function () {
     } catch (err) {
       toastAdmin(err.message || '단계를 바꾸지 못했습니다.');
     } finally { if (btn) btn.disabled = false; }
+  }
+
+  /* ---------- 📅 일정 캘린더 탭 ---------- */
+  const CAL_WD = ['일', '월', '화', '수', '목', '금', '토'];
+  const pad2 = (n) => (n < 10 ? '0' : '') + n;
+  const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+  const ymToday = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
+  const dateStr = (y, m, d) => y + '-' + pad2(m) + '-' + pad2(d);
+  const wdOf = (dstr) => { const [y, m, d] = dstr.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
+  const koDate = (dstr) => { if (!dstr) return ''; const [y, m, d] = dstr.split('-').map(Number); return m + '/' + d + ' (' + CAL_WD[wdOf(dstr)] + ')'; };
+
+  function calState() {
+    if (!state.cal) state.cal = { ym: ymToday(), rows: [], view: 'month', day: '', error: '' };
+    return state.cal;
+  }
+
+  function calendarPanel() {
+    return '<div class="adm-cal-panel" id="adm-cal-panel"><div class="list-loading">일정을 불러오는 중…</div></div>';
+  }
+
+  async function loadCalendar(force) {
+    const box = document.getElementById('adm-cal-panel');
+    if (!box) return;
+    const s = calState();
+    if (s.rows.length && !force) { paintCalendar(); return; }
+    box.innerHTML = '<div class="list-loading">일정을 불러오는 중…</div>';
+    try {
+      const parts = s.ym.split('-').map(Number);
+      const y = parts[0], m = parts[1];
+      const last = new Date(y, m, 0).getDate();
+      const rows = await apiRpc('ln_admin_schedule_list', { p_from: dateStr(y, m, 1), p_to: dateStr(y, m, last) });
+      s.rows = Array.isArray(rows) ? rows : [];
+      s.error = '';
+    } catch (err) {
+      s.rows = [];
+      s.error = err.message || '일정을 불러오지 못했습니다.';
+    }
+    paintCalendar();
+  }
+
+  function eventsOn(rows, dstr) {
+    const out = [];
+    rows.forEach((r) => {
+      if (r.consult_date === dstr) out.push({ kind: 'consult', r: r });
+      if (r.first_lesson_date === dstr) out.push({ kind: 'lesson', r: r });
+    });
+    return out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'consult' ? -1 : 1));
+  }
+
+  function calEventHtml(ev, short) {
+    const who = short ? (ev.r.student_masked || '') : (ev.r.student || ev.r.student_masked || '-');
+    const label = ev.kind === 'consult' ? '방문상담' : '첫 수업';
+    return '<button class="adm-cal-ev ' + ev.kind + '" type="button" data-admin-action="cal-open" data-id="' + esc(ev.r.lesson_no) + '" ' +
+      'title="' + esc(label + ' · ' + (ev.r.student || '') + ' · ' + (ev.r.teacher || '') + ' 선생님') + '">' +
+      '<span class="adm-cal-dot"></span>' + esc(who) + '</button>';
+  }
+
+  function paintCalendar() {
+    const box = document.getElementById('adm-cal-panel');
+    if (!box) return;
+    const s = calState();
+    const parts = s.ym.split('-').map(Number);
+    const y = parts[0], m = parts[1];
+    const today = todayStr();
+    const consultN = s.rows.filter((r) => r.consult_date && r.consult_date.slice(0, 7) === s.ym).length;
+    const lessonN = s.rows.filter((r) => r.first_lesson_date && r.first_lesson_date.slice(0, 7) === s.ym).length;
+
+    let grid = CAL_WD.map((d, i) => '<div class="adm-cal-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') + '">' + d + '</div>').join('');
+    const firstWd = new Date(y, m - 1, 1).getDay();
+    const days = new Date(y, m, 0).getDate();
+    for (let i = 0; i < firstWd; i++) grid += '<div class="adm-cal-cell blank"></div>';
+    for (let d = 1; d <= days; d++) {
+      const ds = dateStr(y, m, d);
+      const evs = eventsOn(s.rows, ds);
+      const shown = evs.slice(0, 3);
+      grid += '<div class="adm-cal-cell' + (ds === today ? ' today' : '') + (s.day === ds ? ' on' : '') + (evs.length ? ' has' : '') + '" ' +
+        'role="button" tabindex="0" data-admin-action="cal-day" data-date="' + ds + '">' +
+        '<span class="adm-cal-num">' + d + '</span>' +
+        '<span class="adm-cal-evs">' + shown.map((e) => calEventHtml(e, true)).join('') +
+          (evs.length > shown.length ? '<span class="adm-cal-more">+' + (evs.length - shown.length) + '</span>' : '') + '</span>' +
+        '</div>';
+    }
+    const tail = (7 - ((firstWd + days) % 7)) % 7;
+    for (let i = 0; i < tail; i++) grid += '<div class="adm-cal-cell blank"></div>';
+
+    const dayEvents = s.day ? eventsOn(s.rows, s.day) : [];
+    const dayBox = s.day
+      ? '<div class="adm-cal-daybox">' +
+          '<div class="adm-cal-dayhead"><b>' + esc(koDate(s.day)) + '</b> <span class="adm-dim">' +
+            (dayEvents.length ? '일정 ' + dayEvents.length + '건' : '일정 없음') + '</span>' +
+            '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="cal-day-close">닫기</button></div>' +
+          (dayEvents.length
+            ? dayEvents.map((e) => '<div class="adm-cal-dayrow">' +
+                '<span class="adm-st ' + (e.kind === 'consult' ? 'adm-ref' : 'adm-done') + '">' + (e.kind === 'consult' ? '방문상담' : '첫 수업') + '</span>' +
+                '<b>' + esc(e.r.student || e.r.student_masked || '-') + '</b>' +
+                '<span class="adm-dim">' + esc(e.r.teacher || '-') + ' 선생님 · ' + esc(subjText(e.r.subject_1, e.r.kind_1)) +
+                  (e.r.sigungu ? ' · ' + esc(e.r.sigungu) : '') + '</span>' +
+                '<span class="adm-dim">' + (e.kind === 'consult' && e.r.consult_time ? esc(e.r.consult_time) : '') + '</span>' +
+                '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="cal-open" data-id="' + esc(e.r.lesson_no) + '">상세 보기</button>' +
+              '</div>').join('')
+            : '<p class="adm-dim">이 날은 등록된 일정이 없습니다.</p>') +
+        '</div>'
+      : '';
+
+    const listBox = '<div class="adm-cal-list">' +
+      '<div class="adm-cal-listrow head"><span>방문상담</span><span>첫 수업</span><span>학생</span><span>선생님</span><span>과목·지역</span><span></span></div>' +
+      (s.rows.length ? s.rows.map((r) => '<div class="adm-cal-listrow">' +
+          '<span class="adm-mono">' + esc(r.consult_date ? koDate(r.consult_date) : '-') + (r.consult_time ? ' ' + esc(r.consult_time) : '') + '</span>' +
+          '<span class="adm-mono">' + esc(r.first_lesson_date ? koDate(r.first_lesson_date) : '-') + '</span>' +
+          '<span class="adm-name">' + esc(r.student || '-') + '</span>' +
+          '<span>' + esc(r.teacher || '-') + '</span>' +
+          '<span class="adm-addr">' + esc(subjText(r.subject_1, r.kind_1)) + (r.sigungu ? ' · ' + esc(r.sigungu) : '') + '</span>' +
+          '<span><button class="btn btn-ghost btn-sm" type="button" data-admin-action="cal-open" data-id="' + esc(r.lesson_no) + '">상세</button></span>' +
+        '</div>').join('') : '<div class="adm-empty">이 달에 등록된 일정이 없습니다. 선생님이 #/respond 3단계에서 일정을 입력하거나, 레슨 상세의 [일정 입력]에서 직접 넣을 수 있습니다.</div>') +
+      '</div>';
+
+    box.innerHTML = '<div class="adm-cal-head">' +
+        '<div class="adm-cal-title">' +
+          '<button class="adm-cal-nav" type="button" data-admin-action="cal-prev" aria-label="이전 달">‹</button>' +
+          '<b>' + y + '년 ' + m + '월</b>' +
+          '<button class="adm-cal-nav" type="button" data-admin-action="cal-next" aria-label="다음 달">›</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="cal-today">이번 달</button>' +
+        '</div>' +
+        '<div class="adm-cal-actions">' +
+          '<span class="adm-cal-count">방문상담 <b>' + consultN + '</b> · 첫 수업 <b>' + lessonN + '</b></span>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="cal-view" data-view="' + (s.view === 'month' ? 'list' : 'month') + '">' +
+            (s.view === 'month' ? '목록 보기' : '달력 보기') + '</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="cal-refresh">새로고침</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="adm-cal-legend"><span class="adm-cal-key consult">방문상담</span><span class="adm-cal-key lesson">첫 수업</span>' +
+        '<span class="adm-dim">일정을 누르면 해당 레슨 상세로 이동합니다.</span></div>' +
+      (s.error ? '<div class="adm-empty">' + esc(s.error) + '</div>'
+        : s.view === 'month' ? '<div class="adm-cal-scroll"><div class="adm-cal">' + grid + '</div></div>' + dayBox : listBox);
+  }
+
+  function calShift(delta) {
+    const s = calState();
+    const parts = s.ym.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1 + delta, 1);
+    s.ym = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+    s.day = '';
+    s.rows = [];
+    loadCalendar(true);
+  }
+
+  function openLessonFromCalendar(lessonNo) {
+    const id = Number(lessonNo);
+    if (!id) return;
+    switchTab('lessons');
+    setTimeout(() => { openLesson(id); }, 220);
   }
 
   /* ---------- 매칭·설정 탭 ---------- */
@@ -2447,15 +2684,15 @@ window.LNAdmin = (function () {
     const amount = v.deposit_amount == null ? 20000 : v.deposit_amount;
     const rate = v.fee_rate == null ? 50 : v.fee_rate;
     return '<div class="adm-detail card adm-settings">' +
-      '<div class="adm-detail-head"><div><span class="adm-detail-kicker">매칭 설정</span><h2>예치금 · 수수료 · 입금 계좌</h2>' +
+      '<div class="adm-detail-head"><div><span class="adm-detail-kicker">매칭 설정</span><h2>방문상담 예치금 · 수수료 · 입금 계좌</h2>' +
         '<p>여기 값은 선생님·학부모 링크 화면과 정산 계산에 바로 반영됩니다.</p></div></div>' +
       '<div class="adm-edit-grid">' +
-        '<label class="adm-ef"><span>매칭 예치금 (원)</span><input class="input" id="adm-set-amount" type="number" min="0" step="1000" value="' + esc(amount) + '" /></label>' +
+        '<label class="adm-ef"><span>방문상담 예치금 (원)</span><input class="input" id="adm-set-amount" type="number" min="0" step="1000" value="' + esc(amount) + '" /></label>' +
         '<label class="adm-ef"><span>매칭 수수료율 (첫 달 레슨비의 %)</span><input class="input" id="adm-set-rate" type="number" min="0" max="100" step="5" value="' + esc(rate) + '" /></label>' +
         '<label class="adm-ef"><span>입금 은행</span><input class="input" id="adm-set-bank" maxlength="30" value="' + esc(v.bank_name || '') + '" placeholder="예: 신한은행" /></label>' +
         '<label class="adm-ef"><span>입금 계좌번호</span><input class="input" id="adm-set-account" maxlength="50" value="' + esc(v.bank_account || '') + '" placeholder="예: 110-000-000000" /></label>' +
         '<label class="adm-ef"><span>예금주</span><input class="input" id="adm-set-holder" maxlength="30" value="' + esc(v.bank_holder || '') + '" placeholder="예: 송지애(레슨나라)" /></label>' +
-        '<label class="adm-ef adm-ef-wide"><span>예치금 안내 문구</span><textarea class="input" id="adm-set-policy" maxlength="1000">' + esc(v.deposit_policy || '') + '</textarea></label>' +
+        '<label class="adm-ef adm-ef-wide"><span>방문상담 예치금 안내 문구</span><textarea class="input" id="adm-set-policy" maxlength="1000">' + esc(v.deposit_policy || '') + '</textarea></label>' +
       '</div>' +
       '<p class="adm-fhint">계좌를 비워 두면 링크 화면에 “관리자 문의 / 추후 안내”로 표시됩니다.</p>' +
       '<div class="adm-edit-actions"><button class="btn btn-primary btn-sm" type="button" data-admin-action="settings-save">설정 저장</button></div>' +
@@ -2473,8 +2710,8 @@ window.LNAdmin = (function () {
       '</div>' +
       '<div class="adm-detail card">' +
         '<div class="adm-detail-head"><div><span class="adm-detail-kicker">진행 단계</span><h2>레슨 진행 파이프라인 8단계</h2></div></div>' +
-        '<p class="adm-content">' + STAGES.map((st, i) => (i + 1) + '. ' + esc(st)).join(' → ') + '</p>' +
-        '<p class="adm-fhint">선생님 응답(가능) → 학부모 선택대기, 최종 선택 → 예치금 대기, 입금 확인 → 방문상담 예정, 일정 입력 → 첫수업/정산대기 로 자동 전환됩니다.</p>' +
+        '<p class="adm-content">' + STAGES.map((st, i) => (i + 1) + '. ' + esc(stageText(st))).join(' → ') + '</p>' +
+        '<p class="adm-fhint">선생님 응답(가능) → 학부모 선택대기, 최종 선택 → 방문상담 예치금 대기, 입금 확인 → 방문상담 예정, 일정 입력 → 첫수업/정산대기 로 자동 전환됩니다.</p>' +
       '</div>';
   }
 
@@ -2655,7 +2892,7 @@ window.LNAdmin = (function () {
       apiRpc('ln_admin_stage', { p_lesson_no: Number(id), p_stage: val }).then(() => {
         const hint = document.getElementById('adm-status-hint');
         if (hint) hint.textContent = '저장됨 · ' + new Date().toLocaleTimeString('ko-KR');
-        toastAdmin('진행 단계를 "' + val + '"(으)로 저장했습니다.');
+        toastAdmin('진행 단계를 "' + stageText(val) + '"(으)로 저장했습니다.');
         (state.lesson.all || []).forEach((x) => {
           if (String(x.bd_idx) === String(id)) { x.bd_stage = val; x.bd_etc = (val === '신규문의' ? '대기' : val === '완료' ? '연결완료' : '상담중'); }
         });
@@ -2836,6 +3073,9 @@ window.LNAdmin = (function () {
         if (c && matchState.st) copyText(reportLinkText(c, matchState.st), '선생님께 보낼 일정·정산 입력 링크 문구를 복사했습니다.');
         break;
       }
+      case 'match-schedule-save':
+        saveSchedule(el.dataset.id, el);
+        break;
       case 'match-settle-done':
         settleDone(el.dataset.id, el);
         break;
@@ -2849,12 +3089,12 @@ window.LNAdmin = (function () {
         const c = candById(el.dataset.id);
         if (!c) break;
         const amt = ((matchState.st || {}).settings || {}).deposit_amount;
-        const text = '[레슨나라] 매칭 예치금 안내\n' +
+        const text = '[레슨나라] 방문상담 예치금 안내\n' +
           '선생님: ' + (c.masked || 'OO') + ' 선생님\n' +
-          '예치금: ' + Number(amt == null ? 20000 : amt).toLocaleString('ko-KR') + '원 (수업 불발 시 100% 환불·이월)\n' +
+          '방문상담 예치금: ' + Number(amt == null ? 20000 : amt).toLocaleString('ko-KR') + '원 (수업 불발 시 100% 환불·이월)\n' +
           '아래 링크에서 입금 계좌를 확인하고 [입금 확인 요청]을 눌러 주세요.\n' +
           linkFor('deposit', c.deposit_token);
-        copyText(text, '학부모 예치금 안내 문구+링크를 복사했습니다.');
+        copyText(text, '학부모님 방문상담 예치금 안내 문구+링크를 복사했습니다.');
         break;
       }
       case 'match-select':
@@ -2862,6 +3102,42 @@ window.LNAdmin = (function () {
         break;
       case 'match-deposit':
         depositAction(el.dataset.id, el.dataset.kind, el);
+        break;
+      case 'cal-prev': calShift(-1); break;
+      case 'cal-next': calShift(1); break;
+      case 'cal-today': {
+        const s = calState();
+        s.ym = ymToday(); s.day = ''; s.rows = [];
+        loadCalendar(true);
+        break;
+      }
+      case 'cal-refresh': {
+        const s = calState();
+        s.rows = [];
+        loadCalendar(true);
+        toastAdmin('일정을 새로 불러왔습니다.');
+        break;
+      }
+      case 'cal-view': {
+        const s = calState();
+        s.view = el.dataset.view === 'list' ? 'list' : 'month';
+        paintCalendar();
+        break;
+      }
+      case 'cal-day': {
+        const s = calState();
+        s.day = el.dataset.date || '';
+        paintCalendar();
+        break;
+      }
+      case 'cal-day-close': {
+        const s = calState();
+        s.day = '';
+        paintCalendar();
+        break;
+      }
+      case 'cal-open':
+        openLessonFromCalendar(el.dataset.id);
         break;
       case 'settings-save':
         saveSettings(el);
