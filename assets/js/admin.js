@@ -1660,6 +1660,11 @@ window.LNAdmin = (function () {
     return head + recBox + '<div class="adm-cands">' + rows + '</div>';
   }
 
+  function syncStageSelect(stage) {
+    const sel = document.getElementById('adm-status-select');
+    if (sel && stage) sel.value = stage;
+  }
+
   function includeInactive() {
     const el = document.getElementById('adm-rec-inactive');
     return !!(el && el.checked);
@@ -1732,6 +1737,7 @@ window.LNAdmin = (function () {
       await loadMatch(matchState.lesson);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
       if (lrow) { lrow.bd_stage = '선생님 응답대기'; applyLessonFilters(); }
+      syncStageSelect('선생님 응답대기');
     } catch (err) {
       toastAdmin(err.message || '링크를 만들지 못했습니다.');
     } finally { if (btn) btn.disabled = false; }
@@ -1752,6 +1758,7 @@ window.LNAdmin = (function () {
       await loadMatch(matchState.lesson);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
       if (lrow) { lrow.bd_stage = (r && r.stage) || '예치금 대기'; applyLessonFilters(); }
+      syncStageSelect((r && r.stage) || '예치금 대기');
       const box = document.getElementById('adm-match-recommend');
       if (box) box.innerHTML = '';
     } catch (err) {
@@ -1776,6 +1783,7 @@ window.LNAdmin = (function () {
       await loadMatch(matchState.lesson);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
       if (lrow && r && r.stage) { lrow.bd_stage = r.stage; applyLessonFilters(); }
+      if (r && r.stage) syncStageSelect(r.stage);
     } catch (err) {
       toastAdmin(err.message || '처리하지 못했습니다.');
     } finally { if (btn) btn.disabled = false; }
