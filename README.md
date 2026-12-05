@@ -294,3 +294,14 @@ lessonnara-renewal/
   - **입금 확인 요청은 학부모 예치금 링크에서만** 보낼 수 있습니다(선생님 링크로는 차단). 선생님 화면에는 예치금 진행 상태만 간단히 표시됩니다.
 - **DB**: `db/migrations/ln_match_flow_20261205.sql` — `ln_stage_etc` 헬퍼, `ln_match_candidates.fee_settled_at`·`settle_note` 컬럼, `ln_admin_match_state`(연락처·예치금 요청·정산 완료 필드), `ln_match_get`(학부모용 `teacher_contact`), `ln_admin_select_teacher`·`ln_admin_deposit`·`ln_admin_stage`·`ln_match_report`·`ln_admin_settle_calc` 갱신, `ln_admin_settle_done`·`ln_admin_settle_undo`·`ln_deposit_request`(학부모 링크 전용) 추가. (적용 완료)
 - **검증**: 실제 브라우저(Chromium) E2E 46건 — 테스트 레슨·선생님으로 후보 추천 → 카톡 문구 실명 → 선생님 응답 → 최종 선택 → 예치금 링크·입금 요청 → 관리자 입금 확인 → 연락처 문구·상호 공개 → 일정·정산 저장 → 정산 완료/취소 → 예치금 확인 취소/재확인까지 전 구간 통과. 안전장치 API 25건, 모바일(390×844) 가로 넘침 0·콘솔 오류 0. 테스트 데이터는 삭제해 원복했습니다.
+
+## 17) 레슨 목록 정리 · 11~12월 예시 글 (2026-12-05 추가, v=20261205ab)
+제이(@jei338) 님 요청으로 옛 레슨 글의 상태를 정리하고, 최근 문의처럼 보이는 예시 글을 넣었습니다.
+
+- **2025년 및 이전 1,507건**: `bd_stage='완료'`, `bd_etc='연결완료'` 로 일괄 변경. 변경 전 값은 `work/lessonnara-db-export/backup_lessons_stage_20261205.json`(bd_idx·bd_reg_date·bd_stage·bd_etc·bd_hidden)에 백업했습니다. 실제 2026년 신청(#1603)과 #1604·#1605는 그대로 두었습니다.
+- **2026-11 ~ 12-05 예시 글 12건**: 클래식피아노·바이올린·첼로·플룻·클라리넷·성악·실용음악보컬·드럼·통기타·우쿨렐레, 서울 강남·서초·송파·마포 / 인천 연수구 송도 / 경기 성남시 분당. 상태는 신규문의 3 · 상담완료 3 · 방문상담 예정 2 · 완료 4.
+  - 번호(1606·1609·1611·1612·1614·1616·1621·1630·1640·1641·1646·1654)는 `t_bbs_comment` 과거 댓글이 붙지 않는 값으로 골랐습니다. 댓글 테이블이 게시판 구분 없이 `bd_idx` 로만 연결돼 있어, 연속 번호를 쓰면 2016~17년 지원 댓글이 딸려 보입니다.
+- **관리자 전용 구분**: `t_bbs_type_formail.bd_admin_memo`(text)를 추가하고 예시 글에 `[예시/샘플 글] …` 을 적었습니다. `#/admin` 레슨 목록에는 `샘플` 배지, 상세에는 안내 박스가 나옵니다. **`public_lessons_view` 에는 이 컬럼이 없어 공개 화면(#/lessons·홈·레슨 상세)에는 노출되지 않습니다.**
+- **알림**: 적재 시 `select set_config('ln.notify','off',true)` 로 `ln_notify_new_lesson` → `ln_post_notify` 를 건너뛰었습니다. `ln_notify_log` 에 예시 글 기록 0건(재발송 장치 없음) 확인.
+- **DB**: `db/migrations/ln_lesson_samples_20261205.sql` (적용 완료).
+- **검증**: 로컬 Chromium 12/12 — 공개 목록·상세에 '샘플' 문자열 0, 관리자 목록 배지·상세 안내 표시, 실제 신청(#1603)에는 배지 없음, 콘솔·네트워크 오류 0. 스크린샷 `previews/2026-12-05-lesson-samples/`.

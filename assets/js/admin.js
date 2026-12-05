@@ -217,7 +217,7 @@ window.LNAdmin = (function () {
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
   const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_verify_photo_path';
-  const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note';
+  const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note,bd_admin_memo';
 
   const SIDO = [
     { key: '서울', aliases: ['서울'] }, { key: '부산', aliases: ['부산'] }, { key: '대구', aliases: ['대구'] },
@@ -264,6 +264,12 @@ window.LNAdmin = (function () {
     if (isNaN(d.getTime())) return false;
     return (Date.now() - d.getTime()) < 24 * 60 * 60 * 1000;
   }
+  /* 예시/샘플 글 구분: bd_admin_memo 에 [예시/샘플 글] 이 적혀 있으면 관리자 화면에서만 배지 표시 */
+  function isSampleLesson(x) {
+    const memo = String((x && x.bd_admin_memo) || '');
+    return memo.indexOf('[예시') >= 0 || memo.indexOf('샘플') >= 0;
+  }
+
   function prepareLesson(x) {
     x._areaRaw = [x.bd_addr_1, x.bd_addr_2].filter(Boolean).join(' | ');
     x._areaNorm = nz(x._areaRaw);
@@ -785,7 +791,7 @@ window.LNAdmin = (function () {
           '<span>' + esc(lessonSubject(r)) + '</span>' +
           '<span class="adm-addr">' + esc([r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ').slice(0, 26) || '-') + '</span>' +
           '<span class="adm-date">' + esc(dateOf(r.bd_reg_date)) + '</span>' +
-          '<span>' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span> ' : '') + (r.bd_companion_yn ? '<span class="adm-st adm-ref">동반</span> ' : '') + statusChip(statusOf(r)) + '</span>' +
+          '<span>' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span> ' : '') + (r.bd_companion_yn ? '<span class="adm-st adm-ref">동반</span> ' : '') + (isSampleLesson(r) ? '<span class="adm-st adm-ref" title="공개 화면에는 표시되지 않는 예시 글입니다">샘플</span> ' : '') + statusChip(statusOf(r)) + '</span>' +
         '</button>';
       }).join('');
     }
@@ -799,10 +805,12 @@ window.LNAdmin = (function () {
     return '<div class="adm-detail card">' +
       '<div class="adm-detail-head">' +
         '<div><span class="adm-detail-kicker">레슨 신청 #' + esc(r.bd_idx) + '</span>' +
-          '<h2>' + esc(dash(r.bd_writer)) + ' 님 <span id="adm-hidden-state">' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span>' : '<span class="adm-st adm-done">공개</span>') + '</span></h2>' +
+          '<h2>' + esc(dash(r.bd_writer)) + ' 님 <span id="adm-hidden-state">' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span>' : '<span class="adm-st adm-done">공개</span>') + '</span>' +
+            (isSampleLesson(r) ? ' <span class="adm-st adm-ref">샘플</span>' : '') + '</h2>' +
           '<p>' + esc(lessonSubject(r)) + ' · ' + esc(dateOf(r.bd_reg_date)) + ' 접수</p></div>' +
         '<button class="adm-close" type="button" data-admin-action="detail-close" data-tab="lessons" aria-label="상세 닫기">✕</button>' +
       '</div>' +
+      (isSampleLesson(r) ? '<div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:#fdeaf5;color:#7d1250;font-size:12.5px;line-height:1.65">관리자 전용 표시 — 실제 학부모 신청이 아닌 <b>예시(샘플) 글</b>입니다. 공개 화면(#/lessons·홈·레슨 상세)에는 샘플 표시가 노출되지 않습니다.<br><span style="color:#a1166b">' + esc(String(r.bd_admin_memo || '')) + '</span></div>' : '') +
       '<div class="adm-status-row">' +
         '<label for="adm-status-select"><b>진행 상태</b></label>' +
         '<select class="input adm-select" id="adm-status-select" data-admin-action="status-set" data-id="' + esc(r.bd_idx) + '">' +
