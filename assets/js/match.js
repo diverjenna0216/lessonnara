@@ -114,7 +114,7 @@ window.LNMatch = (function () {
 
     let body = '';
     if (status === '입금확인') {
-      body = '<div class="tk-done-line"><b>예치금 입금이 확인되었습니다.</b><span>이제 선생님과 일정을 잡을 수 있습니다.</span></div>';
+      body = '<div class="tk-done-line"><b>예치금 입금이 확인되었습니다.</b><span>이제 선생님과 직접 연락해 일정을 잡을 수 있습니다.</span></div>';
     } else if (status === '환불' || status === '몰수') {
       body = '<div class="tk-done-line"><b>예치금 처리 결과: ' + esc(statusText) + '</b><span>자세한 내용은 매니저에게 문의해 주세요.</span></div>';
     } else if (status === '요청') {
@@ -150,6 +150,20 @@ window.LNMatch = (function () {
     '</div>';
   }
 
+  /* 선생님 화면: 예치금은 진행 상태만 간단히 (입금 계좌·요청 버튼은 학부모 화면 전용) */
+  function teacherDepositStatus(st) {
+    const c = st.candidate || {};
+    const status = c.deposit_status || 'none';
+    const label = {
+      'none': ['학부모님 예치금 입금 대기', '매니저가 학부모님께 예치금을 안내했습니다. 입금이 확인되면 학부모님 연락처가 열립니다.'],
+      '요청': ['학부모님 입금 확인 요청', '학부모님이 입금 확인을 요청했습니다. 매니저가 확인하면 학부모님 연락처가 열립니다.'],
+      '입금확인': ['학부모님 예치금 입금 확인 완료', '이제 학부모님께 직접 연락해 방문상담 일정을 잡아 주세요.'],
+      '환불': ['예치금 환불 처리', '자세한 내용은 매니저에게 문의해 주세요.'],
+      '몰수': ['예치금 몰수 처리', '자세한 내용은 매니저에게 문의해 주세요.'],
+    }[status] || ['예치금 안내', '매니저에게 문의해 주세요.'];
+    return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">학부모님 예치금</span><h2>' + esc(label[0]) + '</h2><p>' + esc(label[1]) + '</p></div></div>';
+  }
+
   function contactBox(st) {
     const c = st.contact;
     if (!c) return '';
@@ -162,6 +176,30 @@ window.LNMatch = (function () {
         (c.kakao ? '<div><dt>카카오톡</dt><dd>' + esc(c.kakao) + '</dd></div>' : '') +
         '<div><dt>지역</dt><dd>' + esc(dash(c.addr)) + (c.post ? ' (' + esc(c.post) + ')' : '') + '</dd></div>' +
       '</dl>' +
+      (st.candidate && st.candidate.consult_date
+        ? '<p class="tk-note">방문상담 예정일: <b>' + esc(st.candidate.consult_date) + '</b>' +
+            (st.candidate.first_lesson_date ? ' · 첫 수업: <b>' + esc(st.candidate.first_lesson_date) + '</b>' : '') + '</p>'
+        : '') +
+    '</div>';
+  }
+
+  /* 학부모 화면: 예치금 입금 확인 후 확정 선생님 연락처 공개 */
+  function teacherContactBox(st) {
+    const t = st.teacher_contact;
+    if (!t) return '';
+    return '<div class="tk-card tk-contact">' +
+      '<div class="tk-card-head"><span class="tk-kicker">확정 선생님 연락처</span><h2>' + esc(dash(t.name)) + ' 선생님' +
+        (t.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h2>' +
+        '<p>예치금 입금이 확인되어 선생님 연락처가 열렸습니다. 선생님과 직접 방문상담 일정을 잡아 주세요.</p></div>' +
+      '<dl class="tk-list">' +
+        '<div><dt>선생님</dt><dd>' + esc(dash(t.name)) + '</dd></div>' +
+        '<div><dt>휴대폰</dt><dd><a class="tk-tel" href="tel:' + esc(String(t.phone || '').replace(/[^0-9+]/g, '')) + '">' + esc(dash(t.phone)) + '</a></dd></div>' +
+        (t.kakao ? '<div><dt>카카오톡</dt><dd>' + esc(t.kakao) + '</dd></div>' : '') +
+        (t.subject_1 ? '<div><dt>과목</dt><dd>' + esc(subjLabel(t.subject_1, t.kind_1)) + (t.career ? ' · 경력 ' + esc(t.career) + '년 이상' : '') + '</dd></div>' : '') +
+        (st.candidate && st.candidate.consult_date ? '<div><dt>방문상담</dt><dd>' + esc(st.candidate.consult_date) + '</dd></div>' : '') +
+        (st.candidate && st.candidate.first_lesson_date ? '<div><dt>첫 수업</dt><dd>' + esc(st.candidate.first_lesson_date) + '</dd></div>' : '') +
+      '</dl>' +
+      '<p class="tk-note">선생님과 통화가 어렵거나 일정 변경이 필요하면 매니저(카카오톡 채널 ‘레슨나라’)에게 알려 주세요.</p>' +
     '</div>';
   }
 
@@ -252,6 +290,10 @@ window.LNMatch = (function () {
 
   function reportForm(st) {
     const c = st.candidate || {};
+    if (c.settled_at) {
+      return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">일정·정산</span>' +
+        '<h2>정산이 완료되었습니다</h2><p>첫 수업 일정과 레슨비 정산이 마감되었습니다. 변경이 필요하면 매니저(카카오톡 채널 ‘레슨나라’)에게 알려 주세요.</p></div></div>';
+    }
     if ((c.deposit_status || '') !== '입금확인') {
       return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">일정·정산 입력</span>' +
         '<h2>예치금 입금 확인 후 입력할 수 있습니다</h2>' +
@@ -293,10 +335,10 @@ window.LNMatch = (function () {
       root.innerHTML = '<div class="tk-stack">' +
         stageBar(st.stage) +
         lessonCard(st.lesson) +
-        (st.teacher && st.teacher.masked ? '<div class="tk-card tk-teacher"><span class="tk-kicker">담당 선생님</span><h3>' +
-          esc(st.teacher.masked) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3></div>' : '') +
+        (st.teacher && (st.teacher.name || st.teacher.masked) ? '<div class="tk-card tk-teacher"><span class="tk-kicker">담당 선생님</span><h3>' +
+          esc(st.teacher.name || st.teacher.masked) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3></div>' : '') +
         respondCard(st) +
-        (st.candidate && st.candidate.selected ? depositBox(st, { askButton: true }) : '') +
+        (st.candidate && st.candidate.selected ? teacherDepositStatus(st) : '') +
         contactBox(st) +
         reportForm(st) +
         reportCard(st) +
@@ -332,11 +374,12 @@ window.LNMatch = (function () {
         stageBar(st.stage) +
         (sel ? '' : '<div class="tk-card tk-alert"><b>아직 선생님 매칭이 확정되지 않았습니다</b><p>매니저가 선생님을 확정하면 이 화면에서 예치금을 안내받을 수 있습니다.</p></div>') +
         lessonCard(st.lesson) +
-        (st.teacher && st.teacher.masked ? '<div class="tk-card tk-teacher"><span class="tk-kicker">확정 선생님</span><h3>' +
-          esc(st.teacher.masked) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3>' +
+        (st.teacher && (st.teacher.masked || st.teacher.name) ? '<div class="tk-card tk-teacher"><span class="tk-kicker">확정 선생님</span><h3>' +
+          esc(st.teacher_contact ? (st.teacher_contact.name || st.teacher.name) : (st.teacher.masked || st.teacher.name)) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3>' +
           (st.teacher.subject_1 ? '<p>' + esc(subjLabel(st.teacher.subject_1, st.teacher.kind_1)) + (st.teacher.career ? ' · 경력 ' + esc(st.teacher.career) + '년 이상' : '') + '</p>' : '') +
           '</div>' : '') +
         depositBox(st, { askButton: sel }) +
+        teacherContactBox(st) +
         '<div class="tk-foot">입금 확인은 관리자가 직접 확인합니다. 문의: 카카오톡 채널 ‘레슨나라’</div>' +
         '</div>';
     }).catch((err) => { root.innerHTML = errBox(err && err.message); });
@@ -405,7 +448,7 @@ window.LNMatch = (function () {
       : p.verified ? '<p class="tk-note">전공 인증이 완료된 선생님입니다.</p>' : '';
     return '<div class="tk-card">' +
         '<div class="tk-card-head"><span class="tk-kicker">내 프로필</span>' +
-          '<h2>' + esc(p.masked) + ' 선생님' + verified + '</h2>' +
+          '<h2>' + esc(p.name || p.masked) + ' 선생님' + verified + '</h2>' +
           '<p>' + esc(subjLabel(p.subject_1, p.kind_1)) + ' · ' + esc(p.area_text || '지역 미기재') + '</p></div>' +
         '<dl class="tk-list">' +
           '<div><dt>현재 상태</dt><dd><b>' + esc(statusLabel(p.status)) + '</b></dd></div>' +
