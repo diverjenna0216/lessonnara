@@ -171,7 +171,8 @@ window.LNApi = (function () {
   }
 
   /* ---------- 조회 컬럼 ---------- */
-  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,reg_date,instrument_name,is_verified,school,school_major,grad_school,grad_major';
+  /* 공개 화면은 학교명 미노출 — 뷰도 school/grad_school 을 NULL 로 내려주지만 컬럼 자체는 요청하지 않는다 */
+  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,reg_date,instrument_name,is_verified,school_major,grad_major';
   const TEACHER_FULL_SELECT = TEACHER_LIST_SELECT;
   const LESSON_LIST_SELECT = 'lesson_no,title,writer_masked,sido,sigungu,subject_code_1,subject_kind_code_1,subject_code_2,subject_kind_code_2,scholarship_code,comment_count,web_apply_count,lesson_cnt,lesson_min,hope_day,reg_date';
   const LESSON_FULL_SELECT = LESSON_LIST_SELECT + ',hope_place,hope_place_etc,lesson_form,start_type,start_hour,end_type,end_hour,study_level,contact_time';
@@ -248,9 +249,9 @@ window.LNApi = (function () {
       sido: r.sido || '',
       gu: r.sigungu || '',
       verified: r.is_verified === true,
-      school: r.school || '',
+      school: '',          /* 공개 화면에서는 학교명을 받지 않는다 */
       major: r.school_major || '',
-      gradSchool: r.grad_school || '',
+      gradSchool: '',      /* 공개 화면에서는 학교명을 받지 않는다 */
       gradMajor: r.grad_major || '',
       raw: r,
     };

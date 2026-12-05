@@ -335,3 +335,17 @@ lessonnara-renewal/
 - **매칭 화면 전공 표기**: `ln_match_get`(학부모·선생님 링크의 선생님 요약)·`ln_admin_recommend`·`ln_admin_match_state`(관리자 후보 카드)의 `major`도 대학교 전공 기준으로 바꾸고 `grad_major`를 함께 넘깁니다(표시 전용, 매칭 판정 로직 그대로). `db/migrations/ln_major_split_match_20261205.sql` (적용 완료)
 - **DB**: `db/migrations/ln_major_split_20261205.sql` — `ln_register_teacher`(+`p_major_2`), `register_teacher`(+`p_major_2`), `ln_profile_get`(`major`=대학 전공·`grad_major` 추가), `ln_profile_update`(`school`·`major`·`grad_school`·`grad_major` 저장), `ln_admin_update_teacher`(`major`→`m_major_2`, `grad_major`→`m_major_3`), `public_teachers_view`(`school`·`school_major`·`grad_school`·`grad_major` 추가), `ln_edu_clean` 신설. (적용 완료)
 - **검증**: DB 트랜잭션(`ln.notify='off'` + 예외 롤백) 8종 — 등록·현행화·‘해당없음’ 시 대학원 전공 자동 비움·관리자 수정·이관 표시(#100385)·fallback(#102758) 통과. 로컬 Chromium 19/19 — 등록 폼 4칸·등록 요청 본문(`p_major`/`p_major_2`), 공개 카드 대학·대학원 구분(PC·모바일), `#/profile-update` 4칸 조회, `#/admin` 상세·수정·검색, 콘솔 에러 0. **라이브 등록 E2E는 하지 않아 제이 님께 테스트 메일 0통**(등록 요청은 브라우저에서 가로채 검증). 스크린샷 `previews/2026-12-05-major-split/`.
+
+## 20) 공개 화면 학교명 숨김 · 홈 특징 섹션 숨김 · 공지 2건 (2026-12-05 추가, v=20261205ad)
+제이(@jei338) 님 피클 요청 3건을 한 번에 반영했습니다.
+
+- **공개 화면은 전공만, 학교명은 숨김**
+  - `#/teachers` · `#/` 홈 선생님 카드의 학력 줄을 `대학 {대학교 전공} · 대학원 {대학원 전공}` 으로 바꿨습니다(예: `대학 피아노 · 대학원 음악교육`). 대학원 전공이 없으면 `대학 피아노`만, 대학 전공이 비어 있으면 그 줄을 생략합니다. 학교명(`school`·`grad_school`)은 화면에 쓰지 않습니다.
+  - `assets/js/api.js`: 공개 목록 조회 컬럼(`TEACHER_LIST_SELECT`)에서 `school`·`grad_school` 을 빼고 `school_major`·`grad_major` 만 요청합니다.
+  - **DB**: `db/migrations/ln_hide_school_20261205.sql` (적용 완료) — `public_teachers_view` 의 `school`·`grad_school` 을 `NULL::text` 로 마스킹(컬럼 이름·순서·타입은 그대로라 구버전 캐시 JS 가 `school` 을 select 해도 오류 없이 null 로 내려갑니다), `ln_match_get`(학부모·선생님 매칭 링크 응답)의 `teacher.school`·`grad_school` 도 null. 관리자 RPC(`ln_admin_recommend`·`ln_admin_match_state`)와 `#/admin`·`#/profile-update` 는 학교명·전공 전체를 그대로 조회·검색·수정합니다. 되돌리기 SQL 은 `db/migrations/ln_hide_school_20261205_rollback.sql`.
+- **홈 '왜 레슨나라인가요' 섹션 숨김**: `assets/js/app.js` 홈에서 통계 스트립(누적 등록 선생님·새로 들어온 레슨·운영 연수·시·도)과 특징 카드 4개 묶음을 렌더하지 않습니다(코드는 주석과 함께 보존 — `const features = '';`).
+- **공지사항 2건 추가**: 공지 목록은 DB 가 아니라 `assets/js/data.js` 의 `notices` 배열(정적 데이터)에서 그리므로 DB INSERT 없이 배열 맨 앞에 추가했습니다(테스트 메일 0통). 홈 '레슨나라 소식'에도 상위 4건으로 함께 노출됩니다.
+  - `#3171 레슨나라의 약속` — 맞춤 1:1 매칭 / 연결비·입회비 0원 / 15분 무료 방문상담 / 첫 달부터 직접 입금 / 검증된 전공자.
+  - `#3170 레슨 연결 절차 안내` — 1단계 레슨 신청 → 2단계 매니저 상담·후보 프로필 → 3단계 선생님 통화·15분 무료 방문상담 → 4단계 첫 수업 시작(12월 이벤트 ~12/31 포함).
+  - 옛 규정(첫 달 본사 입금·선생님 교체)과 옛 번호 `1600-1691` 은 넣지 않았습니다.
+- **검증**: 로컬 Chromium 62/62 — `#/teachers`·홈 카드 학력 형식과 학교명 흔적 없음, 응답 JSON 에 `school`/`grad_school` 키 없음, 구버전 select 호환(null), 홈 특징 섹션 미노출·새 공지 노출, 공지 목록 상단 2건·상세 항목·옛 문구 없음, `#/admin` 학교명 노출·학교명 검색·상세 4개 항목, 콘솔·HTTP 에러 0. DB 트랜잭션 검증(롤백)으로 752명 전원 `school` null·전공 715/대학원 전공 280 유지 확인. 스크린샷 `previews/2026-12-05-hide-school/`.

@@ -341,15 +341,15 @@
     return out;
   }
 
-  /* 학력: 대학(대학교 전공) · 대학원(대학원 전공) — 이관 회원은 대학 전공만 있어도 자연스럽게 */
+  /* 학력: 공개 화면에는 학교명 없이 전공만 — '대학 피아노 · 대학원 음악교육'
+     (대학원 전공이 없으면 대학 전공만, 대학 전공이 비어 있으면 그 줄은 생략) */
   function teacherEduLine(t) {
     const clean = (v) => (API && API.eduClean ? API.eduClean(v) : String(v == null ? '' : v).trim());
     const parts = [];
-    const under = [clean(t.school), clean(t.major)].filter(Boolean).join(' ');
+    const under = clean(t.major);
     if (under) parts.push('대학 ' + under);
-    const gSchool = clean(t.gradSchool);
     const gMajor = clean(t.gradMajor);
-    if (gSchool || gMajor) parts.push('대학원 ' + [gSchool, gMajor].filter(Boolean).join(' '));
+    if (gMajor) parts.push('대학원 ' + gMajor);
     return parts.join(' · ');
   }
 
@@ -513,23 +513,9 @@
         '<div class="teacher-grid" id="home-teachers"><div class="list-loading" style="grid-column:1/-1">선생님 프로필을 불러오는 중…</div></div>' +
       '</div></section>';
 
-    const features =
-      '<section class="section"><div class="container">' +
-        '<div class="section-head"><div class="head-text"><span class="eyebrow">왜 레슨나라인가요</span>' +
-        '<h2>레슨비는 수업에, 나머지는 저희가 챙깁니다</h2><p>무료 방문상담과 서류 확인으로 처음부터 신뢰할 수 있는 연결을 만듭니다.</p></div></div>' +
-        '<div class="stat-strip" style="margin-bottom:22px">' +
-          '<div class="stat"><b id="home-stat-teachers">' + num(D.stats.teachers) + '</b><span>누적 등록 선생님</span></div>' +
-          '<div class="stat"><b id="home-stat-lessons">' + num(D.stats.lessons) + '</b><span>새로 들어온 레슨</span></div>' +
-          '<div class="stat"><b>' + (new Date().getFullYear() - D.stats.since) + '년</b><span>방문레슨 운영</span></div>' +
-          '<div class="stat"><b>' + D.stats.regions + '개</b><span>시·도 방문 가능</span></div>' +
-        '</div>' +
-        '<div class="feature-list feature-2col">' +
-          '<div class="feature"><span class="ic">' + ICON.headset + '</span><div><h3>무료 방문상담 15분</h3><p>선생님이 직접 방문해 학생의 성향과 레슨 방향을 확인합니다. 방문상담은 레슨 횟수에 포함되지 않습니다.</p></div></div>' +
-          '<div class="feature"><span class="ic">' + ICON.tag + '</span><div><h3>학부모 수수료 0원</h3><p>레슨 연결 수수료는 선생님만 부담합니다. 입회비처럼 레슨비 외 추가 비용이 발생하지 않습니다.</p></div></div>' +
-          '<div class="feature"><span class="ic">' + ICON.badge + '</span><div><h3>간편 등록 + 전공 인증</h3><p>이름·연락처·과목·지역만으로 1분 만에 등록합니다. 전공 인증을 마친 선생님은 프로필에 ‘전공 인증’ 배지가 표시되고 매칭 시 우선 노출됩니다.</p></div></div>' +
-          '<div class="feature"><span class="ic">' + ICON.map + '</span><div><h3>전국 방문 레슨</h3><p>서울·경기부터 제주까지, 선생님 거주지에서 가까운 곳으로 배정해 이동 부담을 줄입니다.</p></div></div>' +
-        '</div>' +
-      '</div></section>';
+    /* 2026-12-05 제이(@jei338) 요청 — 홈 '왜 레슨나라인가요' 섹션은 노출하지 않는다.
+       (통계 스트립 + 4개 특징 카드. 다시 보이게 할 때는 아래 features 를 html 에 이어 붙이면 된다.) */
+    const features = '';
 
     const noticeSection =
       '<section class="section tight" style="background:#f8f5ff"><div class="container">' +
