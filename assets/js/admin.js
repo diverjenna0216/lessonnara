@@ -1180,10 +1180,17 @@ window.LNAdmin = (function () {
       '<div class="adm-detail-head">' +
         '<div><span class="adm-detail-kicker">선생님 #' + esc(r.m_user_no) + (inactive ? ' · 비활성' : '') + '</span>' +
           '<h2>' + esc(dash(r.m_name)) + ' 선생님' +
-            (inactive ? ' <span class="adm-st adm-hold">비활성</span>' : ' <span class="adm-st adm-done">공개 중</span>') + '</h2>' +
+            ' <span id="adm-t-vis-state">' + (inactive ? '<span class="adm-st adm-hold">비활성</span>' : '<span class="adm-st adm-done">공개 중</span>') + '</span></h2>' +
           '<p>' + esc(teacherSubject(r)) + ' · ' + esc(area || '지역 미기재') + '</p></div>' +
         '<button class="adm-close" type="button" data-admin-action="detail-close" data-tab="teachers" aria-label="상세 닫기">✕</button>' +
       '</div>' +
+      '<div class="adm-manage-row">' +
+        '<div><b>선생님 관리</b><p>[숨김 처리]하면 공개 선생님 목록·매칭 추천 후보에서 바로 빠지고, [공개 전환]하면 다시 나옵니다. [삭제]는 되돌릴 수 없습니다.</p></div>' +
+        '<button class="btn ' + (inactive ? 'btn-primary' : 'btn-ghost') + ' btn-sm" type="button" data-admin-action="teacher-hide" data-id="' + esc(r.m_user_no) + '" data-visible="' + (inactive ? 'true' : 'false') + '">' +
+          (inactive ? '공개 전환' : '숨김 처리') + '</button>' +
+        '<button class="btn btn-ghost btn-sm adm-danger" type="button" data-admin-action="teacher-delete-ask" data-id="' + esc(r.m_user_no) + '">삭제</button>' +
+      '</div>' +
+      '<div id="adm-teacher-delete-confirm"></div>' +
       (inactive ? '<div class="adm-inactive-note"><b>비활성 선생님입니다.</b><p>공개 선생님 목록(#/teachers)과 매칭 추천 기본 대상에서 빠져 있습니다. 현행화 링크를 보내 [저장하고 계속 활동하기]를 받거나, 아래에서 상태를 ‘활성’으로 저장하면 다시 공개됩니다. 링크는 자동 발송되지 않습니다.</p></div>' : '') +
       '<div class="adm-verify-row">' +
         '<div><b>✓ 인증 선생님 배지</b><p>승인하면 공개 선생님 목록(#/teachers)과 추천 후보, 학부모 전달 요약에 ‘✓ 인증 선생님’ 배지가 표시됩니다.</p>' +
@@ -1230,7 +1237,7 @@ window.LNAdmin = (function () {
     '</div>';
   }
 
-  async function openTeacher(id) {
+  async function openTeacher(id, opt) {
     const box = document.getElementById('adm-teacher-detail');
     if (!box) return;
     state.teacher.open = Number(id);
@@ -1240,9 +1247,96 @@ window.LNAdmin = (function () {
       const row = res.rows[0];
       if (!row) throw new Error('해당 선생님을 찾을 수 없습니다.');
       box.innerHTML = teacherDetailHtml(row);
-      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!opt || opt.scroll !== false) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       box.innerHTML = '<div class="adm-empty">' + esc(err.message || '상세를 불러오지 못했습니다.') + '</div>';
+    }
+  }
+
+  /* ---------- 선생님 숨김(비공개)/공개 전환·삭제 ---------- */
+  async function toggleTeacherVisibility(id, next, btn) {
+    const visible = next === 'true';
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiRpc('ln_admin_teacher_visibility', { p_teacher_no: Number(id), p_visible: visible });
+      const yn = (r && r.lesson_yn != null) ? Number(r.lesson_yn) : (visible ? 1 : 0);
+      (state.teacher.all || []).forEach((x) => {
+        if (Number(x.m_user_no) === Number(id)) {
+          x.m_lesson_yn = yn;
+          if (r && r.status) x.m_status = r.status;
+        }
+      });
+      toastAdmin(visible
+        ? '공개로 전환했습니다. 공개 선생님 목록에 다시 나옵니다.'
+        : '숨김(비공개) 처리했습니다. 공개 목록·매칭 추천에서 빠집니다.');
+      paintCounts();
+      applyTeacherFilters();
+      await openTeacher(id, { scroll: false });
+    } catch (err) {
+      toastAdmin(err.message || '공개 상태를 저장하지 못했습니다.');
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function askDeleteTeacher(id) {
+    const box = document.getElementById('adm-teacher-delete-confirm');
+    if (!box) return;
+    box.innerHTML = '<div class="adm-confirm" role="alertdialog" aria-label="선생님 삭제 확인">' +
+      '<b>이 선생님을 영구 삭제할까요? 되돌릴 수 없습니다.</b>' +
+      '<p>선생님 계정과 현행화 토큰·변경 기록이 함께 삭제됩니다. 잠시 감추려면 [숨김 처리]를 사용하세요.</p>' +
+      '<div class="adm-confirm-actions">' +
+        '<button class="btn btn-primary btn-sm adm-danger" type="button" data-admin-action="teacher-delete-ok" data-id="' + esc(id) + '" data-purge="false">삭제 확정</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-delete-cancel">취소</button>' +
+      '</div></div>';
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function deleteTeacher(id, purge, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = '삭제 중…'; }
+    try {
+      const r = await apiRpc('ln_admin_delete_teacher', { p_teacher_no: Number(id), p_purge_history: purge === true });
+      if (r && r.ok) {
+        const box = document.getElementById('adm-teacher-detail');
+        if (box) box.innerHTML = '';
+        state.teacher.open = null;
+        const s = state.teacher;
+        s.all = (s.all || []).filter((x) => Number(x.m_user_no) !== Number(id));
+        applyTeacherFilters();
+        paintCounts();
+        toastAdmin('선생님' + (r.name ? ' ‘' + r.name + '’' : '') + '을(를) 삭제했습니다.');
+        return;
+      }
+      if (r && r.needs_confirm) {
+        const box = document.getElementById('adm-teacher-delete-confirm');
+        if (box) {
+          const lines = [
+            ['매칭 후보·응답 이력', r.match_candidates],
+            ['현행화 토큰', r.tokens],
+            ['변경 기록', r.logs],
+          ].filter((x) => Number(x[1]) > 0);
+          const keep = [
+            ['레슨 신청 글', r.lesson_posts],
+            ['게시글', r.normal_posts],
+            ['댓글', r.comments],
+          ].filter((x) => Number(x[1]) > 0).map((x) => x[0] + ' ' + num(x[1]) + '건');
+          box.innerHTML = '<div class="adm-confirm" role="alertdialog" aria-label="선생님 이력 포함 삭제 확인">' +
+            '<b>매칭 이력이 있는 선생님입니다. 이력까지 함께 삭제할까요?</b>' +
+            '<ul class="adm-confirm-list">' + lines.map((x) => '<li>' + esc(x[0]) + ' ' + num(x[1]) + '건</li>').join('') + '</ul>' +
+            '<p>삭제 후에는 이력이 사라지고 되돌릴 수 없습니다.' +
+              (keep.length ? ' (' + esc(keep.join(' · ')) + '은(는) 회원 기록이라 그대로 남습니다)' : '') + '</p>' +
+            '<div class="adm-confirm-actions">' +
+              '<button class="btn btn-primary btn-sm adm-danger" type="button" data-admin-action="teacher-delete-ok" data-id="' + esc(id) + '" data-purge="true">이력까지 삭제</button>' +
+              '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-delete-cancel">취소</button>' +
+            '</div></div>';
+          box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        if (btn) { btn.disabled = false; btn.textContent = '삭제 확정'; }
+        return;
+      }
+      throw new Error((r && (r.message || r.hint)) || '삭제하지 못했습니다.');
+    } catch (err) {
+      toastAdmin(err.message || '삭제하지 못했습니다.');
+      if (btn) { btn.disabled = false; btn.textContent = '삭제 확정'; }
     }
   }
 
@@ -1997,6 +2091,14 @@ window.LNAdmin = (function () {
         break;
       }
       case 'teacher-open': openTeacher(el.dataset.id); break;
+      case 'teacher-hide': toggleTeacherVisibility(el.dataset.id, el.dataset.visible, el); break;
+      case 'teacher-delete-ask': askDeleteTeacher(el.dataset.id); break;
+      case 'teacher-delete-ok': deleteTeacher(el.dataset.id, el.dataset.purge === 'true', el); break;
+      case 'teacher-delete-cancel': {
+        const box = document.getElementById('adm-teacher-delete-confirm');
+        if (box) box.innerHTML = '';
+        break;
+      }
       case 'member-open': openMember(el.dataset.id); break;
       case 'detail-close': {
         const kind = el.dataset.tab;

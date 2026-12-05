@@ -205,5 +205,11 @@ lessonnara-renewal/
 - **프로필 현행화**: `ln_admin_profile_tokens('비활성')` + 관리자 `[비활성 선생님 현행화 링크 CSV]`로 1,473명 전원의 고유 토큰 링크를 내려받아 직접 전달합니다. 비활성 선생님이 `#/profile-update?token=`에서 [저장하고 계속 활동하기]를 누르면 `m_status = '활성'`, `m_lesson_yn = 1`로 전환되어 공개 목록에 다시 노출됩니다.
 - **자동 발송 없음**: 링크는 관리자가 복사·CSV로 내려 직접 전달하는 방식만 제공합니다.
 
+### 7) 관리자 선생님 숨김(비공개)·삭제 (2026-12-05 추가)
+- 관리자(`#/admin`) 선생님 상세 **상단 [선생님 관리]** 줄에 `[숨김 처리]` / `[공개 전환]`(현재 상태에 따라)과 `[삭제]` 버튼을 두었습니다. 레슨 신청 관리의 '게시글 관리' 줄과 같은 위치·스타일입니다.
+- `[숨김 처리]` → `ln_admin_teacher_visibility(teacher_no, false)`: `m_lesson_yn = 0`, 상태가 `활성·미확인`이면 `비활성`으로 바꾸고 공개 목록(`#/teachers`)·매칭 추천 후보에서 즉시 빠집니다. `[공개 전환]`은 반대로 `m_lesson_yn = 1`로 되돌립니다(상태 `비활성·탈퇴요청` → `활성`). 변경은 `ln_teacher_logs`에 기록됩니다.
+- `[삭제]` → 확인 창("이 선생님을 영구 삭제할까요? 되돌릴 수 없습니다.") 후 `ln_admin_delete_teacher(teacher_no, purge_history)`: 매칭 이력(`ln_match_candidates`)이 있으면 곧바로 지우지 않고 건수를 보여 주며 `[이력까지 삭제]`를 한 번 더 확인합니다. 현행화 토큰·변경 기록은 함께 정리하고, 선생님이 남긴 레슨 신청 글·게시글·댓글은 회원 기록이라 그대로 둡니다. 삭제 후 상세를 닫고 목록·대시보드 카운트를 즉시 갱신합니다.
+- 두 RPC 모두 `SECURITY DEFINER` + `ln_assert_admin()` 권한 검사, `anon` 실행 권한은 회수했습니다.
+
 ### DB 마이그레이션
-`db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음).
+`db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음), `db/migrations/ln_admin_20261205_teacher_manage.sql` (선생님 숨김·삭제 RPC, 적용 완료).

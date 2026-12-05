@@ -5,3 +5,7 @@ preview-*.png
 
 # OS
 .DS_Store
+
+# 검증 스크린샷·임시 스크립트 (배포 대상 아님)
+previews/
+supabase/
