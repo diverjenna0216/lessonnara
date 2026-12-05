@@ -1363,3 +1363,4 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .tk-nudge-wait{background:#fbf8ff;border-color:#e3d8ff}
 .tk-nudge-wait b{font-size:14px;color:var(--violet-800)}
 .tk-nudge-wait p{font-size:12.5px;margin-top:5px;line-height:1.65}
+.success-icon.vn-warn-icon{background:var(--violet-100);color:var(--violet-600)}

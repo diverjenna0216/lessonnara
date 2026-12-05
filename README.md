@@ -316,5 +316,7 @@ lessonnara-renewal/
   - `#/lesson/...`: 지원 폼 상단에 안내를 넣고, 지원 제출 후 매칭된 선생님이 미인증이면 지원 완료 화면에서 전용 인증 토큰으로 바로 업로드할 수 있게 연결했습니다. 인증 선생님이면 “✓ 인증 선생님으로 우선 추천 대상이에요!” 확인 문구를 보여 줍니다.
   - 레슨 지원 폼은 방문 레슨을 신청하려는 선생님 화면이라 지원자에게만 보입니다.
 - **안전장치(개인정보)**: 응답 링크·레슨 지원 응답에 넘기는 인증 토큰은 `ln_teacher_tokens.kind='verify'` 전용 토큰으로, 인증 신청(action `verify`)만 가능하고 프로필 조회·수정(휴식·탈퇴 포함)은 차단됩니다. `ln_lesson_apply` 응답에는 인증 여부(boolean)와 인증 토큰 외에 회원 이름·연락처 등 개인정보를 담지 않습니다.
-- **DB**: `db/migrations/ln_verify_nudge_20261205.sql` — `ln_verify_token()` 추가, `ln_profile_get`(verify 토큰 차단)·`ln_profile_update`(verify 토큰은 인증 신청만)·`ln_match_get`(선생님 링크에 `verify_status`·`verify_token`)·`ln_lesson_apply`(`verified`·`verify_token` 반환) 갱신. (적용 완료)
-- **검증**: 로컬 Chromium E2E 43건 — 등록 완료 화면 문구·복사 링크·30초 업로드, 복사 링크에서 업로드, `#/respond` 미인증 배너 노출/인증 선생님 미노출, 레슨 지원 후 넛지·인증 선생님 긍정 확인, 2단계 인증 화면 회귀까지 통과. DB 계층 24건(토큰 권한 범위·개인정보 미반환 포함) 통과. 테스트 회원·레슨·후보·스토리지 파일은 모두 삭제했습니다.
+- **DB**: `db/migrations/ln_verify_nudge_20261205.sql` — `ln_verify_token()` 추가, `ln_profile_get`(verify 토큰 차단)·`ln_profile_update`(verify 토큰은 인증 신청만)·`ln_match_get`(선생님 링크에 `verify_status`·`verify_token`) 갱신. (적용 완료)
+  - 웹 지원(`ln_lesson_apply`)의 `verified`·`verify_token` 반환은 같은 날 「웹 지원 보완(4자리 비밀번호·등록 선생님 전용)」 작업의 6인자 `ln_lesson_apply(…, p_pin)` 에 포함되어 있습니다(`db/migrations/ln_apply_pin_20261205.sql`). 이 파일은 구 5인자 함수를 되살리지 않습니다.
+  - 프론트는 지원 폼에 `#la-pin`(4자리) 칸이 있으면 `p_pin`을 함께 보내 6인자 RPC로 호출하고, `res.verified === false && res.verify_token` 일 때 지원 완료 화면에 30초 인증 넛지를 띄웁니다. `not_registered` 응답은 ‘등록된 선생님만 지원’ 안내 카드로 처리합니다.
+- **검증**: 로컬 Chromium E2E 44건 — 등록 완료 화면 문구·복사 링크·30초 업로드, 복사 링크에서 업로드, `#/respond` 미인증 배너 노출/인증 선생님 미노출, 레슨 지원 후 넛지·인증 선생님 긍정 확인·미등록 차단, 2단계 인증 화면 회귀까지 통과. DB 계층 24건(토큰 권한 범위·개인정보 미반환 포함) 통과. 테스트 회원·레슨·후보·스토리지 파일은 모두 삭제했습니다.

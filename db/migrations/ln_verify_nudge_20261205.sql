@@ -8,7 +8,8 @@
 -- 3) ln_profile_get(): kind='profile' 토큰만 허용
 -- 4) ln_profile_update(): kind='verify' 토큰은 action 'verify' 만 허용
 -- 5) ln_match_get(): 응답 링크(선생님 역할)에 verify_status·verify_token 추가(미인증일 때만)
--- 6) ln_lesson_apply(): 웹 지원 결과에 verified·verify_token 추가(개인정보 미반환 유지)
+-- 6) ln_lesson_apply: 웹 지원 결과에 verified·verify_token 추가 — 같은 날 「웹 지원 보완」 작업의
+--    6인자(p_pin) 버전으로 통합되어 이 파일에서는 재정의하지 않습니다.
 -- =========================================================
 begin;
 
@@ -478,134 +479,13 @@ $fn$;
 revoke all on function public.ln_match_get(text) from public, anon, authenticated;
 grant execute on function public.ln_match_get(text) to anon, authenticated;
 
-/* ---------- 6) 웹 지원 결과: 인증 상태 + 인증 전용 토큰 ---------- */
-create or replace function public.ln_lesson_apply(p_lesson_no int, p_name text, p_phone text, p_days text, p_note text) returns jsonb
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $fn$
-declare
-  v_name text := btrim(coalesce(p_name, ''));
-  v_digits text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
-  v_display text := btrim(coalesce(p_phone, ''));
-  v_days text := nullif(btrim(coalesce(p_days, '')), '');
-  v_note text := nullif(btrim(coalesce(p_note, '')), '');
-  v_hidden boolean;
-  v_teacher int;
-  v_verified boolean;
-  v_verify_token text;
-  v_exists boolean := false;
-  v_count int;
-begin
-  if p_lesson_no is null then
-    raise exception '레슨 번호를 확인해주세요.';
-  end if;
-
-  select coalesce(bd_hidden, false) into v_hidden
-    from public.t_bbs_type_formail where bd_idx = p_lesson_no;
-  if not found or v_hidden then
-    raise exception '레슨을 찾을 수 없습니다. 이미 마감되었거나 삭제된 레슨일 수 있습니다.';
-  end if;
-
-  if length(v_name) < 1 or length(v_name) > 20 then
-    raise exception '이름을 확인해주세요. (20자 이내)';
-  end if;
-  if v_digits !~ '^01[016789][0-9]{7,8}$' then
-    raise exception '휴대폰 번호를 확인해주세요. (예: 010-0000-0000)';
-  end if;
-  if length(coalesce(v_days, '')) > 80 then
-    raise exception '가능 요일·시간은 80자 이내로 적어주세요.';
-  end if;
-  if length(coalesce(v_note, '')) > 200 then
-    raise exception '한 줄 어필은 200자 이내로 적어주세요.';
-  end if;
-  if v_display = '' then
-    v_display := v_digits;
-  end if;
-
-  -- 한 레슨에 웹 지원 200건까지만 (단순 도배 완화)
-  if (select count(*) from public.ln_match_candidates
-       where lesson_no = p_lesson_no and apply_source = 'web') >= 200 then
-    raise exception '이 레슨은 지원 접수가 마감되었습니다.';
-  end if;
-
-  -- 이름 + 휴대폰(하이픈 제거) 자동 매칭 — 번호가 같으면 연결, 이름까지 같으면 우선
-  select m.m_user_no into v_teacher
-    from public.t_member m
-   where m.m_cell_digits = v_digits
-     and m.m_subject_1 is not null
-     and coalesce(m.m_school_1, '') <> '탈퇴'
-   order by (case when btrim(coalesce(m.m_name, '')) = v_name then 0 else 1 end), m.m_user_no
-   limit 1;
-
-  /* 인증 상태·인증 전용 토큰 — 회원 이름·연락처 등 개인정보는 반환하지 않는다 */
-  if v_teacher is not null then
-    select coalesce(m_verified, false) into v_verified from public.t_member where m_user_no = v_teacher;
-    if not coalesce(v_verified, false) then
-      v_verify_token := public.ln_verify_token(v_teacher);
-    end if;
-  end if;
-
-  -- 중복 지원 차단 (같은 번호 또는 같은 선생님)
-  select exists (
-    select 1 from public.ln_match_candidates c
-     where c.lesson_no = p_lesson_no
-       and (c.apply_phone = v_digits or (v_teacher is not null and c.teacher_no = v_teacher))
-  ) into v_exists;
-
-  if v_exists then
-    select (select count(*) from public.t_bbs_comment where bd_idx = p_lesson_no and bm_bbs_code = 8)
-         + (select count(*) from public.ln_match_candidates where lesson_no = p_lesson_no and apply_source = 'web')
-      into v_count;
-    return jsonb_build_object('ok', true, 'duplicate', true, 'count', v_count,
-      'verified', v_verified, 'verify_token', v_verify_token);
-  end if;
-
-  if v_teacher is not null then
-    insert into public.ln_match_candidates
-      (lesson_no, teacher_no, apply_source, apply_name, apply_phone, apply_phone_display,
-       apply_days, apply_note, response, avail_days, avail_note, responded_at, sent_at, created_by)
-    values
-      (p_lesson_no, v_teacher, 'web', v_name, v_digits, v_display,
-       v_days, v_note, '가능', v_days, v_note, now(), now(), 'web')
-    on conflict (lesson_no, teacher_no) do update
-      set apply_source = 'web',
-          apply_name = excluded.apply_name,
-          apply_phone = excluded.apply_phone,
-          apply_phone_display = excluded.apply_phone_display,
-          apply_days = excluded.apply_days,
-          apply_note = excluded.apply_note,
-          response = '가능',
-          avail_days = coalesce(excluded.apply_days, public.ln_match_candidates.avail_days),
-          avail_note = coalesce(excluded.apply_note, public.ln_match_candidates.avail_note),
-          responded_at = coalesce(public.ln_match_candidates.responded_at, now()),
-          sent_at = coalesce(public.ln_match_candidates.sent_at, now()),
-          updated_at = now();
-  else
-    insert into public.ln_match_candidates
-      (lesson_no, teacher_no, apply_source, apply_name, apply_phone, apply_phone_display,
-       apply_days, apply_note, response, avail_days, avail_note, responded_at, sent_at, created_by)
-    values
-      (p_lesson_no, null, 'web', v_name, v_digits, v_display,
-       v_days, v_note, '가능', v_days, v_note, now(), now(), 'web');
-  end if;
-
-  -- 첫 웹 지원이면 파이프라인을 '선생님 응답대기'로 (이미 진행된 레슨은 건드리지 않음)
-  update public.t_bbs_type_formail
-     set bd_stage = '선생님 응답대기'
-   where bd_idx = p_lesson_no and bd_stage in ('신규문의', '상담완료');
-
-  select (select count(*) from public.t_bbs_comment where bd_idx = p_lesson_no and bm_bbs_code = 8)
-       + (select count(*) from public.ln_match_candidates where lesson_no = p_lesson_no and apply_source = 'web')
-    into v_count;
-
-  return jsonb_build_object('ok', true, 'duplicate', false, 'count', v_count,
-    'verified', v_verified, 'verify_token', v_verify_token);
-end;
-$fn$;
-
-revoke all on function public.ln_lesson_apply(int, text, text, text, text) from public;
-grant execute on function public.ln_lesson_apply(int, text, text, text, text) to anon, authenticated;
+/* ---------- 6) 웹 지원 결과: 인증 상태 + 인증 전용 토큰 ----------
+   ※ 2026-12-05 같은 날 진행된 「웹 지원 보완(4자리 비밀번호·등록 선생님 전용)」 작업에서
+     ln_lesson_apply 가 6인자(p_lesson_no, p_name, p_phone, p_days, p_note, p_pin) 버전으로 확장되었습니다.
+     그 버전이 이 파일의 verified·verify_token 반환 로직을 그대로 포함하고 있으므로,
+     이 파일에서는 ln_lesson_apply 를 다시 정의하지 않습니다(구 5인자 함수를 되살리면 PIN·등록 제한이 우회됨).
+     · 6인자 정의: db/migrations/ln_apply_pin_20261205.sql
+   ------------------------------------------------------------------ */
 
 select 'verify-nudge ok' as step;
 commit;

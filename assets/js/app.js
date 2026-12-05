@@ -2395,16 +2395,42 @@
       if (btn) { btn.disabled = true; btn.innerHTML = '지원 접수 중…'; }
       let res = null;
       try {
-        res = await API.rpc('ln_lesson_apply', {
+        /* 2026-12-05 웹 지원 보완(#la-pin) 이후: 4자리 비밀번호 칸이 있으면 함께 보낸다.
+           ※ 6인자 ln_lesson_apply(…, p_pin)가 인증 상태(verified)·verify_token을 함께 반환한다. */
+        const applyArgs = {
           p_lesson_no: lessonNo,
           p_name: String(data.name || '').trim(),
           p_phone: String(data.phone || '').trim(),
           p_days: String(data.days || '').trim(),
           p_note: String(data.note || '').trim() || null,
-        });
+        };
+        const pinEl = form.querySelector('#la-pin');
+        if (pinEl && String(pinEl.value || '').trim()) applyArgs.p_pin = String(pinEl.value || '').trim();
+        res = await API.rpc('ln_lesson_apply', applyArgs);
       } catch (err) {
         if (btn) { btn.disabled = false; btn.innerHTML = old; }
         toast((err && err.message) || '지원 접수에 실패했습니다. 잠시 후 다시 시도해주세요.');
+        return;
+      }
+      /* 미등록 선생님 차단(6인자 RPC) — 등록 유도 */
+      if (res && res.ok === false && res.not_registered) {
+        if (btn) { btn.disabled = false; btn.innerHTML = old; }
+        const nrBox = document.getElementById('lesson-apply-box');
+        if (nrBox) {
+          nrBox.innerHTML = '<div class="success-card"><div class="success-icon vn-warn-icon">' + ICON.user + '</div>' +
+            '<h2>레슨나라에 등록된 선생님만 지원할 수 있어요</h2>' +
+            '<p>선생님으로 등록하면 이 레슨에 바로 지원할 수 있고, 서류 사진 1장으로 ‘✓ 인증 선생님’ 배지를 받으면 1순위 우선 추천돼요.</p>' +
+            '<div style="display:flex;gap:8px;justify-content:center;margin-top:24px;flex-wrap:wrap">' +
+              '<a class="btn btn-primary" href="#/teacher-register">1분 선생님 등록하기</a>' +
+              '<a class="btn btn-ghost" href="#/lessons">다른 레슨 보기</a>' +
+            '</div></div>';
+        }
+        toast(res.message || '등록된 선생님만 지원할 수 있습니다.');
+        return;
+      }
+      if (res && res.ok === false && res.message) {
+        if (btn) { btn.disabled = false; btn.innerHTML = old; }
+        toast(res.message);
         return;
       }
       const count = (res && res.count != null) ? Number(res.count) : null;
