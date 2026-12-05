@@ -369,3 +369,14 @@ lessonnara-renewal/
 - **관리자 카드** (`assets/js/admin.js` `dashboardHtml()`): `#adm-summary` 다섯 번째 카드 `오늘 방문자` — 큰 숫자 `128명`, 서브 `누적 123,456명 · 어제 3,567명`. `↻ 목록 새로고침`·탭 전환·목록 갱신 시 다시 조회.
 - **레이아웃** (`assets/css/style.css`): PC(1280) 5열 균등, 860px 이하 2열 + 방문자 카드 전체 폭(마지막 줄).
 - **검증**: 로컬 Chromium 29/29 (PC 1280×1000 · 모바일 390×844) — 5카드 한 줄·동일 높이·넘침 0, 모바일 2+2+전체 폭, 탭 전환·새로고침 값 갱신, 첫 접속 1회 호출·같은 날 새로고침 0회·`#/admin` 0회·`navigator.webdriver` 0회, 공개 본문 '방문자' 0건, 콘솔 에러 0. DB 검증은 모두 트랜잭션 예외 롤백으로 처리해 라이브 카운트 0 유지(테스트 후 `ln_daily_visits` 0행 확인), 메일 알림 INSERT 없음. anon REST 직접 조회 401(`permission denied for table ln_daily_visits`). 라이브 읽기 전용 21/21 — 양쪽 주소에서 카드 값이 DB 값과 일치, 공개 화면 '방문자' 0건, 자동화 접속은 `ln_track_visit` 미호출로 카운트 0 유지. 스크린샷 `previews/2026-12-05-visit-stats/`.
+## 23) 공개 화면 선생님 인원수 비노출 · 홈 '함께하는 프로그램' 숨김 (2026-12-06, v=20261206a)
+제이(@jei338) 님 피클 요청 2건(인원수 비노출 · 홈 프로그램 섹션 숨김)을 한 번에 반영했습니다.
+
+- **홈(`#/`) '레슨나라선생님' 리드**: `전체 선생님 N명의 최근 활동 프로필입니다.` → `최근 활동 프로필입니다.` (`home-count-all` 요소와 홈 선생님 조회의 `count` 요청 제거).
+- **`#/teachers` 인원수 문구 제거**: `조건에 맞는 선생님 N명 · 현재 M명 표시`, `전체 등록 선생님 N명` 과 `teacher-total`·`teacher-shown`·`teacher-all` 요소, `loadTeacherCounts()` 제거. `teacherLive.total` 은 '더 보기' 노출 판단에만 내부적으로 씁니다.
+- **`#/areas` 통계 카드**: `등록 선생님 N명` → `1:1 과목·지역 맞춤 매칭`(숫자 없는 카드로 교체, 4칸 레이아웃 유지).
+- **`assets/js/data.js`**: `stats` 에서 `teachers`(2,183)·`teachersM`·`teachersF` 삭제 — 공개 소스에도 인원수를 두지 않습니다. `lessons`·`since`·`regions` 는 유지.
+- **홈 '함께하는 프로그램'(제휴 · 뮤직쉐프 · 악기구입) 섹션 숨김**: `const promo = '';` 로 렌더하지 않습니다(원본 마크업은 주석으로 보존 — 복원 시 그대로 되살리면 됩니다). 상단 메뉴·전체 메뉴·푸터의 `#/contact`·`#/musicchef`·`#/instruments` 링크와 각 페이지는 그대로 동작합니다.
+- **유지**: `#/admin` 상단 요약 카드·선생님 관리 집계(`adm-teacher-total`, 활성/비활성 필터)와 `admin.js` 는 변경 없음. 레슨 상세(`#/lesson/...`)의 `선생님 지원 N명` 등 개별 레슨 지원자 수도 그대로입니다.
+- **검증**: 라이브 두 주소(`lessonnara`, `jenna-office/lessonnara`)에서 v=20261206a 확인. 홈 — 인원수 문구·`함께하는 프로그램` 섹션 0건, 선생님 카드 3장, 푸터 `광고 및 제휴문의` 링크 유지, `#/contact`·`#/musicchef`·`#/instruments` 정상. `#/teachers` — 인원수 요소 3종 0개, 카드 12 → '더 보기' 24장, `서초구` 검색 필터 정상. `#/areas` — 4칸 통계 유지. 공개 라우트 15개(`#/`·`#/teachers`·`#/lessons`·`#/fees`·`#/areas`·`#/process`·`#/promise`·`#/faq`·`#/notices`·`#/guide/teacher`·`#/guide/student`·`#/request`·`#/teacher-register`·`#/contact`·`#/musicchef`·`#/instruments`) 본문에서 `숫자+명` 패턴 0건, `#/lesson/1605` 의 `선생님 지원 0명` 유지. DB 쓰기·INSERT 없음(읽기 전용 확인: 레슨신청 1,522 / 신규문의 3 / 활성 선생님 753 / 전체 회원 2,188). 스크린샷 `previews/2026-12-06-hide-teacher-count/`.
+- **관리자 화면 캡처 미완**: 저장된 관리자 비밀번호(`lesson_nara@naver.com`)가 라이브 로그인에서 거부되어(세션 만료) 로그인 후 화면 스크린샷은 만들지 못했습니다. `admin.js` 는 라이브·로컬·직전 커밋 해시 동일(변경 없음)이고 DB 변경도 없어 관리자 집계는 그대로입니다. 새 비밀번호를 받으면 캡처를 추가합니다.
