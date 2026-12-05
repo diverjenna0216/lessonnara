@@ -1138,6 +1138,7 @@
   function lessonApplyForm(id) {
     return '<form class="form-card" data-form="lesson-apply" data-lesson="' + esc(id) + '" novalidate style="margin-top:14px;padding:clamp(16px,2.4vw,24px);box-shadow:none">' +
       '<input type="hidden" name="lessonNo" value="' + esc(id) + '" />' +
+      '<div class="apply-verify-hint"><span class="ic">' + ICON.badge + '</span><p><b>아직 미인증 상태이신가요?</b> 서류 사진 1장만 올리면 <b>✓ 인증 선생님</b> 배지로 학부모님께 1순위 우선 추천돼요. 지원을 마치면 그 자리에서 바로 인증할 수 있어요.</p></div>' +
       '<div class="grid-2">' +
         '<div class="field"><label for="la-name">이름' + req() + '</label><input class="input" id="la-name" name="name" data-label="이름" required maxlength="20" placeholder="예: 김하늘" /><span class="err">이름을 입력해주세요.</span></div>' +
         '<div class="field"><label for="la-phone">휴대폰 번호' + req() + '</label><input class="input" id="la-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span></div>' +
@@ -1864,6 +1865,112 @@
     return '<span class="pill pill-verified' + (cls ? ' ' + cls : '') + '">' + ICON.badge + (text || '✓ 인증 선생님') + '</span>';
   }
 
+  /* =========================================================
+     전공 인증 30초 넛지 (2026-12-05, 제이 님 피클 요청)
+     - 등록 완료 화면·레슨 지원 완료 화면에서 서류 사진 1장 업로드
+     ========================================================= */
+  function siteBaseUrl() { return location.href.split('#')[0].split('?')[0]; }
+  function verifyProfileLink(app) {
+    const token = app && app.profileToken;
+    return token ? siteBaseUrl() + '#/profile-update?token=' + encodeURIComponent(token) : '';
+  }
+
+  function legacyCopy(text, done) {
+    const prev = document.activeElement;
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      document.execCommand('copy'); ta.remove();
+      if (prev && prev.focus) { try { prev.focus({ preventScroll: true }); } catch (e) { /* noop */ } }
+      done();
+    } catch (e) {
+      toast('복사가 차단되었습니다. 링크 칸의 주소를 길게 눌러 직접 복사해 주세요.');
+    }
+  }
+  function copyText(text, okMsg) {
+    const done = () => toast(okMsg || '복사했습니다.');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => legacyCopy(text, done));
+    } else {
+      legacyCopy(text, done);
+    }
+  }
+
+  /* 미인증 선생님에게 보여 주는 인증 유도 카드 */
+  function verifyNudgeCard(app, opts) {
+    opts = opts || {};
+    const token = opts.token || (app && app.profileToken) || '';
+    const link = token ? siteBaseUrl() + '#/profile-update?token=' + encodeURIComponent(token) : '';
+    const uploadId = opts.uploadId || 'vn-upload';
+    const openAction = opts.openAction || 'reg-verify-now';
+    const uploadAction = opts.uploadAction || 'reg-verify-upload';
+    const showCopy = opts.copy !== false;
+    return '<section class="verify-nudge" id="' + esc(opts.id || 'verify-nudge') + '" aria-label="전공 인증 안내">' +
+      '<span class="vn-badge">' + ICON.badge + '✓ 인증 선생님</span>' +
+      '<h3>서류 사진 <em>1장</em>이면 30초 만에<br>‘✓ 인증 선생님’ 배지를 받아요</h3>' +
+      '<p class="vn-lead">배지가 붙으면 학부모님께 <b>1순위로 우선 추천</b>되고, <b>12월 개편 이벤트</b>의 신규 매칭 우선 추천 대상이 돼요.</p>' +
+      '<ul class="vn-benefits">' +
+        '<li><span class="ic">' + ICON.user + '</span><span><b>학부모 1순위 우선 추천</b><span>같은 조건이면 인증 선생님이 먼저 소개됩니다.</span></span></li>' +
+        '<li><span class="ic">' + ICON.spark + '</span><span><b>12월 개편 이벤트 우선 추천</b><span>12월 내 등록 + 학력 인증 완료 시 신규 매칭 1순위 추천과 배지를 우선 부여해요.</span></span></li>' +
+        '<li><span class="ic">' + ICON.shield + '</span><span><b>민감정보는 가린 사진 1장만</b><span>주민등록번호 뒷자리·상세주소는 가린 뒤 올려주세요. 확인 후 원본은 바로 파기합니다.</span></span></li>' +
+      '</ul>' +
+      '<div class="vn-actions">' +
+        '<button class="btn btn-primary btn-lg vn-primary" type="button" data-action="' + openAction + '" data-target="' + uploadId + '">' + ICON.doc + '지금 바로 30초 인증하기</button>' +
+        (showCopy
+          ? '<button class="btn btn-ghost btn-lg" type="button" data-action="reg-copy-verify-link"' + (link ? '' : ' disabled') + '>' + ICON.copy + '내 전용 인증 링크 복사해 두기</button>'
+          : '') +
+      '</div>' +
+      (showCopy ? '<div class="vn-copy-out" id="vn-copy-out" hidden><input type="text" readonly id="vn-copy-url" aria-label="내 전용 인증 링크" value="" /></div>' : '') +
+      '<div class="vn-upload" id="' + uploadId + '" hidden>' +
+        '<p class="vn-upload-title">서류 사진 1장 선택</p>' +
+        '<p>졸업·재학증명서, 학생증, 졸업장 중 1장이면 충분해요. (JPG·PNG·WEBP, 5MB 이하)</p>' +
+        '<label class="vn-file"><input type="file" id="' + uploadId + '-file" accept="image/jpeg,image/png,image/webp" /><span>주민등록번호 뒷자리·상세주소는 가린 사진으로 올려주세요.</span></label>' +
+        '<button class="btn btn-primary" type="button" data-action="' + uploadAction + '" data-target="' + uploadId + '-file" data-token="' + esc(token) + '">' + ICON.shield + '사진 올리고 인증 신청</button>' +
+      '</div>' +
+      '<p class="vn-note">' + ICON.shield + '<span>확인 후 원본 서류는 보관하지 않고 즉시 파기하며, 사이트에는 ‘✓ 인증 선생님’ 배지만 남깁니다.</span></p>' +
+    '</section>';
+  }
+
+  function verifyDoneCard(text, desc) {
+    return '<div class="vn-done"><span class="ic">' + ICON.checkCircle + '</span><div>' +
+      '<b>' + esc(text || '전공 인증 신청이 접수되었습니다') + '</b>' +
+      '<p>' + esc(desc || '매니저가 서류를 확인한 뒤 ‘✓ 인증 선생님’ 배지를 등록합니다. 보통 1~2 영업일 걸려요.') + '</p>' +
+    '</div></div>';
+  }
+
+  /* 서류 사진 1장 업로드 → 인증 신청 (등록 완료·레슨 지원 완료 화면 공용) */
+  async function uploadVerifyNow(btn, opts) {
+    opts = opts || {};
+    const input = document.getElementById(opts.fileInputId);
+    const file = input && input.files && input.files[0];
+    if (!file) {
+      toast('서류 사진 1장을 선택해 주세요.');
+      if (input) { input.scrollIntoView({ behavior: 'smooth', block: 'center' }); input.focus({ preventScroll: true }); }
+      return;
+    }
+    if (!opts.token) { toast('인증 링크를 찾지 못했습니다. 매니저(카카오톡 채널 ‘레슨나라’)에게 문의해 주세요.'); return; }
+    const old = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '사진 올리는 중…';
+    try {
+      const path = await API.uploadVerifyPhoto(file);
+      btn.innerHTML = '신청 접수 중…';
+      await API.rpc('ln_profile_update', {
+        p_token: opts.token,
+        p_action: 'verify',
+        p_payload: { method: 'docs', note: '서류 사진 제출' + (file.name ? ' · ' + file.name : ''), photo_path: path },
+      });
+      if (opts.onDone) opts.onDone(path);
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerHTML = old;
+      toast((err && err.message) || '인증 신청을 접수하지 못했습니다. 잠시 후 다시 시도해주세요.');
+    }
+  }
+
   function regBanner(step) {
     let s1, s2;
     if (step === 2) {
@@ -2107,19 +2214,20 @@
         '<h2>' + (pending ? '전공 인증 신청까지 접수되었습니다' : '선생님 등록을 마쳤습니다') + '</h2>' +
         '<p>' + (pending
           ? '매니저가 인증 자료를 확인한 뒤 배지를 등록해 드립니다. 보통 1~2 영업일 걸려요.'
-          : '전공 인증은 나중에 언제든 신청할 수 있습니다. 지금은 등록된 프로필로 레슨을 지원해 보세요.') + '</p>' +
+          : '간편 등록이 끝났습니다. 아래에서 서류 사진 1장만 올리면 ‘✓ 인증 선생님’ 배지로 학부모님께 1순위 우선 추천돼요.') + '</p>' +
         '<div class="success-meta">' +
           '<span>접수번호 <b>' + esc(app.id) + '</b></span>' +
           '<span>공개 표시명 <b>' + esc(D.maskName(app.name)) + '</b> · ' + esc(app.subject) + '</span>' +
           '<span>레슨 가능지역 <b>' + esc(groupsLabel(appAreaGroups(app))) + '</b></span>' +
-          '<span>전공 인증 <b>' + (pending ? '검토 중' : '미신청 (나중에 가능)') + '</b></span>' +
+          '<span>전공 인증 <b>' + (pending ? '검토 중' : '미신청 (30초 인증 가능)') + '</b></span>' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;margin-top:26px;flex-wrap:wrap">' +
           '<a class="btn btn-primary" href="#/lessons">새로 들어온 레슨 보기</a>' +
           '<a class="btn btn-ghost" href="#/teachers">선생님 목록 보기</a>' +
-          (pending ? '' : '<button class="btn btn-soft" type="button" data-action="reg-verify-later">' + ICON.badge + '전공 인증 신청하기</button>') +
+          (pending ? '' : '<button class="btn btn-soft" type="button" data-action="reg-verify-later">' + ICON.badge + '다른 방법(웹메일·영상·카톡)으로 인증</button>') +
         '</div>' +
       '</div>' +
+      (pending ? verifyDoneCard() : verifyNudgeCard(app)) +
       '<div class="reg-layout" style="margin-top:16px">' +
         '<div>' + regProfilePreview(app, pending ? 'pending' : 'none') + '</div>' +
         '<aside class="reg-aside">' + regNextSteps(pending) + '</aside>' +
@@ -2305,6 +2413,8 @@
       if (cntEl && count != null) cntEl.textContent = count + '명';
       const box = document.getElementById('lesson-apply-box');
       if (box) {
+        const unverified = !!(res && res.verified === false && res.verify_token);
+        const verified = !!(res && res.verified === true);
         box.innerHTML = successView({
           title: dup ? '이미 지원이 접수되어 있습니다' : '지원이 접수되었습니다',
           desc: dup
@@ -2313,9 +2423,24 @@
           meta: [
             '<span>레슨번호 <b>#' + lessonNo + '</b></span>',
             (count != null ? '<span>선생님 지원 <b>' + count + '명</b></span>' : ''),
+            (verified ? '<span>전공 인증 <b>✓ 인증 선생님</b></span>' : ''),
           ].filter(Boolean),
           actions: '<a class="btn btn-primary" href="#/lessons">다른 레슨 보기</a>',
-        });
+        }) +
+          (verified
+            ? '<div class="vn-done" style="margin-top:16px"><span class="ic">' + ICON.badge + '</span><div><b>✓ 인증 선생님으로 우선 추천 대상이에요!</b><p>이번 매칭에서 학부모님께 1순위로 먼저 소개됩니다. 좋은 결과 있길 바라요.</p></div></div>'
+            : '') +
+          (unverified
+            ? verifyNudgeCard(null, {
+              token: res.verify_token,
+              id: 'apply-nudge',
+              uploadId: 'apply-vn-upload',
+              openAction: 'apply-verify-now',
+              uploadAction: 'apply-verify-upload',
+              copy: false,
+            })
+            : '');
+        if (unverified) scrollToEl(box.querySelector('#apply-nudge'));
       }
       toast(dup ? '이미 접수된 지원입니다.' : '지원이 접수되었습니다.');
       return;
@@ -2487,7 +2612,7 @@
       S.teacherApps.push(rec);
       save();
       toast('선생님 프로필이 등록되었습니다. 등록번호 ' + teacherNo);
-      renderRegisterStep2(rec);
+      renderRegisterFinish(rec, 'registered');
     } else if (kind === 'teacher-verify') {
       const app = regState.app;
       if (!app) { toast('등록 정보를 찾지 못했습니다. 다시 등록해 주세요.'); return; }
@@ -2782,6 +2907,74 @@
       case 'reg-verify-later':
         if (regState.app) renderRegisterStep2(regState.app);
         break;
+      case 'reg-verify-now': {
+        const box = document.getElementById(el.dataset.target || 'vn-upload');
+        if (box) {
+          box.hidden = false;
+          box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const file = box.querySelector('input[type="file"]');
+          if (file) setTimeout(() => { try { file.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 280);
+        }
+        break;
+      }
+      case 'reg-copy-verify-link': {
+        const link = verifyProfileLink(regState.app);
+        if (!link) { toast('인증 링크를 만들지 못했습니다. 매니저에게 문의해 주세요.'); break; }
+        const out = document.getElementById('vn-copy-out');
+        const inp = document.getElementById('vn-copy-url');
+        if (out) out.hidden = false;
+        if (inp) { inp.value = link; try { inp.select(); } catch (e) { /* noop */ } }
+        copyText(link, '내 전용 인증 링크를 복사했습니다. 메모·카카오톡 ‘나에게 보내기’에 붙여넣어 두세요.');
+        break;
+      }
+      case 'reg-verify-upload': {
+        const app = regState.app;
+        uploadVerifyNow(el, {
+          fileInputId: el.dataset.target || 'vn-upload-file',
+          token: el.dataset.token || (app && app.profileToken) || '',
+          onDone: () => {
+            if (app) {
+              app.verified = 'pending';
+              app.verifyMethod = 'docs';
+              app.verifyAt = today();
+              save();
+              renderRegisterFinish(app, 'pending');
+            }
+            toast('서류 사진이 접수되었습니다. 매니저 확인 후 배지가 등록돼요.');
+            scrollToEl(document.querySelector('.vn-done') || document.getElementById('register-wrap'));
+          },
+        });
+        break;
+      }
+      case 'apply-verify-now': {
+        const box = document.getElementById(el.dataset.target || 'apply-vn-upload');
+        if (box) {
+          box.hidden = false;
+          box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const file = box.querySelector('input[type="file"]');
+          if (file) setTimeout(() => { try { file.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 280);
+        }
+        break;
+      }
+      case 'apply-verify-upload': {
+        uploadVerifyNow(el, {
+          fileInputId: el.dataset.target || 'apply-vn-upload-file',
+          token: el.dataset.token || '',
+          onDone: () => {
+            const box = document.getElementById('lesson-apply-box');
+            if (box) {
+              box.innerHTML = successView({
+                title: '전공 인증 신청이 접수되었습니다',
+                desc: '매니저가 서류를 확인한 뒤 ‘✓ 인증 선생님’ 배지를 등록합니다. 보통 1~2 영업일 걸려요.',
+                meta: ['<span>인증 방법 <b>서류 사진 1장</b></span>'],
+                actions: '<a class="btn btn-primary" href="#/lessons">다른 레슨 보기</a>',
+              });
+            }
+            toast('서류 사진이 접수되었습니다. 매니저 확인 후 배지가 등록돼요.');
+          },
+        });
+        break;
+      }
       case 'reg-resume': {
         const rec = (S.teacherApps || []).filter((a) => a.id === el.dataset.id)[0];
         if (rec) renderRegisterStep2(rec); else toast('등록 정보를 찾지 못했습니다.');

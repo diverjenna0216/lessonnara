@@ -20,6 +20,12 @@ window.LNMatch = (function () {
   const dash = (v) => (v == null || String(v).trim() === '' ? '-' : String(v));
   const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
+  const SVG = {
+    badge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.6"/><path d="m9.4 5.9 2.6 2.8 2.6-2.8"/><path d="M9 14.2 7.8 21l4.2-2.3 4.2 2.3-1.2-6.8"/></svg>',
+    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7Z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.4 3 7.8 7 9 4-1.2 7-4.6 7-9V6Z"/><path d="m9 12 2.2 2.2L15.4 10"/></svg>',
+  };
+
   const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '예치금 대기', '방문상담 예정', '첫수업/정산대기', '완료'];
 
   function toast(msg, bad) {
@@ -50,6 +56,33 @@ window.LNMatch = (function () {
   }
 
   function loading() { return '<div class="tk-card"><div class="list-loading">불러오는 중…</div></div>'; }
+
+  /* 미인증 선생님 인증 넛지 (응답 링크 상단) — 인증 완료된 선생님에게는 절대 미노출 */
+  function respondVerifyNudge(st) {
+    const t = (st && st.teacher) || {};
+    if ((st && st.role) !== 'teacher' || t.registered === false || !t.no) return '';
+    if (t.verified) return '';
+    if (t.verify_status === 'requested') {
+      return '<div class="tk-card tk-nudge-wait"><b>전공 인증 신청이 접수되어 있어요.</b>' +
+        '<p class="tk-dim">매니저가 서류를 확인한 뒤 ‘✓ 인증 선생님’ 배지를 등록합니다. 보통 1~2 영업일 걸려요.</p></div>';
+    }
+    if (!t.verify_token) return '';
+    return '<section class="verify-nudge tk-nudge" id="tk-nudge" aria-label="전공 인증 안내">' +
+      '<span class="vn-badge">' + SVG.badge + '✓ 인증 선생님</span>' +
+      '<h3>아직 미인증 상태예요! 서류 사진 <em>1장</em>만 올리면<br>이번 매칭에서 ‘✓ 인증 선생님’ 배지로 우선 추천돼요</h3>' +
+      '<p class="vn-lead">지금은 배지가 없어 학부모님께 <b>나중에</b> 소개될 수 있어요. 인증을 마치면 <b>1순위 우선 추천</b> 대상이 됩니다.</p>' +
+      '<div class="vn-actions">' +
+        '<button class="btn btn-primary btn-lg vn-primary" type="button" data-tk-action="vn-open">' + SVG.doc + '30초 인증하기</button>' +
+      '</div>' +
+      '<div class="vn-upload" id="tk-vn-upload" hidden>' +
+        '<p class="vn-upload-title">서류 사진 1장 선택</p>' +
+        '<p>졸업·재학증명서, 학생증, 졸업장 중 1장이면 충분해요. (JPG·PNG·WEBP, 5MB 이하)</p>' +
+        '<label class="vn-file"><input type="file" id="tk-vn-file" accept="image/jpeg,image/png,image/webp" /><span>주민등록번호 뒷자리·상세주소는 가린 사진으로 올려주세요.</span></label>' +
+        '<button class="btn btn-primary" type="button" data-tk-action="vn-upload" data-token="' + esc(t.verify_token) + '">' + SVG.shield + '사진 올리고 인증 신청</button>' +
+      '</div>' +
+      '<p class="vn-note">' + SVG.shield + '<span>확인 후 원본 서류는 보관하지 않고 즉시 파기하며, 사이트에는 ‘✓ 인증 선생님’ 배지만 남깁니다.</span></p>' +
+    '</section>';
+  }
 
   function tokenFrom(q) { return String((q && q.token) || '').trim(); }
 
@@ -333,6 +366,7 @@ window.LNMatch = (function () {
       if (!st || !st.lesson) throw new Error('응답을 읽지 못했습니다.');
       current.st = st;
       root.innerHTML = '<div class="tk-stack">' +
+        respondVerifyNudge(st) +
         stageBar(st.stage) +
         lessonCard(st.lesson) +
         (st.teacher && (st.teacher.name || st.teacher.masked) ? '<div class="tk-card tk-teacher"><span class="tk-kicker">담당 선생님</span><h3>' +
@@ -492,10 +526,18 @@ window.LNMatch = (function () {
           '<textarea class="input" id="pf-intro" rows="6" maxlength="2000">' + esc(p.intro || '') + '</textarea>' +
           '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="pf-save">저장하고 계속 활동하기</button>' +
         '</div></div>' +
-      '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">전공 인증</span><h2>✓ 인증 선생님 배지 신청</h2>' +
-        '<p>졸업·재학증명서, 학교 웹메일, 연주 영상, 카카오톡 채널 중 편한 방법으로 보내 주세요. 확인 후 배지가 표시됩니다.</p></div>' +
-        '<div class="tk-form">' +
-          '<label class="tk-label" for="pf-vmethod">인증 방법</label>' +
+      '<div class="tk-card" id="pf-verify-card"><div class="tk-card-head"><span class="tk-kicker">전공 인증</span><h2>✓ 인증 선생님 배지 신청</h2>' +
+        '<p>' + (p.verified
+          ? '이미 전공 인증이 완료된 선생님입니다. 감사합니다!'
+          : '서류 사진 1장이면 30초 만에 끝나요. 졸업·재학증명서·학생증 사진을 올리거나, 학교 웹메일·연주 영상·카카오톡 채널 중 편한 방법으로 보내 주셔도 됩니다.') + '</p></div>' +
+        (p.verified
+          ? '<p class="tk-note">✓ 인증 선생님 배지가 프로필에 표시되어 매칭 시 우선 노출됩니다.</p>'
+          : ((p.verify_status === 'requested' ? '<p class="tk-note">인증 신청이 접수되어 있습니다. 매니저가 확인한 뒤 배지를 등록합니다.</p>' : '') + '<div class="tk-form">' +
+          '<label class="tk-label" for="pf-vfile">서류 사진 1장 올리기 <span class="tk-dim">(가장 빠름)</span></label>' +
+          '<input class="input" id="pf-vfile" type="file" accept="image/jpeg,image/png,image/webp" />' +
+          '<p class="tk-note">졸업·재학증명서·학생증·졸업장 사진 중 1장. 주민등록번호 뒷자리·상세주소는 가린 뒤 올려주세요. (JPG·PNG·WEBP, 5MB 이하)' +
+            (p.has_verify_photo ? ' · 인증 서류 사진이 접수되어 있습니다' : '') + '</p>' +
+          '<label class="tk-label" for="pf-vmethod">또는 인증 방법 선택</label>' +
           '<select class="input" id="pf-vmethod">' +
             '<option value="docs">졸업·재학증명서 / 학생증 사진</option>' +
             '<option value="mail">대학교 웹메일(.ac.kr)</option>' +
@@ -504,9 +546,9 @@ window.LNMatch = (function () {
           '</select>' +
           '<label class="tk-label" for="pf-vnote">제출 내용 (메일 주소·링크·보낸 시기 등)</label>' +
           '<input class="input" id="pf-vnote" maxlength="300" placeholder="예: hong@xxx.ac.kr / 유튜브 링크 / 12/6 카톡 전송" />' +
-          '<p class="tk-note">사진은 카카오톡 채널 ‘레슨나라’로 보내 주세요. 주민등록번호·상세주소는 가린 뒤 보내 주세요.</p>' +
-          '<button class="btn btn-soft btn-lg btn-block" type="button" data-tk-action="pf-verify">인증 신청하기</button>' +
-        '</div></div>' +
+          '<p class="tk-note">사진은 위에서 바로 올리거나 카카오톡 채널 ‘레슨나라’로 보내 주세요.</p>' +
+          '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="pf-verify">✓ 인증 신청하기</button>' +
+        '</div>')) +
       '<div class="tk-card tk-danger-card"><div class="tk-card-head"><span class="tk-kicker">잠시 쉬어가기</span><h2>휴식 또는 탈퇴</h2>' +
         '<p>휴식으로 바꾸면 매칭 추천에서 제외되고 공개 목록에서 내려갑니다. 언제든 다시 활동할 수 있습니다.</p></div>' +
         '<div class="tk-actions">' +
@@ -530,12 +572,19 @@ window.LNMatch = (function () {
           if (label) label.classList.toggle('active', cb.checked);
         });
       });
+      /* ‘지금 바로 30초 인증하기’로 들어온 경우 인증 영역으로 바로 이동 */
+      if (pf.verifyFocus && !p.verified) {
+        const card = document.getElementById('pf-verify-card');
+        if (card) setTimeout(() => { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+        const f = document.getElementById('pf-vfile');
+        if (f) setTimeout(() => { try { f.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 420);
+      }
     }).catch((err) => { root.innerHTML = errBox(err && err.message); });
   }
 
   function pageProfile(q) {
     const token = tokenFrom(q);
-    pf = { token: token, data: null, areas: [], activeSido: '서울' };
+    pf = { token: token, data: null, areas: [], activeSido: '서울', verifyFocus: !!(q && q.verify) };
     return {
       title: '선생님 프로필 현행화 — 레슨나라',
       html: shell('선생님 프로필 현행화', '로그인 없이 이 링크에서 내 프로필을 최신 상태로 고칠 수 있습니다.', '<div id="tk-root">' + loading() + '</div>'),
@@ -573,6 +622,45 @@ window.LNMatch = (function () {
 
   function handleAction(btn, root) {
     const act = btn.dataset.tkAction;
+
+    if (act === 'vn-open') {
+      const box = document.getElementById('tk-vn-upload');
+      if (box) {
+        box.hidden = false;
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const f = document.getElementById('tk-vn-file');
+        if (f) setTimeout(() => { try { f.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 280);
+      }
+      return;
+    }
+    if (act === 'vn-upload') {
+      const input = document.getElementById('tk-vn-file');
+      const file = input && input.files && input.files[0];
+      const token = btn.dataset.token || '';
+      if (!file) { toast('서류 사진 1장을 선택해 주세요.', true); if (input) input.focus(); return; }
+      if (!token) { toast('인증 링크를 찾지 못했습니다. 매니저에게 문의해 주세요.', true); return; }
+      const old = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '사진 올리는 중…';
+      API.uploadVerifyPhoto(file)
+        .then((path) => {
+          btn.innerHTML = '신청 접수 중…';
+          return API.rpc('ln_profile_update', {
+            p_token: token, p_action: 'verify',
+            p_payload: { method: 'docs', note: '서류 사진 제출' + (file.name ? ' · ' + file.name : ''), photo_path: path },
+          });
+        })
+        .then(() => {
+          toast('인증 신청이 접수되었습니다. 매니저 확인 후 배지가 등록돼요.');
+          if (current.kind === 'deposit') renderDeposit(root); else renderRespond(root);
+        })
+        .catch((err) => {
+          btn.disabled = false;
+          btn.innerHTML = old;
+          toast((err && err.message) || '인증 신청을 접수하지 못했습니다. 잠시 후 다시 시도해주세요.', true);
+        });
+      return;
+    }
 
     if (act === 'respond') {
       const days = (document.getElementById('tk-days') || {}).value || '';
@@ -669,11 +757,33 @@ window.LNMatch = (function () {
     }
     if (act === 'pf-verify') {
       const method = (document.getElementById('pf-vmethod') || {}).value || 'docs';
-      const note = (document.getElementById('pf-vnote') || {}).value || '';
+      const note = ((document.getElementById('pf-vnote') || {}).value || '').trim();
+      const fileInput = document.getElementById('pf-vfile');
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file && !note) {
+        toast('서류 사진 1장을 올리거나 제출 내용을 적어 주세요.', true);
+        if (fileInput) { fileInput.scrollIntoView({ behavior: 'smooth', block: 'center' }); fileInput.focus({ preventScroll: true }); }
+        return;
+      }
+      const old = btn.innerHTML;
       btn.disabled = true;
-      API.rpc('ln_profile_update', { p_token: pf.token, p_action: 'verify', p_payload: { method: method, note: note } })
-        .then(() => { toast('인증 신청이 접수되었습니다.'); renderProfile(root); })
-        .catch((err) => { btn.disabled = false; toast((err && err.message) || '신청하지 못했습니다.', true); });
+      if (file) btn.innerHTML = '사진 올리는 중…';
+      (file ? API.uploadVerifyPhoto(file) : Promise.resolve(null))
+        .then((path) => {
+          if (file) btn.innerHTML = '신청 접수 중…';
+          const payload = {
+            method: file ? 'docs' : method,
+            note: note || ('서류 사진 제출' + (file && file.name ? ' · ' + file.name : '')),
+          };
+          if (path) payload.photo_path = path;
+          return API.rpc('ln_profile_update', { p_token: pf.token, p_action: 'verify', p_payload: payload });
+        })
+        .then(() => { toast('인증 신청이 접수되었습니다. 매니저 확인 후 배지가 표시됩니다.'); renderProfile(root); })
+        .catch((err) => {
+          btn.disabled = false;
+          btn.innerHTML = old;
+          toast((err && err.message) || '신청하지 못했습니다. 잠시 후 다시 시도해주세요.', true);
+        });
       return;
     }
     if (act === 'pf-rest') {

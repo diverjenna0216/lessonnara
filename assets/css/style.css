@@ -1304,3 +1304,62 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .event-mini{padding:12px 14px}
   .event-mini p{font-size:12.5px}
 }
+
+/* ===== 전공 인증 30초 넛지 (2026-12-05) ===== */
+.verify-nudge{position:relative;overflow:hidden;background:linear-gradient(135deg,#f7f1ff 0%,#efe7ff 52%,#fbf8ff 100%);border:1px solid #ddd0ff;border-radius:18px;padding:22px clamp(16px,2.4vw,26px);box-shadow:var(--shadow-sm);margin-bottom:16px}
+.verify-nudge::before{content:"";position:absolute;right:-40px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#e4d8ff 0%,rgba(228,216,255,0) 70%);pointer-events:none}
+.verify-nudge > *{position:relative}
+.vn-badge{display:inline-flex;align-items:center;gap:6px;height:27px;padding:0 11px;border-radius:999px;background:#fff;border:1px solid #d9c9ff;color:var(--violet-700);font-size:12px;font-weight:800;letter-spacing:-.01em}
+.vn-badge svg{width:14px;height:14px}
+.verify-nudge h3{font-size:clamp(17px,2.2vw,21px);font-weight:800;letter-spacing:-.03em;color:var(--violet-900);margin:10px 0 0;line-height:1.42}
+.verify-nudge h3 em{font-style:normal;color:var(--violet-600)}
+.verify-nudge .vn-lead{font-size:13.5px;color:var(--ink-2);margin-top:8px;line-height:1.7}
+.verify-nudge .vn-lead b{color:var(--violet-800)}
+.vn-benefits{list-style:none;display:grid;gap:8px;margin:15px 0 0;padding:0}
+.vn-benefits li{display:flex;gap:9px;align-items:flex-start;background:rgba(255,255,255,.86);border:1px solid #e8e0ff;border-radius:13px;padding:10px 13px}
+.vn-benefits li .ic{flex:none;width:22px;height:22px;border-radius:7px;background:var(--violet-100);color:var(--violet-600);display:grid;place-items:center;margin-top:1px}
+.vn-benefits li .ic svg{width:13px;height:13px}
+.vn-benefits li b{display:block;font-size:13.5px;font-weight:800;color:var(--violet-800);line-height:1.45}
+.vn-benefits li span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.6}
+.vn-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.vn-actions .btn{flex:1 1 220px;justify-content:center}
+.vn-primary{box-shadow:0 6px 18px rgba(83,52,189,.24)}
+.vn-upload{margin-top:14px;background:#fff;border:1px dashed #cdb9ff;border-radius:14px;padding:14px}
+.vn-upload[hidden]{display:none}
+.vn-upload .vn-upload-title{font-size:13.5px;font-weight:800;color:var(--violet-800)}
+.vn-upload p{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.65}
+.vn-file{display:block;margin-top:11px;border:1px solid var(--line-2);border-radius:11px;padding:11px 13px;background:#fcfbff;cursor:pointer}
+.vn-file input{display:block;width:100%;font-size:12.5px;color:var(--ink-2)}
+.vn-file span{display:block;font-size:11.5px;color:var(--muted);margin-top:5px}
+.vn-upload .btn{margin-top:11px;width:100%;justify-content:center}
+.vn-note{display:flex;gap:6px;align-items:flex-start;font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.65}
+.vn-note svg{width:13px;height:13px;flex:none;margin-top:2px;color:var(--violet-500)}
+.vn-copy-out{margin-top:11px}
+.vn-copy-out[hidden]{display:none}
+.vn-copy-out input{width:100%;font-size:12px;padding:9px 11px;border:1px solid var(--line-2);border-radius:10px;background:#fff;color:var(--ink-2);font-family:var(--font)}
+.vn-done{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #cdebdf;border-left:4px solid var(--mint-500);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow-sm);margin-bottom:16px}
+.vn-done .ic{width:36px;height:36px;border-radius:11px;background:var(--mint-100);color:var(--mint-600);display:grid;place-items:center;flex:none}
+.vn-done .ic svg{width:20px;height:20px}
+.vn-done b{font-size:14.5px;font-weight:800;color:var(--ink)}
+.vn-done p{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.65}
+/* 레슨 상세 지원 폼 상단 안내 */
+.apply-verify-hint{display:flex;gap:9px;align-items:flex-start;background:var(--violet-50);border:1px solid #e3d8ff;border-radius:12px;padding:11px 13px;margin-bottom:14px}
+.apply-verify-hint .ic{flex:none;width:22px;height:22px;border-radius:7px;background:#fff;border:1px solid #e3d8ff;color:var(--violet-600);display:grid;place-items:center}
+.apply-verify-hint .ic svg{width:13px;height:13px}
+.apply-verify-hint p{font-size:12.5px;color:var(--ink-2);line-height:1.65}
+.apply-verify-hint b{color:var(--violet-800)}
+/* 응답 링크(토큰 화면) 넛지 */
+.verify-nudge.tk-nudge{margin:0 0 14px;padding:18px 18px 16px;border-radius:16px}
+.verify-nudge.tk-nudge h3{font-size:16.5px;margin-top:8px}
+.verify-nudge.tk-nudge .vn-benefits li{padding:9px 11px}
+.verify-nudge.tk-nudge .vn-actions{margin-top:13px}
+.verify-nudge.tk-nudge .vn-actions .btn{flex:1 1 160px;font-size:13.5px;padding:11px 14px;height:auto}
+@media (max-width:640px){
+  .verify-nudge{padding:18px 16px}
+  .verify-nudge h3{font-size:17px}
+  .vn-actions .btn{flex:1 1 100%}
+  .verify-nudge.tk-nudge .vn-actions .btn{flex:1 1 100%}
+}
+.tk-nudge-wait{background:#fbf8ff;border-color:#e3d8ff}
+.tk-nudge-wait b{font-size:14px;color:var(--violet-800)}
+.tk-nudge-wait p{font-size:12.5px;margin-top:5px;line-height:1.65}
