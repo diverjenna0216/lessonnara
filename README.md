@@ -211,5 +211,8 @@ lessonnara-renewal/
 - `[삭제]` → 확인 창("이 선생님을 영구 삭제할까요? 되돌릴 수 없습니다.") 후 `ln_admin_delete_teacher(teacher_no, purge_history)`: 매칭 이력(`ln_match_candidates`)이 있으면 곧바로 지우지 않고 건수를 보여 주며 `[이력까지 삭제]`를 한 번 더 확인합니다. 현행화 토큰·변경 기록은 함께 정리하고, 선생님이 남긴 레슨 신청 글·게시글·댓글 본문은 회원 기록이라 그대로 두되 삭제된 회원번호를 가리키던 연결(`m_user_no`)만 끊습니다(신규 등록이 `max(m_user_no)+1`을 쓰므로 번호가 재사용될 수 있음). 삭제 후 상세를 닫고 목록·대시보드 카운트를 즉시 갱신합니다.
 - 두 RPC 모두 `SECURITY DEFINER` + `ln_assert_admin()` 권한 검사, `anon` 실행 권한은 회수했습니다.
 
+### 8) 공개 선생님 검색 오류 수정 (2026-12-05 추가)
+- `#/teachers` 검색어 입력 시 필터가 `public_teachers_view`에 없는 `school`·`major` 열을 지정해 조회가 400으로 실패하고, 예시(시연용) 프로필이 대신 표시되던 문제를 고쳤습니다. 이제 검색은 공개 뷰에 있는 `lesson_area`·`sido`·`sigungu`·`instrument_name`(과목·악기 코드 포함)만 대조합니다.
+
 ### DB 마이그레이션
 `db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음), `db/migrations/ln_admin_20261205_teacher_manage.sql` (선생님 숨김·삭제 RPC, 적용 완료).

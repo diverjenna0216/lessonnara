@@ -1111,7 +1111,7 @@
     if (teacherState.q) {
       const q = API.clean(teacherState.q);
       if (q) {
-        const items = [API.ilike('lesson_area', q), API.ilike('sido', q), API.ilike('sigungu', q), API.ilike('school', q), API.ilike('major', q), API.ilike('instrument_name', q)];
+        const items = [API.ilike('lesson_area', q), API.ilike('sido', q), API.ilike('sigungu', q), API.ilike('instrument_name', q)];
         const c = API.codesFor(q);
         if (c) {
           items.push(API.exAnd([API.eq('subject_code_1', c.s), API.eq('subject_kind_code_1', c.k)]));
