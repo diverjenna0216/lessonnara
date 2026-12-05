@@ -12,7 +12,7 @@ window.LNAdmin = (function () {
   const PAGE = 20;
   const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '예치금 대기', '방문상담 예정', '첫수업/정산대기', '완료'];
   const STATUS = STAGES;
-  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_school_grade,m_grade_base_year,m_photo_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at';
+  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_school_grade,m_grade_base_year,m_photo_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone';
   const STATUS_CLASS = {
     '신규문의': 'wait', '상담완료': 'ing', '선생님 응답대기': 'ing', '학부모 선택대기': 'ing',
     '예치금 대기': 'hold', '방문상담 예정': 'hold', '첫수업/정산대기': 'done', '완료': 'done',
@@ -208,8 +208,8 @@ window.LNAdmin = (function () {
   }
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
-  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at';
-  const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher';
+  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major';
+  const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note';
 
   const SIDO = [
     { key: '서울', aliases: ['서울'] }, { key: '부산', aliases: ['부산'] }, { key: '대구', aliases: ['대구'] },
@@ -765,7 +765,7 @@ window.LNAdmin = (function () {
           '<span>' + esc(lessonSubject(r)) + '</span>' +
           '<span class="adm-addr">' + esc([r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ').slice(0, 26) || '-') + '</span>' +
           '<span class="adm-date">' + esc(dateOf(r.bd_reg_date)) + '</span>' +
-          '<span>' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span> ' : '') + statusChip(statusOf(r)) + '</span>' +
+          '<span>' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span> ' : '') + (r.bd_companion_yn ? '<span class="adm-st adm-ref">동반</span> ' : '') + statusChip(statusOf(r)) + '</span>' +
         '</button>';
       }).join('');
     }
@@ -808,6 +808,9 @@ window.LNAdmin = (function () {
         field('상세주소', esc(addr || '-') + (r.bd_post_1 ? ' <span class="adm-dim">(' + esc(r.bd_post_1) + ')</span>' : '')) +
         field('희망 과목', esc(lessonSubject(r)) + (names.subject_name1 ? ' <span class="adm-dim">(' + esc(names.subject_name1) + ')</span>' : '')) +
         field('학년', esc(dash(API.label(API.SCHOLARSHIP, r.bd_scholarship)))) +
+        field('동반 신청', r.bd_companion_yn
+          ? '<span class="adm-st adm-ref">동반 신청</span>' + (r.bd_companion_note ? ' <span class="adm-dim">' + esc(r.bd_companion_note) + '</span>' : '')
+          : '<span class="adm-dim">미신청</span>') +
         field('레슨 목적', esc(dash(API.label(API.PURPOSE, r.bd_purpose)))) +
         field('성별·출생', (r.bd_sex === 1 ? '남' : r.bd_sex === 2 ? '여' : '-') + ' / ' + esc(dash(r.bd_birth_year))) +
         field('레슨 형태', esc(dash(r.bd_lesson_form))) +
@@ -1165,6 +1168,7 @@ window.LNAdmin = (function () {
         const majorSub = major.major && major.instrument && major.instrument !== major.major ? major.instrument : (major.major ? '' : '전공 미기재');
         return '<button class="adm-row adm-row-6" type="button" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
           '<span class="adm-name">' + esc(dash(r.m_name)) + (r.m_verified ? ' <span class="adm-st adm-done">✓ 인증</span>' : '') +
+            (r.m_referrer_name ? ' <span class="adm-st adm-ref" title="추천인: ' + esc(r.m_referrer_name + (r.m_referrer_major ? ' · ' + r.m_referrer_major : '')) + '">추천인</span>' : '') +
             (isInactive(r) ? ' <span class="adm-st adm-hold">비활성</span>' : '') +
             (r.m_status && r.m_status !== '활성' && !(isInactive(r) && r.m_status === '비활성') ? ' <span class="adm-st adm-wait">' + esc(r.m_status) + '</span>' : '') + '</span>' +
           '<span class="adm-mono">' + esc(dash(phone)) + '</span>' +
@@ -1267,6 +1271,16 @@ window.LNAdmin = (function () {
         field('가입일', esc(dateOf(r.m_access_date))) +
         field('최근 접속일', esc(dateOf(r.m_visit_date))) +
       '</dl>' +
+      '<div class="adm-block"><h3>추천인 정보 <span class="adm-dim" style="font-weight:600">(관리자 전용 · 공개 안 됨)</span></h3>' +
+        (r.m_referrer_name
+          ? '<dl class="adm-fields" style="margin-top:0;padding-top:0;border-top:0">' +
+              field('추천인 성함', esc(r.m_referrer_name)) +
+              field('추천인 전공 악기', esc(dash(r.m_referrer_major))) +
+              field('추천인 연락처', phoneLinks(r.m_referrer_phone)) +
+            '</dl>' +
+            '<p class="adm-dim" style="margin:6px 0 0;font-size:12px">전공자 친구 추천 이벤트(첫 매칭 수수료 50% → 40%) 대상입니다. 추천받은 친구의 첫 수업 성사 여부를 확인해 주세요.</p>'
+          : '<p class="adm-dim" style="margin:0">추천인 없이 등록한 선생님입니다.</p>') +
+      '</div>' +
       '<div class="adm-block"><h3>프로필 사진 <span class="adm-dim" style="font-weight:600">(관리자 전용 · 비공개)</span></h3>' +
         '<p class="adm-dim" style="margin:0 0 8px;font-size:12px">학부모·외부에 공개되지 않습니다. 매칭 상담 시 확인용으로만 사용하세요.</p>' +
         '<div id="adm-teacher-photo" data-path="' + esc(r.m_photo_path || '') + '">' +

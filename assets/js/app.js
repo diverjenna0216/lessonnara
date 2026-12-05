@@ -360,6 +360,52 @@
     return ICON.note;
   }
 
+  /* ---------- 12월 개편 기념 이벤트 (~2026.12.31) ---------- */
+  const EVENT_END = '2026.12.31';
+
+  function eventBanner() {
+    return '<section class="event-sec"><div class="container">' +
+      '<div class="event-banner">' +
+        '<div class="event-top">' +
+          '<span class="event-kicker">🎉 홈페이지 개편 기념</span>' +
+          '<h2>레슨나라 12월 이벤트</h2>' +
+          '<span class="event-period">~ ' + EVENT_END + ' 까지</span>' +
+        '</div>' +
+        '<div class="event-grid">' +
+          '<div class="event-card">' +
+            '<span class="event-tag">레슨 신청 · 학부모·학생</span>' +
+            '<h3>첫 달 레슨비 <em>1만 원</em> 지원</h3>' +
+            '<ul class="event-list">' +
+              '<li><b>1만 원</b>12월 중 레슨을 신청하고 정규 수업을 시작하면 첫 달 레슨비 1만 원을 지원합니다.</li>' +
+              '<li><b>2만 원</b>가족·친구와 함께 동반 신청하면 두 번째 분의 첫 달 레슨비 2만 원을 지원합니다.</li>' +
+            '</ul>' +
+            '<a class="btn btn-primary btn-sm" href="#/request">레슨 신청하기' + ICON.arrow + '</a>' +
+          '</div>' +
+          '<div class="event-card alt">' +
+            '<span class="event-tag">선생님 등록 · 친구 추천</span>' +
+            '<h3>첫 매칭 수수료 <em>50% → 40%</em></h3>' +
+            '<ul class="event-list">' +
+              '<li><b>추천 인하</b>전공자 친구를 추천해 그 친구가 첫 수업을 시작하면 추천인·친구 모두 첫 매칭 수수료가 50%에서 40%로 인하됩니다.</li>' +
+              '<li><b>매칭 1순위</b>12월 내 등록 후 학력 인증을 완료하면 신규 매칭 1순위 추천과 ‘✓ 인증 선생님’ 배지를 우선 부여합니다.</li>' +
+            '</ul>' +
+            '<a class="btn btn-ghost btn-sm" href="#/teacher-register">선생님 등록하기' + ICON.arrow + '</a>' +
+          '</div>' +
+        '</div>' +
+        '<p class="event-foot">· 12월 개편 이벤트는 ' + EVENT_END + '까지 신청·등록 건에 적용됩니다. 동반 신청은 레슨 신청서의 ‘가족·친구 동반 신청’에 체크해 주세요.</p>' +
+      '</div>' +
+    '</div></section>';
+  }
+
+  /* 레슨 신청·선생님 등록 상단에 붙는 짧은 이벤트 안내 */
+  function eventMini(opts) {
+    opts = opts || {};
+    const line = opts.kind === 'teacher'
+      ? '<b>12월 내 등록 + 학력 인증</b> 완료 시 신규 매칭 1순위 추천과 ‘✓ 인증 선생님’ 배지를 우선 부여합니다. 전공자 친구를 추천하면 추천인·친구 모두 <b>첫 매칭 수수료 50% → 40%</b>.'
+      : '<b>12월 중 레슨 신청 후 정규 수업을 시작하면 첫 달 레슨비 1만 원</b>을 지원합니다. 가족·친구와 <b>동반 신청</b>하면 두 번째 분 첫 달 레슨비는 <b>2만 원</b> 지원.';
+    return '<div class="event-mini"><span class="event-mini-tag">12월 개편 기념 이벤트 · ~' + EVENT_END + '</span>' +
+      '<p>' + line + '</p></div>';
+  }
+
   /* =========================================================
      HOME
      ========================================================= */
@@ -508,7 +554,7 @@
         '</div>' +
       '</div></section>';
 
-    return { title: '레슨나라 — 전국 음악 방문레슨 매칭', html: hero + quick + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
+    return { title: '레슨나라 — 전국 음악 방문레슨 매칭', html: hero + eventBanner() + quick + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
   }
 
   function setText(id, text) {
@@ -1585,6 +1631,19 @@
     }).join('');
   }
   function req(label) { return '<span class="req">*</span>'; }
+  /* 추천인 전공 악기 입력 도움말 (전체 악기 목록) */
+  function instrumentDatalistOptions() {
+    const seen = {};
+    const out = [];
+    Object.keys(D.instruments).forEach((group) => {
+      (D.instruments[group] || []).forEach((name) => {
+        if (seen[name]) return;
+        seen[name] = 1;
+        out.push('<option value="' + esc(name) + '"></option>');
+      });
+    });
+    return out.join('');
+  }
 
   /* ---------- 우편번호 검색 (카카오/다음 Postcode — 모달 안 embed, 팝업 차단 없음) ---------- */
   let postcodePromise = null;
@@ -1649,6 +1708,7 @@
   function requestForm() {
     return '<form class="form-card" data-form="request" novalidate>' +
       '<div class="stepper"><span class="step active"><span class="n">1</span>신청자 정보</span><span class="step-line"></span><span class="step"><span class="n">2</span>레슨 정보</span><span class="step-line"></span><span class="step"><span class="n">3</span>확인·접수</span></div>' +
+      eventMini({ kind: 'request' }) +
       '<div class="form-section" style="margin-top:0;padding-top:0;border-top:0">' +
         '<h3><span class="num">1</span>신청자 정보</h3>' +
         '<p class="hint">학부모님이 신청하시는 경우 학생 정보를 적어주세요.</p>' +
@@ -1674,6 +1734,14 @@
           '<p class="field-help">‘우편번호 검색’을 누르면 주소 검색창이 열리고, 선택하면 우편번호와 기본주소가 자동 입력됩니다. 검색이 안 되면 직접 입력해도 됩니다.</p>' +
         '</div>' +
         '<div class="field"><label for="rq-email">이메일주소</label><input class="input" id="rq-email" name="email" type="email" placeholder="name@example.com" /></div>' +
+        '<div class="field" style="border-top:1px dashed var(--line);padding-top:16px">' +
+          '<label class="check check-lg" style="display:flex;align-items:flex-start;gap:10px"><input type="checkbox" id="rq-companion" name="companion" value="Y" style="margin-top:2px" />' +
+            '<span><b>가족·친구 동반 신청 (선택)</b><span style="display:block;font-weight:600;color:var(--muted);font-size:12.5px;margin-top:2px">체크하면 두 번째 분(동반 신청자)의 첫 달 레슨비 2만 원 지원 대상으로 함께 접수됩니다.</span></span></label>' +
+          '<div id="rq-companion-box" hidden style="margin-top:10px">' +
+            '<input class="input" id="rq-companion-note" name="companionNote" maxlength="60" placeholder="동반 신청자 이름 · 관계 (선택)" />' +
+            '<p class="field-help">동반 신청자는 같은 레슨을 함께 받는 가족·친구입니다. 이름과 관계를 적어 주시면 매니저가 함께 안내해 드려요.</p>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
 
       '<div class="form-section">' +
@@ -1840,7 +1908,7 @@
       '<div class="page-body"><div class="container">' +
         '<div class="layout-side">' +
           '<aside class="side-nav"><p class="side-title">레슨신청</p><a href="#/request">레슨신청</a><a href="#/teacher-register" class="active">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">레슨나라선생님</a></aside>' +
-          '<div id="register-wrap">' + regBanner(1) + regResumeBar() + teacherQuickForm() + '</div>' +
+          '<div id="register-wrap">' + regBanner(1) + regResumeBar() + eventMini({ kind: 'teacher' }) + teacherQuickForm() + '</div>' +
         '</div>' +
       '</div></div>';
     return { title: '선생님 등록 — 레슨나라', html: html };
@@ -1885,6 +1953,16 @@
       '<div class="grid-2">' +
         '<div class="field"><label for="tr-phone">휴대폰 번호' + req() + '</label><input class="input" id="tr-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span><p class="field-help">레슨 연결 안내에만 사용하고, 사이트에는 공개되지 않아요.</p></div>' +
         '<div class="field"><label for="tr-kakao">카카오톡 아이디' + req() + '</label><input class="input" id="tr-kakao" name="kakaoId" data-label="카카오톡 아이디" required placeholder="예: jenna_piano" /><span class="err">카카오톡 아이디를 입력해주세요.</span><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
+      '</div>' +
+      '<div class="field ref-field" style="border-top:1px dashed var(--line);padding-top:16px">' +
+        '<label>추천인 선생님 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label>' +
+        '<p class="field-help" style="margin:-2px 0 10px">전공자 친구의 추천을 받아 등록하셨다면 적어주세요. 추천받은 친구가 첫 수업을 시작하면 <b>추천인·친구 모두 첫 매칭 수수료 50% → 40%</b> 혜택이 적용됩니다. 동명이인 구분을 위해 <b>전공 악기</b>를 함께 적어주세요.</p>' +
+        '<div class="grid-3">' +
+          '<div class="field" style="margin-top:0"><label for="tr-ref-name">추천인 성함</label><input class="input" id="tr-ref-name" name="referrerName" maxlength="20" autocomplete="off" placeholder="예: 김하늘" /><span class="err">추천인 성함을 입력해주세요.</span></div>' +
+          '<div class="field" style="margin-top:0"><label for="tr-ref-major">추천인 전공 악기</label><input class="input" id="tr-ref-major" name="referrerMajor" maxlength="40" list="tr-ref-major-list" autocomplete="off" placeholder="예: 바이올린" /><span class="err">추천인 전공 악기를 입력해주세요.</span></div>' +
+          '<div class="field" style="margin-top:0"><label for="tr-ref-phone">추천인 연락처 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="tr-ref-phone" name="referrerPhone" inputmode="tel" maxlength="20" placeholder="010-0000-0000" /><span class="err">추천인 연락처 형식을 확인해주세요.</span></div>' +
+        '</div>' +
+        '<datalist id="tr-ref-major-list">' + instrumentDatalistOptions() + '</datalist>' +
       '</div>' +
       '<div class="field" id="reg-area-field">' +
         '<label>방문 레슨 가능 지역' + req() + '</label>' +
@@ -1987,6 +2065,7 @@
             '<span><b>레슨 가능</b>' + esc(groupsLabel(appAreaGroups(app))) + '</span>' +
             '<span><b>휴대폰 번호</b>' + esc(app.phone || app.contact || '') + '</span>' +
             '<span><b>카카오톡 아이디</b>' + esc(app.kakaoId || '') + '</span>' +
+            (app.referrerName ? '<span><b>추천인</b>' + esc(app.referrerName + (app.referrerMajor ? ' · ' + app.referrerMajor : '')) + '</span>' : '') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -2169,6 +2248,8 @@
       p_subject_name2: data.subject2 || null,
       p_inst_owned: data.instOwned || null,
       p_start_when: data.startWhen || null,
+      p_companion_yn: data.companion === 'Y',
+      p_companion_note: data.companion === 'Y' ? ((data.companionNote || '').trim() || null) : null,
     };
   }
 
@@ -2267,6 +2348,7 @@
             '<span>과목 <b>' + esc(data.subject1) + '</b> · ' + esc(data.level || '') + '</span>',
             '<span>연락처 <b>' + esc(data.phone) + '</b></span>',
             (String(data.kakaoId || '').trim() ? '<span>카카오톡 아이디 <b>' + esc(String(data.kakaoId).trim()) + '</b></span>' : ''),
+            (String(data.companion) === 'Y' ? '<span>동반 신청 <b>접수</b>' + (String(data.companionNote || '').trim() ? ' · ' + esc(String(data.companionNote).trim()) : '') + '</span>' : ''),
             '<span>상담시간 <b>' + esc(D.company.hours) + '</b> (' + esc(D.company.hoursNote) + ')</span>',
           ].filter(Boolean),
           actions: '<a class="btn btn-primary" href="#/lessons">새로 들어온 레슨 보기</a><a class="btn btn-ghost" href="#/home">홈으로</a>',
@@ -2309,6 +2391,25 @@
       const kindNo = Number(data.instrument);
       const kindName = kindLabelByCode(subj, kindNo);
       if (!subj || !kindName) { toast('과목과 세부 전공 악기를 선택해주세요.'); return; }
+      const refName = String(data.referrerName || '').trim();
+      const refMajor = String(data.referrerMajor || '').trim();
+      const refPhone = String(data.referrerPhone || '').trim();
+      if (refName || refMajor || refPhone) {
+        const flagRef = (sel, msg) => {
+          const el = form.querySelector(sel);
+          if (el) {
+            setFieldError(el, true, msg);
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.focus({ preventScroll: true });
+          }
+          toast(msg);
+        };
+        if (!refName) { flagRef('#tr-ref-name', '추천인 성함을 입력해주세요. (추천인 정보를 지우려면 전부 비워주세요)'); return; }
+        if (!refMajor) { flagRef('#tr-ref-major', '동명이인 구분을 위해 추천인 전공 악기를 함께 적어주세요.'); return; }
+        if (refPhone && !/^0\d{8,10}$/.test(refPhone.replace(/[\s()\-]/g, ''))) {
+          flagRef('#tr-ref-phone', '추천인 연락처 형식을 확인해주세요. (예: 010-0000-0000)'); return;
+        }
+      }
       const needGrade = Number(data.teacherType) === 1 || Number(data.teacherType) === 6;
       if (needGrade && !String(data.grade || '').trim()) {
         const gField = form.querySelector('#tr-grade');
@@ -2353,6 +2454,9 @@
           p_edu_etc: data.teacherType === '5' ? ((data.eduEtc || '').trim() || null) : null,
           p_grade: needGrade && data.grade ? Number(data.grade) : null,
           p_photo_path: photoPath,
+          p_referrer_name: refName || null,
+          p_referrer_major: refName ? (refMajor || null) : null,
+          p_referrer_phone: refName ? (refPhone || null) : null,
         });
         teacherNo = reg && reg.teacher_no;
         profileToken = (reg && reg.token) || '';
@@ -2497,6 +2601,14 @@
     if (cb.id === 'tr-subject') {
       const k = document.getElementById('tr-kind');
       if (k) { k.innerHTML = kindOptionsByGroup(cb.value, ''); setFieldError(k, false); }
+    }
+    if (cb.id === 'rq-companion') {
+      const box = document.getElementById('rq-companion-box');
+      if (box) box.hidden = !cb.checked;
+      if (!cb.checked) {
+        const note = document.getElementById('rq-companion-note');
+        if (note) note.value = '';
+      }
     }
     if (cb.id === 'tr-photo') {
       const box = document.getElementById('tr-photo-preview');
