@@ -514,7 +514,7 @@ window.LNAdmin = (function () {
     return '<div class="adm-summary" id="adm-summary">' +
         summaryCard('레슨 신청', 'lesson', 't_bbs_type_formail 총 건수') +
         summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청') +
-        summaryCard('선생님', 'teacher', '공개 노출 · 비활성 1,473명은 관리자에서 조회') +
+        summaryCard('선생님', 'teacher', '공개 노출 선생님') +
         summaryCard('전체 회원', 'member', '가입 회원 전체') +
       '</div>' +
       '<div class="adm-tabs" role="tablist" aria-label="관리자 메뉴">' +
@@ -530,7 +530,7 @@ window.LNAdmin = (function () {
   function summaryCard(label, key, hint) {
     return '<div class="adm-card"><span class="adm-card-label">' + esc(label) + '</span>' +
       '<b class="adm-card-value" id="adm-count-' + key + '">–</b>' +
-      '<span class="adm-card-hint">' + esc(hint) + '</span></div>';
+      '<span class="adm-card-hint" id="adm-count-' + key + '-hint">' + esc(hint) + '</span></div>';
   }
   function tabBtn(key, label) {
     return '<button class="adm-tab" type="button" role="tab" data-admin-action="tab" data-tab="' + key + '" aria-selected="false">' + esc(label) + '</button>';
@@ -540,6 +540,10 @@ window.LNAdmin = (function () {
     apiGet('t_bbs_type_formail', ['select=bd_idx', 'limit=1']).then((r) => setCount('lesson', r.total)).catch(() => {});
     apiGet('t_bbs_type_formail', ['select=bd_idx', 'limit=1', 'bd_stage=eq.' + enc('신규문의')]).then((r) => setCount('wait', r.total)).catch(() => {});
     apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.1']).then((r) => setCount('teacher', r.total)).catch(() => {});
+    apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.0', 'm_subject_1=not.is.null', 'm_teacher_type=not.is.null']).then((r) => {
+      const el = document.getElementById('adm-count-teacher-hint');
+      if (el) el.textContent = '공개 노출 · 비활성 ' + num(r.total) + '명은 관리자에서 조회';
+    }).catch(() => {});
     apiGet('t_member', ['select=m_user_no', 'limit=1']).then((r) => setCount('member', r.total)).catch(() => {});
   }
   function setCount(key, v) {
@@ -1663,6 +1667,10 @@ window.LNAdmin = (function () {
       const v = await apiRpc('ln_admin_settings_get', {});
       settingsState = v || {};
       box.innerHTML = settingsHtml(settingsState);
+      apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.0', 'm_subject_1=not.is.null', 'm_teacher_type=not.is.null']).then((r) => {
+        const el = document.getElementById('adm-csv-inactive-n');
+        if (el) el.textContent = ' (' + num(r.total) + '명)';
+      }).catch(() => {});
     } catch (err) {
       box.innerHTML = '<div class="adm-empty">' + esc(err.message || '설정을 불러오지 못했습니다.') + '</div>';
     }
@@ -1690,7 +1698,7 @@ window.LNAdmin = (function () {
           '<p>오래 활동 기록이 없는 선생님(미확인)과 공개 목록에 없는 예전 선생님 계정(비활성 1,473명)의 현행화 링크를 CSV로 내려 카카오톡·문자로 직접 전달하세요. 링크는 자동 발송되지 않습니다. 비활성 선생님이 링크에서 [저장하고 계속 활동하기]를 누르면 다시 공개 목록에 노출됩니다.</p></div></div>' +
         '<div class="adm-edit-actions">' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="미확인">미확인 선생님 링크 CSV</button>' +
-          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="비활성">비활성 선생님 링크 CSV (1,473명)</button>' +
+          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="비활성">비활성 선생님 링크 CSV<span id="adm-csv-inactive-n"></span></button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-csv" data-status="활성">활성 선생님 링크 CSV</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-csv" data-status="휴식">휴식 선생님 링크 CSV</button>' +
         '</div>' +
