@@ -2094,6 +2094,16 @@
           [1, 2, 3, 4, 5, 6, 7, 8].map((n) => '<option value="' + n + '">' + (n === 1 ? '1년 이하' : n + '년 이상') + '</option>').join('') +
         '</select><p class="field-help">경력을 선택하면 프로필에 표시됩니다.</p></div>' +
       '</div>' +
+      '<div class="field"><label>생년월일 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label>' +
+        '<div class="grid-3" id="tr-birth">' +
+          '<select class="input" id="tr-birth-year" name="birthYear" aria-label="출생연도">' + yearOptions(new Date().getFullYear(), 1930) + '</select>' +
+          '<select class="input" id="tr-birth-month" name="birthMonth" aria-label="출생월"><option value="">월</option>' +
+            Array.from({ length: 12 }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '월</option>').join('') + '</select>' +
+          '<select class="input" id="tr-birth-day" name="birthDay" aria-label="출생일"><option value="">일</option>' +
+            Array.from({ length: 31 }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '일</option>').join('') + '</select>' +
+        '</div>' +
+        '<span class="err">생년월일을 확인해주세요. (연도를 고르면 월·일도 함께 골라주세요)</span>' +
+        '<p class="field-help">관리자 확인용으로만 쓰고, 공개 프로필·학부모 전달 자료에는 표시되지 않아요. (나중에 프로필 링크에서도 입력할 수 있어요)</p></div>' +
       '<div class="field"><label for="tr-edu">학력 구분' + req() + '</label><select class="input" id="tr-edu" name="teacherType" data-label="학력 구분" required><option value="">선택</option><option value="1">대학교 재학</option><option value="2">대학교 졸업</option><option value="3">대학원 재학</option><option value="4">대학원 졸업</option><option value="6">휴학(대학교)</option><option value="5">기타</option></select><span class="err">학력 구분을 선택해주세요.</span><p class="field-help">관리자 검색의 ‘학력·구분’ 필터에 그대로 반영됩니다.</p></div>' +
       '<div class="grid-2">' +
         '<div class="field"><label for="tr-school">대학교' + req() + '</label><input class="input" id="tr-school" name="school" data-label="대학교" required maxlength="60" placeholder="예: 한국예술종합학교" /><span class="err">대학교를 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
@@ -2721,6 +2731,16 @@
         toast('학년을 선택해주세요. (대학교 재학·휴학)');
         return;
       }
+      /* 생년월일(선택) — 연도 없이 월·일만 고를 수는 없다. */
+      const bYear = String(data.birthYear || '').trim();
+      const bMonth = String(data.birthMonth || '').trim();
+      const bDay = String(data.birthDay || '').trim();
+      if ((!bYear && (bMonth || bDay)) || (bYear && bDay && !bMonth)) {
+        const bBox = form.querySelector('#tr-birth');
+        if (bBox) bBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        toast(bYear && !bMonth ? '출생월을 함께 선택해주세요.' : '출생연도를 먼저 선택해주세요.');
+        return;
+      }
       const gBtn = form.querySelector('button[type="submit"]');
       const gOld = gBtn ? gBtn.innerHTML : '';
       const photoInput = form.querySelector('#tr-photo');
@@ -2758,6 +2778,9 @@
           p_grad_school: (data.gradSchool || '').trim() || null,
           p_edu_etc: data.teacherType === '5' ? ((data.eduEtc || '').trim() || null) : null,
           p_grade: needGrade && data.grade ? Number(data.grade) : null,
+          p_birth_year: bYear || null,
+          p_birth_month: bMonth || null,
+          p_birth_day: bDay || null,
           p_photo_path: photoPath,
           p_referrer_name: refName || null,
           p_referrer_major: refName ? (refMajor || null) : null,
@@ -2919,6 +2942,18 @@
     if (cb.id === 'tr-subject') {
       const k = document.getElementById('tr-kind');
       if (k) { k.innerHTML = kindOptionsByGroup(cb.value, ''); setFieldError(k, false); }
+    }
+    if (cb.id === 'tr-birth-year' || cb.id === 'tr-birth-month') {
+      const dEl = document.getElementById('tr-birth-day');
+      if (dEl) {
+        const y = Number((document.getElementById('tr-birth-year') || {}).value || 0);
+        const m = Number((document.getElementById('tr-birth-month') || {}).value || 0);
+        const max = m ? new Date(y || 2000, m, 0).getDate() : 31;
+        const cur = Number(dEl.value || 0);
+        dEl.innerHTML = '<option value="">일</option>' +
+          Array.from({ length: max }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '일</option>').join('');
+        dEl.value = cur && cur <= max ? String(cur) : '';
+      }
     }
     if (cb.id === 'rq-companion') {
       const box = document.getElementById('rq-companion-box');

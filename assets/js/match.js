@@ -553,6 +553,34 @@ window.LNMatch = (function () {
   function statusLabel(s) { return { '활성': '활동 중', '미확인': '확인 필요', '휴식': '휴식 중', '비활성': '비활성 (공개 목록 미노출)', '탈퇴요청': '탈퇴 요청' }[s] || s || '활동 중'; }
   function isDormant(p) { return !p || p.status === '비활성' || p.status === '휴식' || p.status === '탈퇴요청'; }
 
+  /* 생년월일 — 선생님 본인만 보는 정보(공개 프로필·학부모 전달 자료 비노출) */
+  function birthText(p) {
+    const y = String(p.birth_year || '').replace(/[^0-9]/g, '');
+    const m = String(p.birth_month || '').replace(/[^0-9]/g, '');
+    const d = String(p.birth_day || '').replace(/[^0-9]/g, '');
+    if (!y) return '';
+    if (m && d) return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2);
+    if (m) return y + '-' + ('0' + m).slice(-2);
+    return y + '년생';
+  }
+  function birthSelects(p) {
+    const y = Number(String(p.birth_year || '').replace(/[^0-9]/g, '')) || 0;
+    const m = Number(String(p.birth_month || '').replace(/[^0-9]/g, '')) || 0;
+    const d = Number(String(p.birth_day || '').replace(/[^0-9]/g, '')) || 0;
+    const cy = new Date().getFullYear();
+    let yo = '<option value="">연도</option>';
+    for (let i = cy; i >= 1930; i--) yo += '<option value="' + i + '"' + (y === i ? ' selected' : '') + '>' + i + '년</option>';
+    let mo = '<option value="">월</option>';
+    for (let i = 1; i <= 12; i++) mo += '<option value="' + i + '"' + (m === i ? ' selected' : '') + '>' + i + '월</option>';
+    const max = m ? new Date(y || 2000, m, 0).getDate() : 31;
+    let dd = '<option value="">일</option>';
+    for (let i = 1; i <= max; i++) dd += '<option value="' + i + '"' + (d === i ? ' selected' : '') + '>' + i + '일</option>';
+    return '<div class="grid-3"><div><label class="tk-label" for="pf-byear">생년월일 (연도)</label><select class="input" id="pf-byear">' + yo + '</select></div>' +
+      '<div><label class="tk-label" for="pf-bmonth">월</label><select class="input" id="pf-bmonth">' + mo + '</select></div>' +
+      '<div><label class="tk-label" for="pf-bday">일</label><select class="input" id="pf-bday">' + dd + '</select></div></div>' +
+      '<p class="tk-note">관리자 확인용으로만 쓰며, 공개 프로필·학부모님께 전달되는 자료에는 표시되지 않습니다. (선택)</p>';
+  }
+
   function profileBody(p) {
     const verified = p.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '';
     const verifyLine = p.verify_status === 'requested'
@@ -566,6 +594,7 @@ window.LNMatch = (function () {
           '<div><dt>현재 상태</dt><dd><b>' + esc(statusLabel(p.status)) + '</b></dd></div>' +
           '<div><dt>레슨 가능 요일</dt><dd>' + esc(dash(p.days)) + '</dd></div>' +
           '<div><dt>경력</dt><dd>' + esc(API.label(API.CAREER, p.career) || '-') + '</dd></div>' +
+          '<div><dt>생년월일</dt><dd>' + esc(birthText(p) || '-') + '</dd></div>' +
           '<div><dt>학력 구분</dt><dd>' + esc(API.label(API.TEACHER_TYPE, p.teacher_type) || '-') +
             (p.grade ? ' · ' + esc(p.grade) + '학년' + (p.grade_year ? ' (' + esc(p.grade_year) + '년 기준)' : '') : '') + '</dd></div>' +
           '<div><dt>대학교</dt><dd>' + esc(dash(p.school)) + '</dd></div>' +
@@ -605,6 +634,7 @@ window.LNMatch = (function () {
             '</select></div>' +
             '<div><label class="tk-label">레슨 가능 요일</label><div class="chip-row" id="pf-days">' + dayChipsHtml(p.days) + '</div></div>' +
           '</div>' +
+          birthSelects(p) +
           '<label class="tk-label">방문 레슨 가능 지역</label>' +
           '<div id="pf-area">' + areaHtml() + '</div>' +
           '<label class="tk-label" for="pf-photo">프로필 사진 (선택 · 관리자 확인용)</label>' +
@@ -695,7 +725,21 @@ window.LNMatch = (function () {
       handleAction(btn, root);
     });
     root.addEventListener('change', (e) => {
-      if (!e.target || e.target.id !== 'pf-type') return;
+      if (!e.target) return;
+      if (e.target.id === 'pf-byear' || e.target.id === 'pf-bmonth') {
+        const dEl = document.getElementById('pf-bday');
+        if (dEl) {
+          const y = Number((document.getElementById('pf-byear') || {}).value || 0);
+          const m = Number((document.getElementById('pf-bmonth') || {}).value || 0);
+          const max = m ? new Date(y || 2000, m, 0).getDate() : 31;
+          const cur = Number(dEl.value || 0);
+          dEl.innerHTML = '<option value="">일</option>' +
+            Array.from({ length: max }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '일</option>').join('');
+          dEl.value = cur && cur <= max ? String(cur) : '';
+        }
+        return;
+      }
+      if (e.target.id !== 'pf-type') return;
       const wrap = document.getElementById('pf-grade-wrap');
       const grade = document.getElementById('pf-grade');
       const need = e.target.value === '1' || e.target.value === '6';
@@ -902,6 +946,9 @@ window.LNMatch = (function () {
         major: (document.getElementById('pf-major') || {}).value || '',
         grad_school: (document.getElementById('pf-gradschool') || {}).value || '',
         grad_major: (document.getElementById('pf-gradmajor') || {}).value || '',
+        birth_year: (document.getElementById('pf-byear') || {}).value || '',
+        birth_month: (document.getElementById('pf-bmonth') || {}).value || '',
+        birth_day: (document.getElementById('pf-bday') || {}).value || '',
       };
       btn.disabled = true;
       if (photoFile) btn.textContent = '사진 올리는 중…';
