@@ -341,6 +341,18 @@
     return out;
   }
 
+  /* 학력: 대학(대학교 전공) · 대학원(대학원 전공) — 이관 회원은 대학 전공만 있어도 자연스럽게 */
+  function teacherEduLine(t) {
+    const clean = (v) => (API && API.eduClean ? API.eduClean(v) : String(v == null ? '' : v).trim());
+    const parts = [];
+    const under = [clean(t.school), clean(t.major)].filter(Boolean).join(' ');
+    if (under) parts.push('대학 ' + under);
+    const gSchool = clean(t.gradSchool);
+    const gMajor = clean(t.gradMajor);
+    if (gSchool || gMajor) parts.push('대학원 ' + [gSchool, gMajor].filter(Boolean).join(' '));
+    return parts.join(' · ');
+  }
+
   function teacherCard(t, i) {
     const name = D.maskName(t.name);
     return '<article class="teacher-card teacher-card-static">' +
@@ -349,6 +361,7 @@
         '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (t.verified ? regBadge('✓ 인증 선생님', 'sm') : '') + '</span>' +
         '<span class="teacher-meta">' + esc(t.subject) + ' · ' + (t.gender === 'M' ? '남자' : '여자') + ' 선생님</span></span>' +
       '</span>' +
+      (teacherEduLine(t) ? '<span class="teacher-edu">' + ICON.doc + '<span>' + esc(teacherEduLine(t)) + '</span></span>' : '') +
       '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(areaLabel(t)) + '</span>' +
       '<span class="teacher-foot"><span class="date">최근 활동 ' + esc(t.date) + '</span></span>' +
     '</article>';
@@ -2116,17 +2129,18 @@
           [1, 2, 3, 4, 5, 6, 7, 8].map((n) => '<option value="' + n + '">' + (n === 1 ? '1년 이하' : n + '년 이상') + '</option>').join('') +
         '</select><p class="field-help">경력을 선택하면 프로필에 표시됩니다.</p></div>' +
       '</div>' +
+      '<div class="field"><label for="tr-edu">학력 구분' + req() + '</label><select class="input" id="tr-edu" name="teacherType" data-label="학력 구분" required><option value="">선택</option><option value="1">대학교 재학</option><option value="2">대학교 졸업</option><option value="3">대학원 재학</option><option value="4">대학원 졸업</option><option value="6">휴학(대학교)</option><option value="5">기타</option></select><span class="err">학력 구분을 선택해주세요.</span><p class="field-help">관리자 검색의 ‘학력·구분’ 필터에 그대로 반영됩니다.</p></div>' +
       '<div class="grid-2">' +
-        '<div class="field"><label for="tr-edu">학력 구분' + req() + '</label><select class="input" id="tr-edu" name="teacherType" data-label="학력 구분" required><option value="">선택</option><option value="1">대학교 재학</option><option value="2">대학교 졸업</option><option value="3">대학원 재학</option><option value="4">대학원 졸업</option><option value="6">휴학(대학교)</option><option value="5">기타</option></select><span class="err">학력 구분을 선택해주세요.</span><p class="field-help">관리자 검색의 ‘학력·구분’ 필터에 그대로 반영됩니다.</p></div>' +
         '<div class="field"><label for="tr-school">대학교' + req() + '</label><input class="input" id="tr-school" name="school" data-label="대학교" required maxlength="60" placeholder="예: 한국예술종합학교" /><span class="err">대학교를 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
+        '<div class="field"><label for="tr-major">대학교 전공' + req() + '</label><input class="input" id="tr-major" name="major" data-label="대학교 전공" required maxlength="60" placeholder="예: 바이올린" /><span class="err">대학교 전공을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">대학교에서 전공한 학과·악기를 적어주세요.</p></div>' +
       '</div>' +
       '<div class="field" id="tr-edu-etc-field" hidden><label for="tr-edu-etc">학력 구분 직접 입력' + req() + '</label><input class="input" id="tr-edu-etc" name="eduEtc" maxlength="40" data-label="학력 구분 직접 입력" placeholder="예: 유학·평생교육원 수료" /><span class="err">학력 구분을 입력해주세요.</span></div>' +
       '<div class="field" id="tr-grade-field" hidden><label for="tr-grade">학년' + req() + '</label><select class="input" id="tr-grade" name="grade" data-label="학년"><option value="">학년 선택</option>' +
         [1, 2, 3, 4].map((n) => '<option value="' + n + '">' + n + '학년</option>').join('') +
       '</select><span class="err">학년을 선택해주세요.</span><p class="field-help" id="tr-grade-help">대학교 재학·휴학일 때만 입력합니다. 저장 시 <b>올해 기준</b>으로 함께 기록됩니다. (예: 2026년 기준 3학년)</p></div>' +
       '<div class="grid-2">' +
-        '<div class="field"><label for="tr-grad">대학원' + req() + '</label><input class="input" id="tr-grad" name="gradSchool" data-label="대학원" required maxlength="60" placeholder="예: 동 대학원 음악학과" /><span class="err">대학원을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
-        '<div class="field"><label for="tr-major">전공' + req() + '</label><input class="input" id="tr-major" name="major" data-label="전공" required maxlength="60" placeholder="예: 바이올린" /><span class="err">전공을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
+        '<div class="field"><label for="tr-grad">대학원 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="tr-grad" name="gradSchool" data-label="대학원" maxlength="60" placeholder="예: 동 대학원 음악학과" /><p class="field-help">대학원이 없으면 비워 두세요. (또는 ‘해당없음’)</p></div>' +
+        '<div class="field"><label for="tr-grad-major">대학원 전공 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="tr-grad-major" name="gradMajor" data-label="대학원 전공" maxlength="60" placeholder="예: 음악교육" /><p class="field-help">대학원 전공이 대학교 전공과 다르면 여기에 따로 적어주세요. 공개 프로필에는 ‘대학원 ○○ 전공’으로 따로 표시됩니다.</p></div>' +
       '</div>' +
       '<div class="grid-2">' +
         '<div class="field"><label for="tr-phone">휴대폰 번호' + req() + '</label><input class="input" id="tr-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span><p class="field-help">레슨 연결 안내에만 사용하고, 사이트에는 공개되지 않아요.</p></div>' +
@@ -2775,6 +2789,7 @@
           p_teacher_type: data.teacherType ? Number(data.teacherType) : null,
           p_school: (data.school || '').trim() || null,
           p_major: (data.major || '').trim() || null,
+          p_major_2: (data.gradMajor || '').trim() || null,
           p_grad_school: (data.gradSchool || '').trim() || null,
           p_edu_etc: data.teacherType === '5' ? ((data.eduEtc || '').trim() || null) : null,
           p_grade: needGrade && data.grade ? Number(data.grade) : null,

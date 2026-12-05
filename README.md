@@ -320,3 +320,17 @@ lessonnara-renewal/
   - 웹 지원(`ln_lesson_apply`)의 `verified`·`verify_token` 반환은 같은 날 「웹 지원 보완(4자리 비밀번호·등록 선생님 전용)」 작업의 6인자 `ln_lesson_apply(…, p_pin)` 에 포함되어 있습니다(`db/migrations/ln_apply_pin_20261205.sql`). 이 파일은 구 5인자 함수를 되살리지 않습니다.
   - 프론트는 지원 폼에 `#la-pin`(4자리) 칸이 있으면 `p_pin`을 함께 보내 6인자 RPC로 호출하고, `res.verified === false && res.verify_token` 일 때 지원 완료 화면에 30초 인증 넛지를 띄웁니다. `not_registered` 응답은 ‘등록된 선생님만 지원’ 안내 카드로 처리합니다.
 - **검증**: 로컬 Chromium E2E 44건 — 등록 완료 화면 문구·복사 링크·30초 업로드, 복사 링크에서 업로드, `#/respond` 미인증 배너 노출/인증 선생님 미노출, 레슨 지원 후 넛지·인증 선생님 긍정 확인·미등록 차단, 2단계 인증 화면 회귀까지 통과. DB 계층 24건(토큰 권한 범위·개인정보 미반환 포함) 통과. 테스트 회원·레슨·후보·스토리지 파일은 모두 삭제했습니다.
+
+## 19) 대학교·대학원 전공 분리 입력·표시 (2026-12-05 추가, v=20261205ac)
+제이(@jei338) 님 피클 요청으로 선생님 학력의 **대학교 전공**과 **대학원 전공**을 따로 입력·저장·조회·표시합니다.
+
+- **저장 컬럼(원본 2014 스키마의 학력 3단 구조를 그대로 사용)**
+  - `m_school_1` / `m_major_1` = 고등학교 / 계열 → 새 화면에서는 쓰지 않습니다(이관 값 보존, 읽기 fallback 으로만).
+  - `m_school_2` / **`m_major_2` = 대학교 / 대학교 전공**, `m_school_3` / **`m_major_3` = 대학원 / 대학원 전공**.
+  - 브리프의 ‘`m_major_2` 신설’은 실제 DB에 이미 존재하는 컬럼이라, 이관 선생님 2,066명의 대학 전공 값을 덮지 않도록 위 매핑을 씁니다.
+  - 대학교 전공은 `m_major_2`가 비어 있으면 `m_major_1`로 fallback(이관 9명 + 신규 웹등록 #102758·#102759).
+- **입력·수정**: `#/teacher-register`(대학교 옆 대학교 전공, 대학원 옆 대학원 전공 — 대학원·대학원 전공은 선택), `#/profile-update`(학력 4칸 조회·수정), `#/admin`(상세 4개 항목·[정보 수정] 4칸).
+- **표시**: `#/teachers` 공개 카드에 `대학 ○○대학교 전공 · 대학원 ○○대학원 전공` 한 줄. `#/admin` 목록 전공과목 셀은 `대학교 전공`(주) + `대학원 ○○`(보조)로 나눠 표시하고, 대학·대학원 전공 모두 검색어에 포함됩니다.
+- **이관 데이터 정리**: `'없음·없움·무·x·X·-·.·0·×'` 같은 빈값 표기는 `public.ln_edu_clean(text)` 로 걸러 표시합니다(공개 카드 기준 대학원 학교 422 → 280명, 대학원 전공 416 → 280명).
+- **DB**: `db/migrations/ln_major_split_20261205.sql` — `ln_register_teacher`(+`p_major_2`), `register_teacher`(+`p_major_2`), `ln_profile_get`(`major`=대학 전공·`grad_major` 추가), `ln_profile_update`(`school`·`major`·`grad_school`·`grad_major` 저장), `ln_admin_update_teacher`(`major`→`m_major_2`, `grad_major`→`m_major_3`), `public_teachers_view`(`school`·`school_major`·`grad_school`·`grad_major` 추가), `ln_edu_clean` 신설. (적용 완료)
+- **검증**: DB 트랜잭션(`ln.notify='off'` + 예외 롤백) 8종 — 등록·현행화·‘해당없음’ 시 대학원 전공 자동 비움·관리자 수정·이관 표시(#100385)·fallback(#102758) 통과. 로컬 Chromium 19/19 — 등록 폼 4칸·등록 요청 본문(`p_major`/`p_major_2`), 공개 카드 대학·대학원 구분(PC·모바일), `#/profile-update` 4칸 조회, `#/admin` 상세·수정·검색, 콘솔 에러 0. **라이브 등록 E2E는 하지 않아 제이 님께 테스트 메일 0통**(등록 요청은 브라우저에서 가로채 검증). 스크린샷 `previews/2026-12-05-major-split/`.
