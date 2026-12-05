@@ -383,6 +383,8 @@ window.LNMatch = (function () {
           '<div><dt>현재 상태</dt><dd><b>' + esc(statusLabel(p.status)) + '</b></dd></div>' +
           '<div><dt>레슨 가능 요일</dt><dd>' + esc(dash(p.days)) + '</dd></div>' +
           '<div><dt>경력</dt><dd>' + esc(API.label(API.CAREER, p.career) || '-') + '</dd></div>' +
+          '<div><dt>학력 구분</dt><dd>' + esc(API.label(API.TEACHER_TYPE, p.teacher_type) || '-') +
+            (p.grade ? ' · ' + esc(p.grade) + '학년' + (p.grade_year ? ' (' + esc(p.grade_year) + '년 기준)' : '') : '') + '</dd></div>' +
           '<div><dt>학력</dt><dd>' + esc([p.school, p.grad_school, p.major].filter((x) => x && x !== '해당없음').join(' · ') || '-') + '</dd></div>' +
           '<div><dt>휴대폰</dt><dd>' + esc(dash(p.phone)) + '</dd></div>' +
         '</dl>' + verifyLine +
@@ -395,6 +397,15 @@ window.LNMatch = (function () {
         '</p></div>' +
         '<div class="tk-form">' +
           '<div class="grid-2">' +
+            '<div><label class="tk-label" for="pf-type">학력 구분</label><select class="input" id="pf-type">' +
+              '<option value=""' + (p.teacher_type == null ? ' selected' : '') + '>선택 안 함</option>' +
+              ['1', '2', '3', '4', '6', '5'].map((v) => '<option value="' + v + '"' + (String(p.teacher_type) === v ? ' selected' : '') + '>' + esc(API.label(API.TEACHER_TYPE, Number(v))) + '</option>').join('') +
+            '</select></div>' +
+            '<div id="pf-grade-wrap"' + ((Number(p.teacher_type) === 1 || Number(p.teacher_type) === 6) ? '' : ' hidden') + '><label class="tk-label" for="pf-grade">학년 (대학교 재학·휴학)</label><select class="input" id="pf-grade">' +
+              '<option value="">선택</option>' + [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (Number(p.grade) === n ? ' selected' : '') + '>' + n + '학년</option>').join('') +
+            '</select></div>' +
+          '</div>' +
+          '<div class="grid-2">' +
             '<div><label class="tk-label" for="pf-career">레슨 경력</label><select class="input" id="pf-career">' +
               '<option value="">선택</option>' + [1, 2, 3, 4, 5, 6, 7, 8].map((n) => '<option value="' + n + '"' + (Number(p.career) === n ? ' selected' : '') + '>' + (n === 1 ? '1년 이하' : n + '년 이상') + '</option>').join('') +
             '</select></div>' +
@@ -402,6 +413,10 @@ window.LNMatch = (function () {
           '</div>' +
           '<label class="tk-label">방문 레슨 가능 지역</label>' +
           '<div id="pf-area">' + areaHtml() + '</div>' +
+          '<label class="tk-label" for="pf-photo">프로필 사진 (선택 · 관리자 확인용)</label>' +
+          '<input class="input" id="pf-photo" type="file" accept="image/jpeg,image/png,image/webp" />' +
+          '<p class="tk-note">학부모·외부에 공개되지 않으며 매칭 상담 시 담당 매니저 확인용으로만 사용됩니다. (JPG·PNG·WEBP, 5MB 이하)' +
+            (p.has_photo ? ' · 현재 사진 등록됨' : '') + '</p>' +
           '<label class="tk-label" for="pf-intro">자기소개 · 경력 사항</label>' +
           '<textarea class="input" id="pf-intro" rows="6" maxlength="2000">' + esc(p.intro || '') + '</textarea>' +
           '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="pf-save">저장하고 계속 활동하기</button>' +
@@ -469,6 +484,14 @@ window.LNMatch = (function () {
       const btn = e.target.closest('[data-tk-action]');
       if (!btn || !root.contains(btn)) return;
       handleAction(btn, root);
+    });
+    root.addEventListener('change', (e) => {
+      if (!e.target || e.target.id !== 'pf-type') return;
+      const wrap = document.getElementById('pf-grade-wrap');
+      const grade = document.getElementById('pf-grade');
+      const need = e.target.value === '1' || e.target.value === '6';
+      if (wrap) wrap.hidden = !need;
+      if (grade && !need) grade.value = '';
     });
     root.addEventListener('input', (e) => {
       if (!e.target || e.target.id !== 'tk-fee') return;
@@ -547,16 +570,30 @@ window.LNMatch = (function () {
 
     if (act === 'pf-save') {
       const days = Array.from(document.querySelectorAll('input[name="pf-days"]:checked')).map((c) => c.value);
+      const typeVal = (document.getElementById('pf-type') || {}).value || '';
+      const gradeVal = (document.getElementById('pf-grade') || {}).value || '';
+      const needGrade = typeVal === '1' || typeVal === '6';
+      if (needGrade && !gradeVal) { toast('학년을 선택해주세요.', true); return; }
+      const photoInput = document.getElementById('pf-photo');
+      const photoFile = photoInput && photoInput.files && photoInput.files[0];
       const payload = {
         days: days.join(', '),
         career: (document.getElementById('pf-career') || {}).value || null,
         intro: (document.getElementById('pf-intro') || {}).value || '',
         areas: pf.areas,
+        teacher_type: typeVal || null,
+        grade: needGrade ? Number(gradeVal) : null,
       };
       btn.disabled = true;
-      API.rpc('ln_profile_update', { p_token: pf.token, p_action: 'activate', p_payload: payload })
+      if (photoFile) btn.textContent = '사진 올리는 중…';
+      (photoFile ? API.uploadTeacherPhoto(photoFile) : Promise.resolve(null))
+        .then((path) => {
+          if (path) payload.photo_path = path;
+          if (photoFile) btn.textContent = '저장 중…';
+          return API.rpc('ln_profile_update', { p_token: pf.token, p_action: 'activate', p_payload: payload });
+        })
         .then(() => { toast('저장했습니다. 프로필이 최신 상태로 반영되었습니다.'); renderProfile(root); })
-        .catch((err) => { btn.disabled = false; toast((err && err.message) || '저장하지 못했습니다.', true); });
+        .catch((err) => { btn.disabled = false; btn.textContent = '저장하고 계속 활동하기'; toast((err && err.message) || '저장하지 못했습니다.', true); });
       return;
     }
     if (act === 'pf-verify') {

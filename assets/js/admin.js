@@ -12,7 +12,7 @@ window.LNAdmin = (function () {
   const PAGE = 20;
   const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '예치금 대기', '방문상담 예정', '첫수업/정산대기', '완료'];
   const STATUS = STAGES;
-  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at';
+  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_school_grade,m_grade_base_year,m_photo_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at';
   const STATUS_CLASS = {
     '신규문의': 'wait', '상담완료': 'ing', '선생님 응답대기': 'ing', '학부모 선택대기': 'ing',
     '예치금 대기': 'hold', '방문상담 예정': 'hold', '첫수업/정산대기': 'done', '완료': 'done',
@@ -208,7 +208,7 @@ window.LNAdmin = (function () {
   }
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
-  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at';
+  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at';
   const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher';
 
   const SIDO = [
@@ -369,7 +369,7 @@ window.LNAdmin = (function () {
 
   function memberParams() {
     const s = state.member;
-    const p = ['select=m_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_lesson_yn,m_birth_year,m_teacher_type,m_subject_1,m_subject_kind_1,m_instrument_name'];
+    const p = ['select=m_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_lesson_yn,m_birth_year,m_teacher_type,m_subject_1,m_subject_kind_1,m_instrument_name'];
     const q = searchGroup(['m_name', 'm_user_id', 'm_cell_digits', 'm_kakao_id', 'm_email', 'm_addr_1'], s.q);
     if (q) p.push(q);
     p.push('order=m_visit_date.desc.nullslast,m_user_no.desc');
@@ -415,7 +415,14 @@ window.LNAdmin = (function () {
     const t = Number(r.m_teacher_type || 0);
     const type = (t === 5 && r.m_edu_etc) ? String(r.m_edu_etc).trim() : API.label(API.TEACHER_TYPE, t);
     const schools = [r.m_school_2, r.m_school_3].map((v) => String(v == null ? '' : v).trim()).filter(Boolean);
-    return { type: type || '', schools: schools };
+    return { type: type || '', schools: schools, grade: gradeText(r) };
+  }
+  /* 학년 표기: '3학년 (2026년 기준)' — 대학교 재학(1)·휴학(6)에서만 */
+  function gradeText(r) {
+    const g = Number(r.m_school_grade || 0);
+    if (!g) return '';
+    const y = Number(r.m_grade_base_year || 0);
+    return g + '학년' + (y ? ' (' + y + '년 기준)' : '');
   }
   /* 전공과목: 전공(m_major_1) + 전공 악기 */
   function majorOf(r) {
@@ -1143,12 +1150,12 @@ window.LNAdmin = (function () {
     const totalEl = document.getElementById('adm-teacher-total');
     if (totalEl) totalEl.textContent = num(s.total);
     const scope = document.getElementById('adm-teacher-scope');
-    if (scope) scope.textContent = teacherFilterActive() ? '· 전체 ' + num((s.all || []).length) + '명 중' : '· 최근 등록 순 (활성·비활성 전체)';
+    if (scope) scope.textContent = teacherFilterActive() ? '· 전체 ' + num((s.all || []).length) + '명 중' : '· 최근 접속 순 (활성·비활성 전체)';
     if (!s.rows.length) {
       list.innerHTML = '<div class="adm-empty">조건에 맞는 선생님이 없습니다.' + (teacherFilterActive() ? ' ‘전체/협의’ 포함을 켜거나 조건을 줄여 보세요.' : '') + '</div>';
     } else {
       list.innerHTML = '<div class="adm-row adm-row-head adm-row-6">' +
-          '<span>선생님</span><span>연락처</span><span>레슨 가능 지역</span><span>학력·출신학교</span><span>전공과목</span><span>등록일</span>' +
+          '<span>선생님</span><span>연락처</span><span>레슨 가능 지역</span><span>학력·출신학교</span><span>전공과목</span><span>가입일 · 최근 접속</span>' +
         '</div>' + s.rows.map((r) => {
         const phone = phoneOf(r, ['m_cell_1', 'm_cell_2', 'm_cell_3']);
         const area = lessonAreaOf(r);
@@ -1162,13 +1169,38 @@ window.LNAdmin = (function () {
             (r.m_status && r.m_status !== '활성' && !(isInactive(r) && r.m_status === '비활성') ? ' <span class="adm-st adm-wait">' + esc(r.m_status) + '</span>' : '') + '</span>' +
           '<span class="adm-mono">' + esc(dash(phone)) + '</span>' +
           '<span class="adm-addr" title="' + esc(area) + '">' + esc(area ? area.slice(0, 34) : '-') + '</span>' +
-          cell2(edu.type || '-', edu.schools.join(' → '), edu.type + (edu.schools.length ? ' · ' + edu.schools.join(' → ') : '')) +
+          cell2(edu.type ? (edu.type + (edu.grade ? ' · ' + edu.grade : '')) : '-', edu.schools.join(' → '), edu.type + (edu.grade ? ' · ' + edu.grade : '') + (edu.schools.length ? ' · ' + edu.schools.join(' → ') : '')) +
           cell2(majorMain, majorSub, majorMain + (majorSub ? ' · ' + majorSub : '')) +
-          '<span class="adm-date">' + esc(dateOf(r.m_visit_date)) + '</span>' +
+          cell2(dateOf(r.m_access_date), '최근 ' + dateOf(r.m_visit_date), '가입일 ' + dateOf(r.m_access_date) + ' · 최근 접속일 ' + dateOf(r.m_visit_date)) +
         '</button>';
       }).join('');
     }
     paintPager('teacher', s, () => loadTeachers());
+  }
+
+  /* 관리자 전용: 비공개 버킷의 서명 URL(10분)로만 사진 열람 */
+  async function loadTeacherPhoto(path) {
+    const box = document.getElementById('adm-teacher-photo');
+    if (!box || !path) return;
+    try {
+      const seg = String(path).split('/').map(encodeURIComponent).join('/');
+      const res = await authFetch('/storage/v1/object/sign/teacher-photos/' + seg, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expiresIn: 600 }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
+      const rel = d.signedURL || d.signedUrl || '';
+      if (!rel) throw new Error('no signed url');
+      if (!box.isConnected) return;
+      const src = API.BASE + '/storage/v1' + rel;
+      box.innerHTML = '<a href="' + esc(src) + '" target="_blank" rel="noopener">' +
+          '<img src="' + esc(src) + '" alt="선생님 프로필 사진 (관리자 전용)" style="max-width:220px;max-height:220px;border-radius:14px;border:1px solid var(--line-2)" />' +
+        '</a><p class="adm-dim" style="margin:6px 0 0;font-size:11.5px">비공개 사진 · 관리자만 열람 (링크 10분 유효)</p>';
+    } catch (err) {
+      if (box.isConnected) box.innerHTML = '<span class="adm-dim">사진을 불러오지 못했습니다. (파일이 삭제되었거나 권한이 없습니다)</span>';
+    }
   }
 
   function teacherDetailHtml(r) {
@@ -1219,6 +1251,8 @@ window.LNAdmin = (function () {
         field('과목', esc(teacherSubject(r))) +
         field('희망 장소', esc(dash(r.m_hope_place))) +
         field('학력 구분', esc((Number(r.m_teacher_type) === 5 && r.m_edu_etc) ? r.m_edu_etc : (API.label(API.TEACHER_TYPE, r.m_teacher_type) || '-'))) +
+        field('학년', esc(gradeText(r) || '- (재학·휴학일 때만 기록)')) +
+        field('학년 기준연도', esc(r.m_grade_base_year ? r.m_grade_base_year + '년' : '-')) +
         field('대학교', esc(dash(r.m_school_2))) +
         field('대학원', esc(dash(r.m_school_3))) +
         field('전공', esc(dash(r.m_major_1))) +
@@ -1230,8 +1264,14 @@ window.LNAdmin = (function () {
         field('공개 상태', isInactive(r) ? '<span class="adm-st adm-hold">비활성 (미공개)</span>' : '<span class="adm-st adm-done">활성 (공개)</span>') +
         field('레슨 가능 요일', esc(dash(r.m_lesson_days))) +
         field('최근 현행화', esc(dateOf(r.m_profile_updated_at))) +
-        field('등록일', esc(dateOf(r.m_visit_date))) +
+        field('가입일', esc(dateOf(r.m_access_date))) +
+        field('최근 접속일', esc(dateOf(r.m_visit_date))) +
       '</dl>' +
+      '<div class="adm-block"><h3>프로필 사진 <span class="adm-dim" style="font-weight:600">(관리자 전용 · 비공개)</span></h3>' +
+        '<p class="adm-dim" style="margin:0 0 8px;font-size:12px">학부모·외부에 공개되지 않습니다. 매칭 상담 시 확인용으로만 사용하세요.</p>' +
+        '<div id="adm-teacher-photo" data-path="' + esc(r.m_photo_path || '') + '">' +
+          (r.m_photo_path ? '<span class="adm-dim">사진을 불러오는 중…</span>' : '<span class="adm-dim">등록된 프로필 사진이 없습니다.</span>') +
+        '</div></div>' +
       '<div class="adm-block"><h3>자기소개(원문)</h3><p class="adm-content">' + (r.m_etc ? esc(r.m_etc) : '<span class="adm-dim">작성된 자기소개가 없습니다.</span>') + '</p></div>' +
       '<div class="adm-block"><h3>레슨 안내 문구</h3><p class="adm-content">' + (r.m_introduction ? esc(r.m_introduction) : '<span class="adm-dim">작성된 내용이 없습니다.</span>') + '</p></div>' +
     '</div>';
@@ -1247,6 +1287,7 @@ window.LNAdmin = (function () {
       const row = res.rows[0];
       if (!row) throw new Error('해당 선생님을 찾을 수 없습니다.');
       box.innerHTML = teacherDetailHtml(row);
+      loadTeacherPhoto(row.m_photo_path);
       if (!opt || opt.scroll !== false) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       box.innerHTML = '<div class="adm-empty">' + esc(err.message || '상세를 불러오지 못했습니다.') + '</div>';
@@ -1396,14 +1437,14 @@ window.LNAdmin = (function () {
       list.innerHTML = '<div class="adm-empty">조건에 맞는 회원이 없습니다.</div>';
     } else {
       list.innerHTML = '<div class="adm-row adm-row-5 adm-row-head">' +
-          '<span>이름</span><span>연락처</span><span>이메일</span><span>가입일</span><span>구분</span>' +
+          '<span>이름</span><span>연락처</span><span>이메일</span><span>가입일 · 최근 접속</span><span>구분</span>' +
         '</div>' + s.rows.map((r) => {
         const phone = phoneOf(r, ['m_cell_1', 'm_cell_2', 'm_cell_3']);
         return '<button class="adm-row adm-row-5" type="button" data-admin-action="member-open" data-id="' + r.m_user_no + '">' +
           '<span class="adm-name">' + esc(dash(r.m_name)) + '</span>' +
           '<span class="adm-mono">' + esc(dash(phone)) + '</span>' +
           '<span class="adm-mail">' + esc(dash(r.m_email)) + '</span>' +
-          '<span class="adm-date">' + esc(dateOf(r.m_visit_date)) + '</span>' +
+          cell2(dateOf(r.m_access_date), '최근 ' + dateOf(r.m_visit_date), '가입일 ' + dateOf(r.m_access_date) + ' · 최근 접속일 ' + dateOf(r.m_visit_date)) +
           '<span>' + (function () {
             const k = memberKindOf(r);
             const cls = k === '선생님' ? 'adm-ing' : k === '선생님(비활성)' ? 'adm-hold' : 'adm-mute';
@@ -1429,7 +1470,7 @@ window.LNAdmin = (function () {
         '<div class="adm-detail-head">' +
           '<div><span class="adm-detail-kicker">회원 #' + esc(r.m_user_no) + '</span>' +
             '<h2>' + esc(dash(r.m_name)) + '</h2>' +
-            '<p>' + esc(memberKindOf(r)) + ' · 가입 ' + esc(dateOf(r.m_visit_date)) + '</p></div>' +
+            '<p>' + esc(memberKindOf(r)) + ' · 가입 ' + esc(dateOf(r.m_access_date)) + '</p></div>' +
           '<button class="adm-close" type="button" data-admin-action="detail-close" data-tab="members" aria-label="상세 닫기">✕</button>' +
         '</div>' +
         '<dl class="adm-fields">' +
@@ -1442,8 +1483,8 @@ window.LNAdmin = (function () {
           field('활동 상태', esc(r.m_status || '활성') + (isInactive(r) ? ' <span class="adm-st adm-hold">비활성</span>' : '')) +
           field('과목', esc(teacherSubject(r))) +
           field('출생연도', esc(dash(r.m_birth_year))) +
-          field('가입일', esc(dateOf(r.m_visit_date))) +
-          field('최근 접속', esc(dateOf(r.m_access_date))) +
+          field('가입일', esc(dateOf(r.m_access_date))) +
+          field('최근 접속일', esc(dateOf(r.m_visit_date))) +
         '</dl>' +
       '</div>';
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });

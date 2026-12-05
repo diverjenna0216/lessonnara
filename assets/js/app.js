@@ -1871,10 +1871,13 @@
         '</select><p class="field-help">경력을 선택하면 프로필에 표시됩니다.</p></div>' +
       '</div>' +
       '<div class="grid-2">' +
-        '<div class="field"><label for="tr-edu">학력 구분' + req() + '</label><select class="input" id="tr-edu" name="teacherType" data-label="학력 구분" required><option value="">선택</option><option value="1">대학생</option><option value="2">대학졸업</option><option value="3">대학원생</option><option value="4">대학원졸업</option><option value="5">기타</option></select><span class="err">학력 구분을 선택해주세요.</span><p class="field-help">관리자 검색의 ‘학력·구분’ 필터에 그대로 반영됩니다.</p></div>' +
+        '<div class="field"><label for="tr-edu">학력 구분' + req() + '</label><select class="input" id="tr-edu" name="teacherType" data-label="학력 구분" required><option value="">선택</option><option value="1">대학교 재학</option><option value="2">대학교 졸업</option><option value="3">대학원 재학</option><option value="4">대학원 졸업</option><option value="6">휴학(대학교)</option><option value="5">기타</option></select><span class="err">학력 구분을 선택해주세요.</span><p class="field-help">관리자 검색의 ‘학력·구분’ 필터에 그대로 반영됩니다.</p></div>' +
         '<div class="field"><label for="tr-school">대학교' + req() + '</label><input class="input" id="tr-school" name="school" data-label="대학교" required maxlength="60" placeholder="예: 한국예술종합학교" /><span class="err">대학교를 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
       '</div>' +
       '<div class="field" id="tr-edu-etc-field" hidden><label for="tr-edu-etc">학력 구분 직접 입력' + req() + '</label><input class="input" id="tr-edu-etc" name="eduEtc" maxlength="40" data-label="학력 구분 직접 입력" placeholder="예: 유학·평생교육원 수료" /><span class="err">학력 구분을 입력해주세요.</span></div>' +
+      '<div class="field" id="tr-grade-field" hidden><label for="tr-grade">학년' + req() + '</label><select class="input" id="tr-grade" name="grade" data-label="학년"><option value="">학년 선택</option>' +
+        [1, 2, 3, 4].map((n) => '<option value="' + n + '">' + n + '학년</option>').join('') +
+      '</select><span class="err">학년을 선택해주세요.</span><p class="field-help" id="tr-grade-help">대학교 재학·휴학일 때만 입력합니다. 저장 시 <b>올해 기준</b>으로 함께 기록됩니다. (예: 2026년 기준 3학년)</p></div>' +
       '<div class="grid-2">' +
         '<div class="field"><label for="tr-grad">대학원' + req() + '</label><input class="input" id="tr-grad" name="gradSchool" data-label="대학원" required maxlength="60" placeholder="예: 동 대학원 음악학과" /><span class="err">대학원을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
         '<div class="field"><label for="tr-major">전공' + req() + '</label><input class="input" id="tr-major" name="major" data-label="전공" required maxlength="60" placeholder="예: 바이올린" /><span class="err">전공을 입력해주세요. (없으면 ‘해당없음’)</span><p class="field-help">해당 사항이 없는 경우 <strong>‘해당없음’</strong>으로 입력해 주세요.</p></div>' +
@@ -1895,7 +1898,11 @@
           ['월', '화', '수', '목', '금', '토', '일'].map((d) => '<label class="chip"><input type="checkbox" name="tdays" value="' + d + '" style="display:none" />' + d + '</label>').join('') +
         '</div><p class="field-help">레슨이 가능한 요일을 골라 두면 조건에 맞는 레슨을 먼저 추천받을 수 있어요. (나중에 수정 가능)</p></div>' +
       '<div class="field"><label for="tr-intro">자기소개 · 경력 사항' + req() + '</label><textarea class="input reg-intro" id="tr-intro" name="intro" data-label="자기소개" required maxlength="500" rows="7" placeholder="- ㅇㅇ예중, ㅇㅇ예고 피아노전공 졸업&#10;- ㅇㅇ대학교 ㅇㅇ학과 피아노전공&#10;- ㅇㅇㅇ대학원 ㅇㅇ과 ㅇㅇㅇ 전공&#10;- 레슨경력 6년이상&#10;등의 본인을 어필 할 수 있는 자격증 및 경력사항 입력"></textarea><span class="err">자기소개를 입력해주세요.</span><p class="field-help">전공·경력·자격증·레슨 스타일을 줄을 나눠 편하게 적어주세요. (500자 이내)</p></div>' +
-      '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="최소 정보 수집 동의" required />프로필 등록을 위한 최소 정보(활동명·연락처·과목·지역·소개) 수집에 동의합니다.</label><span class="err">최소 정보 수집에 동의해주세요.</span><p class="field-help" style="margin:8px 0 0 27px">수집한 정보는 레슨 연결 목적으로만 사용하며, 레슨나라 데이터베이스에 안전하게 저장됩니다. 연락처는 공개되지 않습니다.</p></div>' +
+      '<div class="field" style="margin-top:14px"><label for="tr-photo">프로필 사진 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택 · 관리자 확인용)</span></label>' +
+        '<input class="input" id="tr-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" />' +
+        '<p class="field-help">' + ICON.shield + ' 학부모·외부에 <b>공개되지 않으며</b>, 매칭 상담 시 담당 매니저 확인용으로만 사용됩니다. (JPG·PNG·WEBP, 5MB 이하)</p>' +
+        '<div id="tr-photo-preview" hidden style="margin-top:10px"><img alt="프로필 사진 미리보기" style="max-width:132px;max-height:132px;border-radius:14px;border:1px solid var(--line)" /></div></div>' +
+      '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="최소 정보 수집 동의" required />프로필 등록을 위한 최소 정보(활동명·연락처·과목·지역·소개·프로필 사진) 수집에 동의합니다.</label><span class="err">최소 정보 수집에 동의해주세요.</span><p class="field-help" style="margin:8px 0 0 27px">수집한 정보는 레슨 연결 목적으로만 사용하며, 레슨나라 데이터베이스에 안전하게 저장됩니다. 연락처는 공개되지 않습니다.</p></div>' +
       '<div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">' + ICON.check + '간편 등록 완료하기</button><a class="btn btn-ghost btn-lg" href="#/guide/teacher">선생님안내 보기</a></div>' +
       '<p class="reg-note">' + ICON.shield + '<span>주민등록번호·상세주소·증명서는 이 단계에서 받지 않습니다. 전공 인증을 신청할 때만, 그것도 민감정보를 가린 사진으로 받아요.</span></p>' +
     '</form>';
@@ -2302,9 +2309,29 @@
       const kindNo = Number(data.instrument);
       const kindName = kindLabelByCode(subj, kindNo);
       if (!subj || !kindName) { toast('과목과 세부 전공 악기를 선택해주세요.'); return; }
+      const needGrade = Number(data.teacherType) === 1 || Number(data.teacherType) === 6;
+      if (needGrade && !String(data.grade || '').trim()) {
+        const gField = form.querySelector('#tr-grade');
+        if (gField) { setFieldError(gField, true); gField.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        toast('학년을 선택해주세요. (대학교 재학·휴학)');
+        return;
+      }
       const gBtn = form.querySelector('button[type="submit"]');
       const gOld = gBtn ? gBtn.innerHTML : '';
-      if (gBtn) { gBtn.disabled = true; gBtn.innerHTML = '등록 중…'; }
+      const photoInput = form.querySelector('#tr-photo');
+      const photoFile = photoInput && photoInput.files && photoInput.files[0];
+      let photoPath = null;
+      if (gBtn) { gBtn.disabled = true; gBtn.innerHTML = photoFile ? '사진 올리는 중…' : '등록 중…'; }
+      if (photoFile) {
+        try {
+          photoPath = await API.uploadTeacherPhoto(photoFile);
+        } catch (err) {
+          if (gBtn) { gBtn.disabled = false; gBtn.innerHTML = gOld; }
+          toast((err && err.message) || '프로필 사진을 올리지 못했습니다.');
+          return;
+        }
+        if (gBtn) gBtn.innerHTML = '등록 중…';
+      }
       let teacherNo = null;
       let profileToken = '';
       try {
@@ -2324,6 +2351,8 @@
           p_major: (data.major || '').trim() || null,
           p_grad_school: (data.gradSchool || '').trim() || null,
           p_edu_etc: data.teacherType === '5' ? ((data.eduEtc || '').trim() || null) : null,
+          p_grade: needGrade && data.grade ? Number(data.grade) : null,
+          p_photo_path: photoPath,
         });
         teacherNo = reg && reg.teacher_no;
         profileToken = (reg && reg.token) || '';
@@ -2469,6 +2498,14 @@
       const k = document.getElementById('tr-kind');
       if (k) { k.innerHTML = kindOptionsByGroup(cb.value, ''); setFieldError(k, false); }
     }
+    if (cb.id === 'tr-photo') {
+      const box = document.getElementById('tr-photo-preview');
+      const img = box && box.querySelector('img');
+      const f = cb.files && cb.files[0];
+      if (box && img) {
+        if (f) { img.src = URL.createObjectURL(f); box.hidden = false; } else { img.removeAttribute('src'); box.hidden = true; }
+      }
+    }
     if (cb.id === 'tr-edu') {
       const wrap = document.getElementById('tr-edu-etc-field');
       const etc = document.getElementById('tr-edu-etc');
@@ -2477,6 +2514,14 @@
       if (etc) {
         if (custom) { etc.setAttribute('required', 'required'); }
         else { etc.removeAttribute('required'); etc.value = ''; setFieldError(etc, false); }
+      }
+      const gradeWrap = document.getElementById('tr-grade-field');
+      const grade = document.getElementById('tr-grade');
+      const needGrade = cb.value === '1' || cb.value === '6';
+      if (gradeWrap) gradeWrap.hidden = !needGrade;
+      if (grade) {
+        if (needGrade) { grade.setAttribute('required', 'required'); }
+        else { grade.removeAttribute('required'); grade.value = ''; setFieldError(grade, false); }
       }
     }
   });

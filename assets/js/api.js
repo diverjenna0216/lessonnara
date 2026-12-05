@@ -32,7 +32,7 @@ window.LNApi = (function () {
   };
 
   const CAREER = { 1: '1년 이하', 2: '2년 이상', 3: '3년 이상', 4: '4년 이상', 5: '5년 이상', 6: '6년 이상', 7: '7년 이상', 8: '8년 이상' };
-  const TEACHER_TYPE = { 1: '대학생', 2: '대학졸업', 3: '대학원생', 4: '대학원졸업', 5: '기타' };
+  const TEACHER_TYPE = { 1: '대학교 재학', 2: '대학교 졸업', 3: '대학원 재학', 4: '대학원 졸업', 5: '기타', 6: '휴학(대학교)' };
   const SCHOLARSHIP = { 1: '미취학 아동', 2: '초등학교 저학년', 3: '초등학교 고학년', 4: '중학교 1', 5: '중학교 2', 6: '중학교 3', 7: '고등학교 1학년', 8: '고등학교 2학년', 9: '고등학교 3학년', 10: '재수생', 11: '일반인' };
   const SCHOLARSHIP_SHORT = { 1: '미취학', 2: '초등 저학년', 3: '초등 고학년', 4: '중1', 5: '중2', 6: '중3', 7: '고1', 8: '고2', 9: '고3', 10: '재수생', 11: '성인' };
   const PURPOSE = { 1: '진학 및 입시', 2: '취미 (기초·전문)' };
@@ -111,6 +111,39 @@ window.LNApi = (function () {
       throw err;
     }
     return data;
+  }
+
+  /* ---------- 선생님 프로필 사진(비공개 버킷 teacher-photos 업로드) ----------
+     - 경로는 uploads/<uuid32>.<ext> 만 허용 (버킷 정책·RPC·DB CHECK 동일)
+     - anon 은 업로드만 가능하고 읽기·목록·덮어쓰기는 불가. 관리자만 서명 URL 로 열람. */
+  const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  function photoPathFor(type) {
+    const ext = PHOTO_TYPES[type];
+    if (!ext) return null;
+    let id = '';
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      id = window.crypto.randomUUID().replace(/-/g, '');
+    } else {
+      id = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9]/g, '').slice(0, 32);
+    }
+    return 'uploads/' + id + '.' + ext;
+  }
+  async function uploadTeacherPhoto(file) {
+    if (!file) return null;
+    if (!PHOTO_TYPES[file.type]) throw new Error('프로필 사진은 JPG·PNG·WEBP 파일만 올릴 수 있습니다.');
+    if (file.size > 5 * 1024 * 1024) throw new Error('프로필 사진은 5MB 이하만 올릴 수 있습니다.');
+    const path = photoPathFor(file.type);
+    const res = await fetch(BASE + '/storage/v1/object/teacher-photos/' + path, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': file.type, 'x-upsert': 'false' },
+      body: file,
+    });
+    if (!res.ok) {
+      let msg = '';
+      try { const j = await res.json(); msg = j.message || j.error || ''; } catch (e) { /* ignore */ }
+      throw new Error('프로필 사진을 올리지 못했습니다.' + (msg ? ' (' + msg + ')' : '') + ' 사진 없이 다시 시도해 주세요.');
+    }
+    return path;
   }
 
   /* ---------- 조회 컬럼 ---------- */
@@ -231,5 +264,6 @@ window.LNApi = (function () {
     clean: clean, ilike: ilike, eq: eq, inList: inList, topAnd: topAnd, exOr: exOr, exAnd: exAnd,
     subjectFilters: subjectFilters, instrumentFilters: instrumentFilters,
     teacherFromRow: teacherFromRow, lessonFromRow: lessonFromRow, fmtDate: fmtDate, parseNames: parseNames,
+    uploadTeacherPhoto: uploadTeacherPhoto,
   };
 })();
