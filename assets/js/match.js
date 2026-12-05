@@ -17,7 +17,9 @@ window.LNMatch = (function () {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const won = (n) => (n == null || n === '' || isNaN(n)) ? '-' : Number(n).toLocaleString('ko-KR') + '원';
-  const dash = (v) => (v == null || String(v).trim() === '' ? '-' : String(v));
+  const dash = (v) => (v == null || String(v).trim() === '' || (API.eduClean && API.eduClean(v) === '') ? '-' : String(v));
+  /* 학력: 대학교·대학교 전공 / 대학원·대학원 전공을 따로 보여 준다 */
+  const eduOf = (v) => (API.eduClean ? API.eduClean(v) : (v == null ? '' : String(v).trim()));
   const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
   const SVG = {
@@ -490,15 +492,18 @@ window.LNMatch = (function () {
           '<div><dt>경력</dt><dd>' + esc(API.label(API.CAREER, p.career) || '-') + '</dd></div>' +
           '<div><dt>학력 구분</dt><dd>' + esc(API.label(API.TEACHER_TYPE, p.teacher_type) || '-') +
             (p.grade ? ' · ' + esc(p.grade) + '학년' + (p.grade_year ? ' (' + esc(p.grade_year) + '년 기준)' : '') : '') + '</dd></div>' +
-          '<div><dt>학력</dt><dd>' + esc([p.school, p.grad_school, p.major].filter((x) => x && x !== '해당없음').join(' · ') || '-') + '</dd></div>' +
+          '<div><dt>대학교</dt><dd>' + esc(dash(p.school)) + '</dd></div>' +
+          '<div><dt>대학교 전공</dt><dd>' + esc(dash(p.major)) + '</dd></div>' +
+          '<div><dt>대학원</dt><dd>' + esc(dash(p.grad_school)) + '</dd></div>' +
+          '<div><dt>대학원 전공</dt><dd>' + esc(dash(p.grad_major)) + '</dd></div>' +
           '<div><dt>휴대폰</dt><dd>' + esc(dash(p.phone)) + '</dd></div>' +
         '</dl>' + verifyLine +
       '</div>' +
       '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">내 정보 수정</span>' +
         '<h2>' + (isDormant(p) ? '계속 활동하기' : '내 정보 수정') + '</h2><p>' +
         (isDormant(p)
-          ? '지금은 공개 선생님 목록에 노출되지 않은 상태입니다. 지역·요일·경력을 지금 상태로 확인하고 [저장하고 계속 활동하기]를 누르면 다시 선생님 목록에 노출됩니다.'
-          : '지역·요일·경력·소개를 지금 상태로 고쳐 주세요. 저장하면 바로 매칭에 반영됩니다.') +
+          ? '지금은 공개 선생님 목록에 노출되지 않은 상태입니다. 학력·지역·요일·경력을 지금 상태로 확인하고 [저장하고 계속 활동하기]를 누르면 다시 선생님 목록에 노출됩니다.'
+          : '학력(대학교·대학원 전공)·지역·요일·경력·소개를 지금 상태로 고쳐 주세요. 저장하면 바로 매칭에 반영됩니다.') +
         '</p></div>' +
         '<div class="tk-form">' +
           '<div class="grid-2">' +
@@ -509,6 +514,14 @@ window.LNMatch = (function () {
             '<div id="pf-grade-wrap"' + ((Number(p.teacher_type) === 1 || Number(p.teacher_type) === 6) ? '' : ' hidden') + '><label class="tk-label" for="pf-grade">학년 (대학교 재학·휴학)</label><select class="input" id="pf-grade">' +
               '<option value="">선택</option>' + [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (Number(p.grade) === n ? ' selected' : '') + '>' + n + '학년</option>').join('') +
             '</select></div>' +
+          '</div>' +
+          '<div class="grid-2">' +
+            '<div><label class="tk-label" for="pf-school">대학교</label><input class="input" id="pf-school" maxlength="60" value="' + esc(eduOf(p.school)) + '" placeholder="예: 한국예술종합학교" /></div>' +
+            '<div><label class="tk-label" for="pf-major">대학교 전공</label><input class="input" id="pf-major" maxlength="60" value="' + esc(eduOf(p.major)) + '" placeholder="예: 바이올린" /></div>' +
+          '</div>' +
+          '<div class="grid-2">' +
+            '<div><label class="tk-label" for="pf-gradschool">대학원</label><input class="input" id="pf-gradschool" maxlength="60" value="' + esc(eduOf(p.grad_school)) + '" placeholder="대학원이 없으면 비워 두세요" /></div>' +
+            '<div><label class="tk-label" for="pf-gradmajor">대학원 전공</label><input class="input" id="pf-gradmajor" maxlength="60" value="' + esc(eduOf(p.grad_major)) + '" placeholder="예: 음악교육" /></div>' +
           '</div>' +
           '<div class="grid-2">' +
             '<div><label class="tk-label" for="pf-career">레슨 경력</label><select class="input" id="pf-career">' +
@@ -742,6 +755,10 @@ window.LNMatch = (function () {
         areas: pf.areas,
         teacher_type: typeVal || null,
         grade: needGrade ? Number(gradeVal) : null,
+        school: (document.getElementById('pf-school') || {}).value || '',
+        major: (document.getElementById('pf-major') || {}).value || '',
+        grad_school: (document.getElementById('pf-gradschool') || {}).value || '',
+        grad_major: (document.getElementById('pf-gradmajor') || {}).value || '',
       };
       btn.disabled = true;
       if (photoFile) btn.textContent = '사진 올리는 중…';

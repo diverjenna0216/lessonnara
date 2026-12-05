@@ -343,6 +343,8 @@ svg{width:1.1em;height:1.1em;flex:none}
 .avatar-lg.f{background:linear-gradient(150deg,#f0a3c8,#b34f92)}
 .teacher-name{display:block;font-size:16.5px;font-weight:800;letter-spacing:-.02em}
 .teacher-meta{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
+.teacher-edu{display:flex;gap:6px;margin-top:9px;font-size:12.5px;color:var(--ink-2);line-height:1.5}
+.teacher-edu svg{width:13px;height:13px;flex:none;margin-top:2px;color:var(--violet-500)}
 .teacher-area{margin-top:14px;font-size:13.5px;color:var(--ink-2);line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:42px}
 .teacher-area svg{width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:3px;color:var(--violet-500)}
 .teacher-foot .go svg{width:14px;height:14px}

@@ -55,6 +55,12 @@ window.LNApi = (function () {
   KIND_OF['피아노'] = { s: 1, k: 3 };
 
   function label(map, code) { return (code != null && map[code]) ? map[code] : ''; }
+  /* 학력 표기 정리: 이관 데이터의 ‘없음·x·-·.’ 같은 빈값 표기를 걸러 낸다 (DB ln_edu_clean 과 같은 규칙) */
+  const EDU_EMPTY = /^(해당없음|없음|없움|앖음|없|무|x+|×+|0+|[-.·ㅡ_]+|n\/?a)$/i;
+  function eduClean(v) {
+    const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    return EDU_EMPTY.test(s) ? '' : s;
+  }
   function subjectLabel(s) { return SUBJECT[s] || ''; }
   function kindLabel(s, k) { return (KIND[s] && KIND[s][k]) || ''; }
   function instrumentLabel(s, k) { return kindLabel(s, k) || subjectLabel(s); }
@@ -165,7 +171,7 @@ window.LNApi = (function () {
   }
 
   /* ---------- 조회 컬럼 ---------- */
-  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,reg_date,instrument_name,is_verified';
+  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,reg_date,instrument_name,is_verified,school,school_major,grad_school,grad_major';
   const TEACHER_FULL_SELECT = TEACHER_LIST_SELECT;
   const LESSON_LIST_SELECT = 'lesson_no,title,writer_masked,sido,sigungu,subject_code_1,subject_kind_code_1,subject_code_2,subject_kind_code_2,scholarship_code,comment_count,web_apply_count,lesson_cnt,lesson_min,hope_day,reg_date';
   const LESSON_FULL_SELECT = LESSON_LIST_SELECT + ',hope_place,hope_place_etc,lesson_form,start_type,start_hour,end_type,end_hour,study_level,contact_time';
@@ -242,6 +248,10 @@ window.LNApi = (function () {
       sido: r.sido || '',
       gu: r.sigungu || '',
       verified: r.is_verified === true,
+      school: r.school || '',
+      major: r.school_major || '',
+      gradSchool: r.grad_school || '',
+      gradMajor: r.grad_major || '',
       raw: r,
     };
   }
@@ -281,7 +291,7 @@ window.LNApi = (function () {
     LESSON_LIST_SELECT: LESSON_LIST_SELECT, LESSON_FULL_SELECT: LESSON_FULL_SELECT,
     clean: clean, ilike: ilike, eq: eq, inList: inList, topAnd: topAnd, exOr: exOr, exAnd: exAnd,
     subjectFilters: subjectFilters, instrumentFilters: instrumentFilters,
-    teacherFromRow: teacherFromRow, lessonFromRow: lessonFromRow, fmtDate: fmtDate, parseNames: parseNames,
+    teacherFromRow: teacherFromRow, lessonFromRow: lessonFromRow, fmtDate: fmtDate, parseNames: parseNames, eduClean: eduClean,
     uploadTeacherPhoto: uploadTeacherPhoto,
     uploadVerifyPhoto: uploadVerifyPhoto,
   };
