@@ -1373,7 +1373,7 @@ window.LNAdmin = (function () {
           selectHtml('adm-te-byear', [['', '연도']].concat(birthYearOptions().map((y) => [String(y), y + '년'])), birthNum(r.m_birth_year) || '', 'adm-finput') +
           selectHtml('adm-te-bmonth', [['', '월']].concat(Array.from({ length: 12 }, (_, i) => [String(i + 1), (i + 1) + '월'])), birthNum(r.m_birth_month) || '', 'adm-finput') +
           selectHtml('adm-te-bday', [['', '일']].concat(Array.from({ length: 31 }, (_, i) => [String(i + 1), (i + 1) + '일'])), birthNum(r.m_birth_day) || '', 'adm-finput') +
-          '</div><p class="adm-dim" style="margin:4px 0 0;font-size:11.5px">' + (b.date ? esc(b.date + ' · ' + b.text) : '연도만 입력해도 됩니다. (관리자 전용 · 공개 안 됨)') + '</p>') +
+          '</div><p class="adm-dim" style="margin:4px 0 0;font-size:11.5px">' + (b.date ? esc(b.date + ' · ' + b.text) : '연도만 입력해도 됩니다. (관리자 전용 · 공개 안 됨)') + '</p>', true) +
         ef('휴대폰', '<input class="input" id="adm-te-phone" type="tel" value="' + esc(phone === '-' ? '' : phone) + '" placeholder="010-0000-0000" />') +
         ef('카카오톡 ID', '<input class="input" id="adm-te-kakao" type="text" maxlength="50" value="' + esc(r.m_kakao_id || '') + '" />') +
         ef('이메일', '<input class="input" id="adm-te-email" type="email" value="' + esc(r.m_email || '') + '" />') +
