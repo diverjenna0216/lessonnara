@@ -50,6 +50,14 @@ window.LNAdmin = (function () {
     pwd: false,
     error: '',
   };
+  /* 비활성(미공개) 선생님 수 — 서버 실제 카운트로 안내 문구를 채운다 */
+  let inactiveCount = null;
+  function inactiveText() {
+    return inactiveCount == null ? '비활성' : '비활성 ' + num(inactiveCount) + '명';
+  }
+  function paintInactiveHints() {
+    document.querySelectorAll('.adm-inactive-n').forEach((el) => { el.textContent = inactiveText(); });
+  }
 
   /* ---------- auth fetch ---------- */
   async function tokenFetch(path, opts) {
@@ -556,8 +564,10 @@ window.LNAdmin = (function () {
     apiGet('t_bbs_type_formail', ['select=bd_idx', 'limit=1', 'bd_stage=eq.' + enc('신규문의')]).then((r) => setCount('wait', r.total)).catch(() => {});
     apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.1']).then((r) => setCount('teacher', r.total)).catch(() => {});
     apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.0', 'm_subject_1=not.is.null', 'm_teacher_type=not.is.null']).then((r) => {
+      inactiveCount = r.total;
       const el = document.getElementById('adm-count-teacher-hint');
       if (el) el.textContent = '공개 노출 · 비활성 ' + num(r.total) + '명은 관리자에서 조회';
+      paintInactiveHints();
     }).catch(() => {});
     apiGet('t_member', ['select=m_user_no', 'limit=1']).then((r) => setCount('member', r.total)).catch(() => {});
   }
@@ -581,6 +591,7 @@ window.LNAdmin = (function () {
     else if (tab === 'teachers') { loadTeachers(force); }
     else if (tab === 'match') { loadMatchPanel(); }
     else { loadMembers(force); }
+    paintInactiveHints();
   }
 
   function toolbar(idPrefix, q, extra) {
@@ -1997,7 +2008,7 @@ window.LNAdmin = (function () {
       '</div>' +
       '<div>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
-        '<label class="adm-rec-toggle" title="공개 목록에 없는 예전 선생님 계정(1,473명)도 후보로 함께 봅니다"><input type="checkbox" id="adm-rec-inactive" data-rec-inactive /> 비활성 선생님 포함</label>' +
+        '<label class="adm-rec-toggle" title="공개 목록에 없는 예전 선생님 계정도 후보로 함께 봅니다"><input type="checkbox" id="adm-rec-inactive" data-rec-inactive /> 비활성 선생님 포함</label>' +
       '</div>' +
     '</div>';
 
@@ -2212,7 +2223,7 @@ window.LNAdmin = (function () {
       '</div>' +
       '<div class="adm-detail card">' +
         '<div class="adm-detail-head"><div><span class="adm-detail-kicker">선생님 프로필 현행화</span><h2>미확인·비활성 선생님 정리</h2>' +
-          '<p>오래 활동 기록이 없는 선생님(미확인)과 공개 목록에 없는 예전 선생님 계정(비활성 1,473명)의 현행화 링크를 CSV로 내려 카카오톡·문자로 직접 전달하세요. 링크는 자동 발송되지 않습니다. 비활성 선생님이 링크에서 [저장하고 계속 활동하기]를 누르면 다시 공개 목록에 노출됩니다.</p></div></div>' +
+          '<p>오래 활동 기록이 없는 선생님(미확인)과 공개 목록에 없는 예전 선생님 계정(<span class="adm-inactive-n">' + esc(inactiveText()) + '</span>)의 현행화 링크를 CSV로 내려 카카오톡·문자로 직접 전달하세요. 링크는 자동 발송되지 않습니다. 비활성 선생님이 링크에서 [저장하고 계속 활동하기]를 누르면 다시 공개 목록에 노출됩니다.</p></div></div>' +
         '<div class="adm-edit-actions">' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="미확인">미확인 선생님 링크 CSV</button>' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="비활성">비활성 선생님 링크 CSV<span id="adm-csv-inactive-n"></span></button>' +
