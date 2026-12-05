@@ -357,9 +357,9 @@
     const name = D.maskName(t.name);
     return '<article class="teacher-card teacher-card-static">' +
       '<span class="teacher-top">' +
-        '<span class="avatar-lg ' + (t.gender === 'M' ? 'm' : 'f') + '">' + esc(name.slice(0, 1)) + '</span>' +
+        '<span class="avatar-lg">' + esc(name.slice(0, 1)) + '</span>' +
         '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (t.verified ? regBadge('✓ 인증 선생님', 'sm') : '') + '</span>' +
-        '<span class="teacher-meta">' + esc(t.subject) + ' · ' + (t.gender === 'M' ? '남자' : '여자') + ' 선생님</span></span>' +
+        '<span class="teacher-meta">' + esc(t.subject) + '</span></span>' +
       '</span>' +
       (teacherEduLine(t) ? '<span class="teacher-edu">' + ICON.doc + '<span>' + esc(teacherEduLine(t)) + '</span></span>' : '') +
       '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(areaLabel(t)) + '</span>' +
@@ -425,8 +425,6 @@
   function pageHome() {
     const latest = D.lessons.slice(0, 5);
     const notices = D.notices.slice(0, 4);
-    const male = D.teachers.filter((t) => t.gender === 'M').slice(0, 3);
-    const female = D.teachers.filter((t) => t.gender === 'F').slice(0, 3);
 
     const hero =
       '<section class="hero"><div class="container"><div class="hero-panel">' +
@@ -501,13 +499,9 @@
     const teacherSection =
       '<section class="section" style="background:linear-gradient(180deg,#fff,#f8f5ff)"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">레슨나라선생님</span>' +
-          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>남자 선생님 <span id="home-count-m">–</span>명 · 여자 선생님 <span id="home-count-f">–</span>명의 최근 활동 프로필입니다.</p></div>' +
+          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>전체 선생님 <span id="home-count-all">–</span>명의 최근 활동 프로필입니다.</p></div>' +
           '<a class="link-more" href="#/teachers">전체 선생님' + ICON.arrow + '</a></div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">' +
-          '<div class="tabs" role="tablist" aria-label="선생님 성별">' +
-            '<button class="tab active" role="tab" aria-selected="true" data-action="home-gender" data-gender="M">남자 선생님 <span class="count" id="home-tab-m">–</span></button>' +
-            '<button class="tab" role="tab" aria-selected="false" data-action="home-gender" data-gender="F">여자 선생님 <span class="count" id="home-tab-f">–</span></button>' +
-          '</div>' +
+        '<div style="display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">' +
           '<span class="pill pill-verified">' + ICON.badge + '전공 인증 배지 운영</span>' +
         '</div>' +
         '<div class="teacher-grid" id="home-teachers"><div class="list-loading" style="grid-column:1/-1">선생님 프로필을 불러오는 중…</div></div>' +
@@ -561,33 +555,22 @@
     if (el) el.textContent = text;
   }
 
-  const homeCounts = { M: null, F: null };
-  function applyHomeTeacherTotals() {
-    if (homeCounts.M == null || homeCounts.F == null) return;
-    setText('home-stat-teachers', num(homeCounts.M + homeCounts.F));
-  }
-
-  function loadHomeTeachers(gender) {
+  /* 공개 화면은 성별 구분 없이 전체 선생님을 하나의 목록으로 보여 줍니다. */
+  function loadHomeTeachers() {
     const wrap = document.getElementById('home-teachers');
     if (!wrap) return;
     const localCards = () => {
-      wrap.innerHTML = D.teachers.filter((t) => t.gender === gender).slice(0, 3).map(teacherCard).join('');
+      wrap.innerHTML = D.teachers.slice(0, 3).map(teacherCard).join('');
     };
     if (!API || !API.select) { localCards(); return; }
     wrap.innerHTML = '<div class="list-loading" style="grid-column:1/-1">선생님 프로필을 불러오는 중…</div>';
     API.select('public_teachers_view', {
       select: API.TEACHER_LIST_SELECT,
-      filter: API.topAnd([API.eq('sex', gender === 'M' ? 1 : 2)]),
       order: 'reg_date.desc.nullslast,teacher_no.desc',
       limit: 3,
       count: true,
     }).then((res) => {
-      if (res.total != null) {
-        homeCounts[gender] = res.total;
-        applyHomeTeacherTotals();
-        setText('home-count-' + gender.toLowerCase(), num(res.total));
-        setText('home-tab-' + gender.toLowerCase(), num(res.total));
-      }
+      if (res.total != null) setText('home-count-all', num(res.total));
       if (!wrap.isConnected) return;
       wrap.innerHTML = res.rows.map((r) => teacherCard(API.teacherFromRow(r, D))).join('');
     }).catch(() => {
@@ -623,8 +606,7 @@
           '<p style="font-size:12px;color:var(--muted);padding:10px 20px">실시간 레슨 정보를 불러오지 못해 예시 데이터를 보여드리고 있습니다.</p>';
       }
     });
-    loadHomeTeachers('M');
-    loadHomeTeachers('F');
+    loadHomeTeachers();
   }
 
   /* =========================================================
@@ -1234,13 +1216,15 @@
   /* =========================================================
      TEACHERS
      ========================================================= */
-  const teacherState = { gender: 'F', subject: '', q: '', sido: '', gu: '', instrument: '', shown: 12 };
+  /* 공개 화면은 성별 구분 없이 전체 선생님을 통합 목록으로 보여 줍니다.
+     (관리자 페이지 #/admin 과 등록 폼 #/teacher-register 의 성별 입력·필터는 매칭 관리용으로 유지) */
+  const teacherState = { subject: '', q: '', sido: '', gu: '', instrument: '', shown: 12 };
   const TEACHER_CHIPS = ['클래식피아노', '실용음악피아노', '클래식악기', '국악', '실용음악', '음악이론', '리코더', '오카리나', '칼림바'];
-  const teacherLive = { rows: [], total: 0, counts: { M: null, F: null }, loading: false, reqId: 0, fallback: false };
+  const teacherLive = { rows: [], total: 0, totalAll: null, loading: false, reqId: 0, fallback: false };
   const guCache = {};
 
   function teacherFilter() {
-    const f = [API.eq('sex', teacherState.gender === 'M' ? 1 : 2)];
+    const f = [];
     if (teacherState.subject) API.subjectFilters(teacherState.subject).forEach((x) => f.push(x));
     if (teacherState.instrument) API.instrumentFilters(teacherState.instrument).forEach((x) => f.push(x));
     if (teacherState.sido) f.push(API.eq('sido', teacherState.sido));
@@ -1290,7 +1274,10 @@
 
   function pageTeachers() {
     const q = currentQuery();
-    teacherState.gender = q.gender === 'M' ? 'M' : 'F';
+    /* 예전 성별 목록 주소(#/teachers/male, #/teachers/female, #/teachers?gender=M)는 통합 목록으로 자연스럽게 보냅니다. */
+    if (location.hash !== '#/teachers') {
+      try { history.replaceState(null, '', location.pathname + location.search + '#/teachers'); } catch (e) {}
+    }
     teacherState.q = '';
     teacherState.subject = '';
     teacherState.sido = '';
@@ -1304,13 +1291,10 @@
     if (q.sido) teacherState.sido = q.sido;
     if (q.gu) teacherState.gu = q.gu;
     if (q.subject) teacherState.subject = q.subject;
-    const html = pageHead('레슨나라선생님', '남자 선생님과 여자 선생님을 과목·지역으로 찾아보세요. 전공 인증 배지와 레슨 가능 지역을 확인할 수 있습니다.', [['레슨신청'], ['레슨나라선생님']]) +
+    const html = pageHead('레슨나라선생님', '등록된 선생님을 과목·지역으로 찾아보세요. 전공 인증 배지와 레슨 가능 지역을 확인할 수 있습니다.', [['레슨신청'], ['레슨나라선생님']]) +
       '<div class="page-body"><div class="container">' +
         '<div class="tabs-row">' +
-          '<div class="tabs" role="tablist" aria-label="선생님 성별">' +
-            '<button class="tab' + (teacherState.gender === 'M' ? ' active' : '') + '" role="tab" aria-selected="' + (teacherState.gender === 'M') + '" data-action="teacher-gender" data-gender="M">남자 선생님 <span class="count" id="teacher-count-m">–</span></button>' +
-            '<button class="tab' + (teacherState.gender === 'F' ? ' active' : '') + '" role="tab" aria-selected="' + (teacherState.gender === 'F') + '" data-action="teacher-gender" data-gender="F">여자 선생님 <span class="count" id="teacher-count-f">–</span></button>' +
-          '</div>' +
+          '<p style="font-size:13.5px;font-weight:700;color:var(--ink-2)">전체 선생님을 한 목록에서 찾아보세요</p>' +
           '<a class="btn btn-primary btn-sm" href="#/teacher-register">선생님 등록</a>' +
         '</div>' +
         '<div class="filter-bar" style="margin-bottom:12px">' +
@@ -1341,7 +1325,6 @@
 
   function filterTeachers() {
     return D.teachers.filter((t) => {
-      if (t.gender !== teacherState.gender) return false;
       if (teacherState.subject && t.subjectGroup !== teacherState.subject) return false;
       if (teacherState.instrument && (t.instruments || []).indexOf(teacherState.instrument) < 0) return false;
       if (teacherState.sido) {
@@ -1414,16 +1397,12 @@
   }
 
   function loadTeacherCounts() {
-    if (!API || !API.select) return;
-    [['M', 1], ['F', 2]].forEach(([g, sex]) => {
-      API.count('public_teachers_view', API.topAnd([API.eq('sex', sex)])).then((n) => {
-        teacherLive.counts[g] = n;
-        const el = document.getElementById('teacher-count-' + g.toLowerCase());
-        if (el) el.textContent = num(n);
-        const all = document.getElementById('teacher-all');
-        if (all && teacherLive.counts.M != null && teacherLive.counts.F != null) all.textContent = num(teacherLive.counts.M + teacherLive.counts.F);
-      }).catch(() => {});
-    });
+    if (!API || !API.count) return;
+    API.count('public_teachers_view').then((n) => {
+      teacherLive.totalAll = n;
+      const all = document.getElementById('teacher-all');
+      if (all) all.textContent = num(n);
+    }).catch(() => {});
   }
 
   function initTeachers() {
@@ -2110,7 +2089,7 @@
       '<div class="grid-2">' +
         '<div class="field"><label>성별' + req() + '</label><div class="check-row" data-required-group="tr-gender">' +
           '<label class="check"><input type="radio" name="gender" value="남자" required />남자</label>' +
-          '<label class="check"><input type="radio" name="gender" value="여자" />여자</label></div><span class="err">성별을 선택해주세요.</span><p class="field-help">레슨나라선생님 목록에 표시됩니다.</p></div>' +
+          '<label class="check"><input type="radio" name="gender" value="여자" />여자</label></div><span class="err">성별을 선택해주세요.</span><p class="field-help">선생님 매칭 상담에만 활용됩니다.</p></div>' +
         '<div class="field"><label for="tr-career">레슨 경력</label><select class="input" id="tr-career" name="career"><option value="">선택 (나중에 입력 가능)</option>' +
           [1, 2, 3, 4, 5, 6, 7, 8].map((n) => '<option value="' + n + '">' + (n === 1 ? '1년 이하' : n + '년 이상') + '</option>').join('') +
         '</select><p class="field-help">경력을 선택하면 프로필에 표시됩니다.</p></div>' +
@@ -2208,7 +2187,7 @@
       '<p class="reg-preview-label">내 프로필 미리보기</p>' +
       '<div class="teacher-card reg-preview-card">' +
         '<span class="teacher-top">' +
-          '<span class="avatar-lg f">' + esc(name.slice(0, 1)) + '</span>' +
+          '<span class="avatar-lg">' + esc(name.slice(0, 1)) + '</span>' +
           '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (state === 'pending' ? regBadge('인증 심사 중', 'sm') : '') + '</span>' +
           '<span class="teacher-meta">' + esc(app.subject) + ' 레슨 · ' + esc(groupsLabel(groups, { full: true })) + '</span></span>' +
         '</span>' +
@@ -3016,26 +2995,6 @@
             () => toast('복사가 차단되었습니다. 아이디: ' + D.company.kakaoId));
         } else { toast('채널 아이디: ' + D.company.kakaoId); }
         break;
-      case 'home-gender': {
-        const gender = el.dataset.gender;
-        document.querySelectorAll('[data-action="home-gender"]').forEach((t) => {
-          const on = t.dataset.gender === gender;
-          t.classList.toggle('active', on);
-          t.setAttribute('aria-selected', String(on));
-        });
-        loadHomeTeachers(gender);
-        break;
-      }
-      case 'teacher-gender':
-        teacherState.gender = el.dataset.gender;
-        teacherState.shown = 12;
-        document.querySelectorAll('[data-action="teacher-gender"]').forEach((t) => {
-          const on = t.dataset.gender === teacherState.gender;
-          t.classList.toggle('active', on);
-          t.setAttribute('aria-selected', String(on));
-        });
-        renderTeacherList();
-        break;
       case 'teacher-subject': {
         const v = el.dataset.value;
         const isInstrumentChip = ['리코더', '오카리나', '칼림바'].indexOf(v) >= 0;
@@ -3274,7 +3233,7 @@
     if (path === '#/lessons') return pageLessons();
     const lm = path.match(/^#\/lesson\/(\d+)$/);
     if (lm) return pageLessonDetail(lm[1]);
-    if (path === '#/teachers') return pageTeachers();
+    if (path === '#/teachers' || /^#\/teachers\/./.test(path)) return pageTeachers();
     if (path === '#/notices') return pageNotices();
     const nm = path.match(/^#\/notice\/(\d+)$/);
     if (nm) return pageNoticeDetail(nm[1]);
