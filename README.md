@@ -233,5 +233,11 @@ lessonnara-renewal/
   - 사진 경로는 `t_member.m_photo_path`에만 저장되고 `public_teachers_view`·공개 페이지·학부모 전달용 요약에는 절대 포함되지 않습니다. `#/admin` 선생님 상세의 **프로필 사진(관리자 전용)** 블록에서만 보입니다.
   - 관리자 선생님 목록·상세에 `학년(기준연도)`이 함께 표시됩니다.
 
+### 11) `#/admin` 가입일·최근 접속일 구분 (2026-12-05 추가)
+- 원본 DB 의미에 맞춰 **`가입일 = m_access_date`**(최초 가입·등록 기록), **`최근 접속일 = m_visit_date`**(최근 활동)로 통일했습니다.
+- 선생님 목록·전체 회원 목록: 날짜 칸을 `가입일 · 최근 접속` 두 줄 표기로 바꾸고, 정렬 기준(둘 다 `m_visit_date` 최신순)에 맞춰 안내를 `최근 접속 순`으로 수정했습니다.
+- 선생님 상세·회원 상세: `가입일`·`최근 접속일` 필드로 분리 표기.
+- `ln_register_teacher`는 신규 등록 시 `m_visit_date`·`m_access_date`를 같은 시각으로 함께 저장합니다(확인 완료).
+
 ### DB 마이그레이션
 `db/migrations/ln_match_20261205_s1~s5, s7, s8.sql` (S1~S5, S7, S8 적용 완료 / S6 없음), `db/migrations/ln_admin_20261205_teacher_manage.sql` (선생님 숨김·삭제 RPC, 적용 완료), `db/migrations/ln_webapply_20261205.sql` (웹 지원 폼·미등록 후보·관리자 매칭 통합, 적용 완료), `db/migrations/ln_grade_photo_20261205.sql` (학년·기준연도·비공개 프로필 사진, 적용 완료).

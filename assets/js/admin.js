@@ -712,7 +712,7 @@ window.LNAdmin = (function () {
   function membersPanel() {
     const s = state.member;
     return toolbar('adm-member', s.q, { placeholder: '이름·아이디·연락처·이메일 검색' }) +
-      '<p class="adm-note">전체 회원 <b id="adm-member-total">–</b>명 · 최근 가입 순</p>' +
+      '<p class="adm-note">전체 회원 <b id="adm-member-total">–</b>명 · 최근 접속 순</p>' +
       '<div class="adm-list" id="adm-member-list"><div class="list-loading">불러오는 중…</div></div>' +
       '<div class="adm-pager" id="adm-member-pager"></div>' +
       '<div id="adm-member-detail"></div>';
