@@ -1405,6 +1405,7 @@ window.LNAdmin = (function () {
       '</div>' +
       '<dl class="adm-fields">' +
         field('실명', esc(dash(r.m_name))) +
+        field('성별', esc(Number(r.m_sex) === 1 ? '남자' : Number(r.m_sex) === 2 ? '여자' : '-')) +
         field('휴대폰', phoneLinks(phone)) +
         field('카카오톡 ID', esc(dash(r.m_kakao_id))) +
         field('이메일', r.m_email ? '<a href="mailto:' + esc(r.m_email) + '">' + esc(r.m_email) + '</a>' : '') +
