@@ -921,7 +921,7 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-login-foot{margin:16px 0 0;font-size:12px;color:var(--muted);text-align:center;line-height:1.6}
 .adm-alert{background:#fff2f2;border:1px solid #ffc9c9;color:#b42318;border-radius:12px;padding:10px 13px;font-size:13px;font-weight:600;margin-bottom:6px}
 
-.adm-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:22px 0 18px}
+.adm-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px;margin:22px 0 18px}
 .adm-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius-md);padding:16px 18px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:2px}
 .adm-card.is-clickable{font-family:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
 .adm-card.is-clickable:hover{border-color:var(--violet-400);box-shadow:var(--shadow-md)}
@@ -952,6 +952,35 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-row-head:hover{background:var(--violet-50)}
 .adm-row-5{grid-template-columns:1fr 1.05fr 1.4fr .8fr .7fr}
 .adm-row-6{grid-template-columns:1fr .95fr 1.5fr 1.35fr 1.05fr .8fr}
+.adm-row-teacher{grid-template-columns:1fr .92fr 1.4fr 1.25fr 1fr .78fr .78fr}
+.adm-doccell{justify-content:flex-end}
+.adm-approve{height:34px;min-height:34px;padding:0 10px;font-size:12px;font-weight:800;border-radius:9px;white-space:nowrap}
+.adm-docq{margin:0 0 12px;padding:13px 16px;border:1px solid var(--line-2);border-radius:14px;background:var(--bg)}
+.adm-docq-head{display:flex;flex-wrap:wrap;gap:7px 10px;align-items:center;margin-bottom:6px}
+.adm-docq-head b{font-size:14px}
+.adm-docq-head .adm-dim{font-size:12px}
+.adm-docq-row{display:grid;grid-template-columns:62px 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px dashed var(--line)}
+.adm-docq-thumb{display:flex;align-items:center;justify-content:center;width:56px;height:56px}
+.adm-docq-thumb img{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line-2);display:block}
+.adm-docq-who{display:flex;flex-direction:column;gap:2px;min-width:0}
+.adm-docq-who b{font-size:13.5px;font-weight:700}
+.adm-docq-who span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-docq-note{margin:10px 0 0;padding:10px 13px;border:1px solid var(--violet-200,#ddd6fe);border-radius:12px;background:var(--violet-50);font-size:12.5px;line-height:1.55}
+/* ===== 월 매출 (2026-12-06) ===== */
+.adm-sales-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.adm-sales-nav b{font-size:15px;min-width:112px;text-align:center;letter-spacing:-0.01em}
+.adm-sales-nav .adm-select{max-width:150px}
+.adm-sales-sum{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0 10px}
+.adm-row-sales{grid-template-columns:.72fr 1.15fr .95fr 1.05fr .95fr 1fr .9fr .72fr}
+.adm-row-sales.is-excluded{opacity:.55}
+.adm-row-sales.is-excluded .adm-mono b{text-decoration:line-through;text-decoration-thickness:1px}
+.adm-row-sales .adm-rowselcell{justify-content:flex-end}
+@media (max-width:860px){
+  .adm-sales-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .adm-row-sales{grid-template-columns:1fr 1fr}
+  .adm-row-sales .adm-rowselcell{grid-column:1/-1;margin-top:4px;padding-top:9px;border-top:1px dashed var(--line)}
+  .adm-row-sales .adm-rowselcell .btn{width:100%}
+}
 .adm-row-lesson{grid-template-columns:1fr .92fr 1.02fr 1.05fr .68fr .92fr 1.28fr}
 .adm-name-btn{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:700;letter-spacing:-0.01em;color:var(--ink);cursor:pointer;text-align:left}
 .adm-name-btn:hover{color:var(--violet-700);text-decoration:underline;text-underline-offset:2px}
@@ -1105,6 +1134,11 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .adm-row{grid-template-columns:1fr 1fr;gap:6px 10px;padding:13px 14px;font-size:13px}
   .adm-row-head{display:none}
   .adm-row-5,.adm-row-6{grid-template-columns:1fr 1fr}
+  .adm-row-teacher{grid-template-columns:1fr 1fr}
+  .adm-row-teacher .adm-doccell{grid-column:1/-1;justify-content:stretch;margin-top:4px;padding-top:9px;border-top:1px dashed var(--line)}
+  .adm-row-teacher .adm-approve{width:100%}
+  .adm-docq-row{grid-template-columns:56px 1fr}
+  .adm-docq-row .btn{grid-column:1/-1;width:100%}
   .adm-row-lesson{grid-template-columns:1fr 1fr}
   .adm-row-lesson .adm-rowselcell{grid-column:1/-1;justify-content:stretch;margin-top:4px;padding-top:9px;border-top:1px dashed var(--line)}
   .adm-row-lesson .adm-inline-status{max-width:none;height:38px;font-size:12.5px}

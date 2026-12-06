@@ -120,6 +120,7 @@ window.LNAdmin = (function () {
     lesson: blankLesson(),
     teacher: blankTeacher(),
     member: { q: '', page: 1, rows: [], total: 0, open: null, loading: false },
+    sales: null,
     cal: null,
     pwd: false,
     error: '',
@@ -413,6 +414,15 @@ window.LNAdmin = (function () {
     return true;
   }
   function isInactive(x) { return Number(x.m_lesson_yn) !== 1; }
+  /* ── 전공 인증 ‘서류 검토 대기’ (2026-12-06) ──
+     서류 사진(m_verify_photo_path)이 실제로 올라와 있고, 인증 배지가 아직 없는 선생님만.
+     카톡·웨메일·영상 링크 신청처럼 사진이 없는 건과 탈퇴회원은 제외합니다. */
+  function hasVerifyDoc(x) { return !!String(x && x.m_verify_photo_path ? x.m_verify_photo_path : '').trim(); }
+  function isWithdrawn(x) {
+    const st = String((x && x.m_status) || '');
+    return st === '탈퇴' || st === '탈퇴요청';
+  }
+  function verifyQueueRow(x) { return hasVerifyDoc(x) && x.m_verified !== true && !isWithdrawn(x); }
   function teacherMatches(x) {
     const s = state.teacher;
     if (s.status === 'active' && isInactive(x)) return false;
@@ -423,6 +433,7 @@ window.LNAdmin = (function () {
     if (s.kind && !codeKindHit(x, s.kind, false)) return false;
     if (s.verified === 'y' && x.m_verified !== true) return false;
     if (s.verified === 'n' && x.m_verified === true) return false;
+    if (s.verified === 'queue' && !verifyQueueRow(x)) return false;
     if (s.career && Number(x.m_career || 0) < Number(s.career)) return false;
     if (s.edu && !eduHit(x, s.edu)) return false;
     if (s.target && !targetHit(x, s.target)) return false;
@@ -636,6 +647,7 @@ window.LNAdmin = (function () {
     return '<div class="adm-summary" id="adm-summary">' +
         summaryCard('레슨 신청', 'lesson', 't_bbs_type_formail 총 건수') +
         summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청', null, 'tab-pending') +
+        summaryCard('서류 검토 대기', 'verify', '서류 확인 후 인증 승인', null, 'tab-verify-queue', '검토 대기만 보기 →') +
         summaryCard('선생님', 'teacher', '공개 노출 선생님') +
         summaryCard('전체 회원', 'member', '가입 회원 전체') +
         summaryCard('오늘 방문자', 'visit', '누적 –명 · 어제 –명', 'adm-card-visit') +
@@ -646,18 +658,19 @@ window.LNAdmin = (function () {
         tabBtn('match', '매칭·설정') +
         tabBtn('calendar', '📅 일정 캘린더') +
         tabBtn('members', '전체 회원') +
+        tabBtn('sales', '💰 월 매출') +
       '</div>' +
       '<div id="adm-panel"></div>' +
       '<div id="adm-pwd"></div>';
   }
 
-  function summaryCard(label, key, hint, cls, action) {
+  function summaryCard(label, key, hint, cls, action, goText) {
     const inner = '<span class="adm-card-label">' + esc(label) + '</span>' +
       '<b class="adm-card-value" id="adm-count-' + key + '">–</b>' +
       '<span class="adm-card-hint" id="adm-count-' + key + '-hint">' + esc(hint) + '</span>';
     if (!action) return '<div class="adm-card' + (cls ? ' ' + cls : '') + '">' + inner + '</div>';
     return '<button class="adm-card is-clickable' + (cls ? ' ' + cls : '') + '" type="button" data-admin-action="' + esc(action) + '" aria-label="' + esc(label + ' 건만 보기') + '">' + inner +
-      '<span class="adm-card-go" aria-hidden="true">대기 건만 보기 →</span></button>';
+      '<span class="adm-card-go" aria-hidden="true">' + esc(goText || '대기 건만 보기 →') + '</span></button>';
   }
   function tabBtn(key, label) {
     return '<button class="adm-tab" type="button" role="tab" data-admin-action="tab" data-tab="' + key + '" aria-selected="false">' + esc(label) + '</button>';
@@ -674,6 +687,10 @@ window.LNAdmin = (function () {
       paintInactiveHints();
     }).catch(() => {});
     apiGet('t_member', ['select=m_user_no', 'limit=1']).then((r) => setCount('member', r.total)).catch(() => {});
+    /* 서류 검토 대기: 서류 사진 O · 인증 배지 OFF · 탈퇴 아님 (목록 필터 ‘검토 대기’와 같은 기준) */
+    apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_verify_photo_path=not.is.null',
+      'm_verified=not.is.true', 'm_status=not.in.' + enc('(탈퇴,탈퇴요청)')])
+      .then((r) => setCount('verify', r.total)).catch(() => {});
     paintVisitStats();
   }
   /* 오늘·누적·어제 방문자 — 공개 화면에는 표시하지 않고 관리자 화면에서만 보여 준다 */
@@ -713,11 +730,13 @@ window.LNAdmin = (function () {
       : tab === 'teachers' ? teachersPanel()
       : tab === 'match' ? matchPanel()
       : tab === 'calendar' ? calendarPanel()
+      : tab === 'sales' ? salesPanel()
       : membersPanel();
     if (tab === 'lessons') { loadLessons(force); }
     else if (tab === 'teachers') { loadTeachers(force); }
     else if (tab === 'match') { loadMatchPanel(); }
     else if (tab === 'calendar') { loadCalendar(force); }
+    else if (tab === 'sales') { loadSales(force); }
     else { loadMembers(force); }
     paintInactiveHints();
   }
@@ -842,7 +861,7 @@ window.LNAdmin = (function () {
         fcell('시·도', selectHtml('adm-t-sido', [['', '전체']].concat(SIDO.map((d) => [d.key, d.key])), s.sido, 'adm-finput')) +
         fcell('구·군', sigunguSelectHtml('adm-t-sigungu', 'teacher')) +
         fcell('동·지역명', '<input class="input adm-finput" id="adm-t-dong" type="search" value="' + esc(s.dong) + '" placeholder="예: 송도, 판교, 잠실" aria-label="동·지역명" />') +
-        fcell('전공 인증', selectHtml('adm-t-verified', [['', '전체'], ['y', '인증'], ['n', '미인증']], s.verified, 'adm-finput')) +
+        fcell('전공 인증', selectHtml('adm-t-verified', [['', '전체'], ['queue', '검토 대기'], ['y', '인증'], ['n', '미인증']], s.verified, 'adm-finput')) +
         fcell('경력', selectHtml('adm-t-career', [['', '전체'], ['3', '3년 이상'], ['5', '5년 이상']], s.career, 'adm-finput')) +
         fcell('학력·구분', selectHtml('adm-t-edu', [['', '전체'], ['college', '대졸 이상'], ['grad', '대학원']], s.edu, 'adm-finput')) +
         fcell('레슨 대상', selectHtml('adm-t-target', [['', '전체'], ['kid', '유아·초등'], ['teen', '중·고등'], ['adult', '성인·취미'], ['exam', '입시·전공']], s.target, 'adm-finput')) +
@@ -853,6 +872,8 @@ window.LNAdmin = (function () {
       '</div>' +
     '</div>' +
       '<p class="adm-note">조건에 맞는 선생님 <b id="adm-teacher-total">–</b>명 <span id="adm-teacher-scope" class="adm-dim"></span> <span id="adm-teacher-new" class="adm-dim"></span> <span class="adm-dim">· 공개 목록(#/teachers)에는 활성 선생님만 나옵니다.</span></p>' +
+      '<div class="adm-activebar" id="adm-teacher-activebar" hidden></div>' +
+      '<div id="adm-verify-queue"></div>' +
       '<div class="adm-list" id="adm-teacher-list"><div class="list-loading">불러오는 중…</div></div>' +
       '<div class="adm-pager" id="adm-teacher-pager"></div>' +
       '<div id="adm-verify-req"></div>' +
@@ -1330,8 +1351,8 @@ window.LNAdmin = (function () {
     if (!s.rows.length) {
       list.innerHTML = '<div class="adm-empty">조건에 맞는 선생님이 없습니다.' + (teacherFilterActive() ? ' ‘전체/협의’ 포함을 켜거나 조건을 줄여 보세요.' : '') + '</div>';
     } else {
-      list.innerHTML = '<div class="adm-row adm-row-head adm-row-6">' +
-          '<span>선생님</span><span>연락처</span><span>레슨 가능 지역</span><span>학력·출신학교</span><span>전공과목</span><span>가입일 · 최근 접속</span>' +
+      list.innerHTML = '<div class="adm-row adm-row-head adm-row-teacher">' +
+          '<span>선생님</span><span>연락처</span><span>레슨 가능 지역</span><span>학력·출신학교</span><span>전공과목</span><span>가입일 · 최근 접속</span><span class="adm-rowselcell-head">서류·인증</span>' +
         '</div>' + s.rows.map((r) => {
         const phone = phoneOf(r, ['m_cell_1', 'm_cell_2', 'm_cell_3']);
         const area = lessonAreaOf(r);
@@ -1342,10 +1363,12 @@ window.LNAdmin = (function () {
         if (major.grad) majorSubParts.push('대학원 ' + major.grad);
         if (major.major && major.instrument && major.instrument !== major.major) majorSubParts.push(major.instrument);
         const majorSub = majorSubParts.join(' · ') || (major.major || major.grad ? '' : '전공 미기재');
-        return '<button class="adm-row adm-row-6" type="button" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
-          '<span class="adm-name">' + esc(dash(r.m_name)) +
+        const queued = verifyQueueRow(r);
+        return '<div class="adm-row adm-row-teacher" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
+          '<span class="adm-name"><button class="adm-name-btn" type="button" data-admin-action="teacher-open" data-id="' + r.m_user_no + '" aria-label="' + esc(dash(r.m_name)) + ' 선생님 상세 열기">' + esc(dash(r.m_name)) + '</button>' +
             (isNewTeacher(r) ? ' <span class="adm-st adm-new">NEW</span>' : '') +
             (r.m_verified ? ' <span class="adm-st adm-done">✓ 인증</span>' : '') +
+            (queued ? ' <span class="adm-st adm-ing">서류 검토</span>' : '') +
             (r.m_referrer_name ? ' <span class="adm-st adm-ref" title="추천인: ' + esc(r.m_referrer_name + (r.m_referrer_major ? ' · ' + r.m_referrer_major : '')) + '">추천인</span>' : '') +
             (isInactive(r) ? ' <span class="adm-st adm-hold">비활성</span>' : '') +
             (r.m_status && r.m_status !== '활성' && !(isInactive(r) && r.m_status === '비활성') ? ' <span class="adm-st adm-wait">' + esc(r.m_status) + '</span>' : '') +
@@ -1355,11 +1378,52 @@ window.LNAdmin = (function () {
           cell2(edu.type ? (edu.type + (edu.grade ? ' · ' + edu.grade : '')) : '-', edu.schools.join(' → '), edu.type + (edu.grade ? ' · ' + edu.grade : '') + (edu.schools.length ? ' · ' + edu.schools.join(' → ') : '')) +
           cell2(majorMain, majorSub, majorMain + (majorSub ? ' · ' + majorSub : '')) +
           cell2(dateOf(r.m_access_date), '최근 ' + dateOf(r.m_visit_date), '가입일 ' + dateOf(r.m_access_date) + ' · 최근 접속일 ' + dateOf(r.m_visit_date)) +
-        '</button>';
+          '<span class="adm-rowselcell adm-doccell">' +
+            (queued
+              ? '<button class="btn btn-primary adm-approve" type="button" data-admin-action="verify-approve" data-id="' + r.m_user_no + '" aria-label="' + esc(dash(r.m_name)) + ' 선생님 인증 승인">✓ 인증 승인</button>'
+              : (r.m_verified === true ? '<span class="adm-st adm-done">✓ 인증</span>' : '<span class="adm-dim">-</span>')) +
+          '</span>' +
+        '</div>';
       }).join('');
     }
     paintPager('teacher', s, () => loadTeachers());
+    paintTeacherActiveBar();
+    paintVerifyQueue();
     paintVerifyReq();
+  }
+
+  /* 전공 인증 필터 안내 — ‘검토 대기’만 보고 있을 때 한 줄로 알리고 바로 빠져나오게 한다. */
+  function paintTeacherActiveBar() {
+    const box = document.getElementById('adm-teacher-activebar');
+    if (!box) return;
+    const s = state.teacher;
+    if (s.verified !== 'queue') { box.innerHTML = ''; box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<span class="adm-activebar-chip">전공 인증 ‘검토 대기’만 보는 중</span>' +
+      '<span class="adm-dim">서류 사진이 올라온 미인증 선생님 · 전체 ' + num((s.all || []).length) + '명 중 ' + num(s.total) + '명</span>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearbar">전체 보기</button>';
+  }
+
+  /* 서류 검토 대기 — 사진을 바로 보고 [✓ 인증 승인] 한 번으로 배지를 켠다. */
+  function paintVerifyQueue() {
+    const box = document.getElementById('adm-verify-queue');
+    if (!box) return;
+    const rows = (state.teacher.all || []).filter(verifyQueueRow);
+    if (!rows.length) { box.innerHTML = ''; return; }
+    const shown = rows.slice(0, 12);
+    box.innerHTML = '<div class="adm-docq">' +
+      '<div class="adm-docq-head"><b>서류 검토 대기</b> <span class="adm-st adm-wait">' + num(rows.length) + '명</span>' +
+        '<span class="adm-dim">학력증명 서류 사진이 올라왔습니다. 사진을 확인하고 [✓ 인증 승인] 한 번으로 배지를 켜세요.</span></div>' +
+      shown.map((r) => '<div class="adm-docq-row">' +
+        '<span class="adm-docq-thumb" id="adm-doc-thumb-' + esc(r.m_user_no) + '"><span class="adm-dim">…</span></span>' +
+        '<span class="adm-docq-who"><b>' + esc(dash(r.m_name)) + ' 선생님 <span class="adm-dim">· 회원번호 ' + esc(r.m_user_no) + '</span></b>' +
+          '<span>' + esc(teacherSubject(r)) + ' · 신청 ' + esc(dateOf(r.m_verify_at)) + '</span></span>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-open" data-id="' + esc(r.m_user_no) + '">상세</button>' +
+        '<button class="btn btn-primary adm-approve" type="button" data-admin-action="verify-approve" data-id="' + esc(r.m_user_no) + '">✓ 인증 승인</button>' +
+      '</div>').join('') +
+      (rows.length > shown.length ? '<p class="adm-dim" style="margin:8px 0 0;font-size:12px">12명까지만 미리 보입니다. [전공 인증 → 검토 대기] 필터에서 모두 볼 수 있습니다.</p>' : '') +
+      '</div>';
+    shown.forEach((r) => loadSignedPhotoInto(r.m_verify_photo_path, 'adm-doc-thumb-' + r.m_user_no, '인증 서류 사진 미리보기'));
   }
 
   /* 미인증 선생님 — 인증 요청 문구를 한 번에 복사할 수 있는 관리자 전용 목록 */
@@ -1389,27 +1453,43 @@ window.LNAdmin = (function () {
   }
 
   /* 관리자 전용: 비공개 버킷의 서명 URL(10분)로만 사진 열람 */
+  async function signPhotoUrl(path) {
+    const seg = String(path).split('/').map(encodeURIComponent).join('/');
+    const res = await authFetch('/storage/v1/object/sign/teacher-photos/' + seg, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expiresIn: 600 }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    const rel = d.signedURL || d.signedUrl || '';
+    if (!rel) throw new Error('no signed url');
+    return API.BASE + '/storage/v1' + rel;
+  }
   async function loadTeacherPhoto(path, boxId, altText) {
     const box = document.getElementById(boxId || 'adm-teacher-photo');
     if (!box || !path) return;
     try {
-      const seg = String(path).split('/').map(encodeURIComponent).join('/');
-      const res = await authFetch('/storage/v1/object/sign/teacher-photos/' + seg, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expiresIn: 600 }),
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const d = await res.json();
-      const rel = d.signedURL || d.signedUrl || '';
-      if (!rel) throw new Error('no signed url');
+      const src = await signPhotoUrl(path);
       if (!box.isConnected) return;
-      const src = API.BASE + '/storage/v1' + rel;
       box.innerHTML = '<a href="' + esc(src) + '" target="_blank" rel="noopener">' +
           '<img src="' + esc(src) + '" alt="' + esc(altText || '선생님 프로필 사진 (관리자 전용)') + '" style="max-width:220px;max-height:220px;border-radius:14px;border:1px solid var(--line-2)" />' +
         '</a><p class="adm-dim" style="margin:6px 0 0;font-size:11.5px">비공개 사진 · 관리자만 열람 (링크 10분 유효)</p>';
     } catch (err) {
       if (box.isConnected) box.innerHTML = '<span class="adm-dim">사진을 불러오지 못했습니다. (파일이 삭제되었거나 권한이 없습니다)</span>';
+    }
+  }
+  /* 서류 검토 대기 미리보기용 작은 썹네일 */
+  async function loadSignedPhotoInto(path, boxId, altText) {
+    const box = document.getElementById(boxId);
+    if (!box || !path) return;
+    try {
+      const src = await signPhotoUrl(path);
+      if (!box.isConnected) return;
+      box.innerHTML = '<a href="' + esc(src) + '" target="_blank" rel="noopener" title="사진 크게 보기">' +
+        '<img src="' + esc(src) + '" alt="' + esc(altText || '인증 서류 사진 (관리자 전용)') + '" /></a>';
+    } catch (err) {
+      if (box.isConnected) box.innerHTML = '<span class="adm-dim" style="font-size:11px">사진 없음</span>';
     }
   }
 
@@ -1595,8 +1675,11 @@ window.LNAdmin = (function () {
         '</div>' +
         '<span id="adm-verify-state">' + (r.m_verified ? '<span class="adm-st adm-done">✓ 인증 선생님</span>' : '<span class="adm-st adm-wait">미인증</span>') + '</span>' +
         '<button class="btn ' + (r.m_verified ? 'btn-ghost' : 'btn-primary') + ' btn-sm" type="button" data-admin-action="verify-toggle" data-id="' + esc(r.m_user_no) + '" data-next="' + (r.m_verified ? 'false' : 'true') + '">' +
-          (r.m_verified ? '인증 해제' : '인증 승인') + '</button>' +
+          (r.m_verified ? '인증 해제' : '✓ 인증 승인') + '</button>' +
       '</div>' +
+      (verifyQueueRow(r)
+        ? '<div class="adm-docq-note">서류 사진이 올라온 <b>검토 대기</b> 선생님입니다. 아래 <b>전공 인증 서류 사진</b>을 확인한 뒤 [✓ 인증 승인]을 누르면 공개 목록·추천에 배지가 표시됩니다.</div>'
+        : '') +
       '<div class="adm-manage-row">' +
         '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 복사하거나 <b>[문자 보내기]</b>로 바로 보내세요. (자동 발송 없음)</p></div>' +
         '<select class="input adm-select" id="adm-t-status" aria-label="선생님 상태">' +
@@ -1806,16 +1889,40 @@ window.LNAdmin = (function () {
       if (st) st.innerHTML = on ? '<span class="adm-st adm-done">✓ 인증 선생님</span>' : '<span class="adm-st adm-wait">미인증</span>';
       if (btn) {
         btn.dataset.next = on ? 'false' : 'true';
-        btn.textContent = on ? '인증 해제' : '인증 승인';
+        btn.textContent = on ? '인증 해제' : '✓ 인증 승인';
         btn.className = 'btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm';
       }
       toastAdmin(on ? '✓ 인증 선생님 배지를 부여했습니다.' : '인증 배지를 해제했습니다.');
-      (state.teacher.all || []).forEach((x) => { if (Number(x.m_user_no) === Number(id)) x.m_verified = on; });
+      (state.teacher.all || []).forEach((x) => {
+        if (Number(x.m_user_no) === Number(id)) {
+          x.m_verified = on;
+          x.m_verify_status = on ? 'approved' : 'rejected';
+        }
+      });
       loadTeachers();
+      paintCounts();
     } catch (err) {
       toastAdmin(err.message || '저장하지 못했습니다.');
     } finally {
       if (btn) btn.disabled = false;
+    }
+  }
+
+  /* 목록·서류 검토 대기에서 [✓ 인증 승인] 원클릭 */
+  async function approveVerifyDoc(id, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = '승인 중…'; }
+    try {
+      await apiRpc('ln_admin_verify', { p_teacher_no: Number(id), p_approve: true });
+      (state.teacher.all || []).forEach((x) => {
+        if (Number(x.m_user_no) === Number(id)) { x.m_verified = true; x.m_verify_status = 'approved'; }
+      });
+      toastAdmin('✓ 인증 승인 — 공개 목록·추천에 인증 배지가 표시됩니다.');
+      if (state.teacher.open === Number(id)) openTeacher(id, { scroll: false });
+      applyTeacherFilters();
+      paintCounts();
+    } catch (err) {
+      toastAdmin(err.message || '승인하지 못했습니다.');
+      if (btn) { btn.disabled = false; btn.textContent = '✓ 인증 승인'; }
     }
   }
 
@@ -3042,6 +3149,187 @@ window.LNAdmin = (function () {
     } finally { if (btn) btn.disabled = false; }
   }
 
+  /* ================= 월 매출 (2026-12-06) =================
+     성사된 매칭 1건 = 매출 1건.
+       · 총 레슨비 = 첫 달 레슨비(monthly_fee) 합계
+       · 레슨나라 입금액 = fee_remaining(선생님 → 레슨나라) 합계
+       · 입금 완료 = fee_settled_at 있음 / 정산 대기 = 그 밖
+     월 귀속은 DB(ln_admin_sales_month)에서 정산 완료일(없으면 매칭 확정일)로 정합니다. */
+  function kstNowMonth() {
+    const t = kstToday();
+    return { year: t.y, month: t.m };
+  }
+  function monthKey(y, m) { return y + '-' + ('0' + m).slice(-2); }
+  function monthLabel(y, m) { return y + '년 ' + m + '월'; }
+  function shiftMonth(y, m, delta) {
+    const d = new Date(y, m - 1 + delta, 1);
+    return { year: d.getFullYear(), month: d.getMonth() + 1 };
+  }
+  function monthOptionsHtml(sel) {
+    const now = kstNowMonth();
+    const out = [];
+    let y = now.year, m = now.month;
+    for (let i = 0; i < 24; i++) {
+      out.push(optionHtml(monthKey(y, m), monthLabel(y, m), sel));
+      const prev = shiftMonth(y, m, -1);
+      y = prev.year; m = prev.month;
+    }
+    /* 자료가 있는 달이 더 앞서 있어도 고를 수 있게 */
+    const extra = shiftMonth(now.year, now.month, 1);
+    if (monthKey(extra.year, extra.month) === sel) out.unshift(optionHtml(monthKey(extra.year, extra.month), monthLabel(extra.year, extra.month), sel));
+    if (!out.some((x) => x.indexOf('value="' + sel + '"') >= 0)) {
+      out.push(optionHtml(sel, monthLabel(Number(sel.slice(0, 4)), Number(sel.slice(5, 7))), sel));
+    }
+    return out.join('');
+  }
+  function salesIfNeeded() {
+    if (!state.sales) {
+      const now = kstNowMonth();
+      state.sales = { year: now.year, month: now.month, includeExcluded: false, data: null, loading: false, error: '' };
+    }
+    return state.sales;
+  }
+  function money(v) { const n = Number(v || 0); return num(n) + '원'; }
+  function salesRegion(addr) {
+    const toks = String(addr || '').trim().split(/\s+/);
+    for (let i = 0; i < toks.length; i++) {
+      if (/(시|군|구)$/.test(toks[i]) && toks[i].length <= 8) return toks[i];
+    }
+    return toks[0] || '';
+  }
+  function salesInstrument(r) {
+    const names = API.parseNames(r.etc_data);
+    return names.subject_name1 || API.instrumentLabel(r.subject_1, r.subject_kind_1) || '과목 미기재';
+  }
+
+  function salesPanel() {
+    const s = salesIfNeeded();
+    return '<div class="adm-filter-card">' +
+      '<div class="adm-sales-nav">' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="sales-prev" aria-label="이전 달">‹ 이전 달</button>' +
+        '<select class="input adm-select adm-sales-monthsel" id="adm-sales-month" aria-label="조회 월">' + monthOptionsHtml(monthKey(s.year, s.month)) + '</select>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="sales-next" aria-label="다음 달">다음 달 ›</button>' +
+        '<label class="adm-check"><input type="checkbox" id="adm-sales-incl"' + (s.includeExcluded ? ' checked' : '') + ' /> <span>제외한 건도 보기</span></label>' +
+        '<button class="btn btn-soft btn-sm" type="button" data-admin-action="sales-refresh">↻ 새로고침</button>' +
+      '</div>' +
+      '<p class="adm-fhint" style="margin:8px 0 0">정산 완료일(아직 입금 전이면 매칭 확정일) 기준 월별 매출입니다. 레슨 신청·매칭 데이터는 지우지 않고, [×] 는 이 달 매출 집계에서만 뺍니다.</p>' +
+    '</div>' +
+      '<div class="adm-summary adm-sales-sum" id="adm-sales-sum">' +
+        salesCard('총 레슨비', 'tuition', '성사된 레슨의 첫 달 레슨비 합계') +
+        salesCard('레슨나라 입금액', 'net', '수수료 − 12월 학부모 지원금') +
+        salesCard('입금 완료', 'settled', '정산까지 끝난 건') +
+        salesCard('정산 대기', 'pending', '성사 후 정산 전') +
+      '</div>' +
+      '<p class="adm-note">성사 <b id="adm-sales-count">–</b>건 <span class="adm-dim" id="adm-sales-sub"></span></p>' +
+      '<div class="adm-list" id="adm-sales-list"><div class="list-loading">불러오는 중…</div></div>';
+  }
+  function salesCard(label, key, hint) {
+    return '<div class="adm-card"><span class="adm-card-label">' + esc(label) + '</span>' +
+      '<b class="adm-card-value" id="adm-sales-' + key + '">–</b>' +
+      '<span class="adm-card-hint" id="adm-sales-' + key + '-hint">' + esc(hint) + '</span></div>';
+  }
+
+  async function loadSales(force) {
+    const s = salesIfNeeded();
+    const list = document.getElementById('adm-sales-list');
+    if (!list) return;
+    if (s.data && !force) { paintSales(); return; }
+    s.loading = true;
+    s.error = '';
+    list.innerHTML = '<div class="list-loading">불러오는 중…</div>';
+    try {
+      const out = await apiRpc('ln_admin_sales_month', {
+        p_year: s.year, p_month: s.month, p_include_excluded: !!s.includeExcluded,
+      });
+      s.data = out || null;
+      if (s.data && s.data.year && s.data.month) { s.year = Number(s.data.year); s.month = Number(s.data.month); }
+      paintSales();
+    } catch (err) {
+      list.innerHTML = '<div class="adm-empty">' + esc(err.message || '매출을 불러오지 못했습니다.') + '</div>';
+    } finally { s.loading = false; }
+  }
+
+  function paintSales() {
+    const s = salesIfNeeded();
+    const list = document.getElementById('adm-sales-list');
+    if (!list) return;
+    const msel = document.getElementById('adm-sales-month');
+    if (msel) {
+      const k = monthKey(s.year, s.month);
+      if ([].slice.call(msel.options).every(function (o) { return o.value !== k; })) {
+        msel.innerHTML = monthOptionsHtml(k);
+      }
+      msel.value = k;
+    }
+    const d = s.data || {};
+    const t = d.totals || {};
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('adm-sales-tuition', money(t.tuition_sum));
+    set('adm-sales-tuition-hint', '성사 ' + num(t.lesson_count) + '건 · 첫 달 레슨비 합계');
+    set('adm-sales-net', money(t.net_sum));
+    set('adm-sales-net-hint', '선생님 → 레슨나라 입금 합계');
+    set('adm-sales-settled', num(t.settled_count) + '건');
+    set('adm-sales-settled-hint', money(t.settled_amount) + ' 입금');
+    set('adm-sales-pending', num(t.pending_count) + '건');
+    set('adm-sales-pending-hint', money(t.pending_amount) + ' 정산 전');
+    const cnt = document.getElementById('adm-sales-count');
+    if (cnt) cnt.textContent = num(t.lesson_count);
+    const sub = document.getElementById('adm-sales-sub');
+    if (sub) {
+      const bits = [];
+      if (s.includeExcluded) bits.push('표시 ' + num((d.rows || []).length) + '건(제외 포함)');
+      if (t.uncalculated_count) bits.push('정산 계산 전 ' + num(t.uncalculated_count) + '건');
+      if (t.excluded_count) bits.push('집계 제외 ' + num(t.excluded_count) + '건');
+      sub.textContent = bits.length ? '· ' + bits.join(' · ') : '';
+    }
+    const rows = d.rows || [];
+    if (!rows.length) {
+      list.innerHTML = '<div class="adm-empty">이 달 매출로 잡히는 성사 건이 없습니다.' +
+        (s.includeExcluded ? '' : ' (제외한 건은 ‘제외한 건도 보기’로 확인할 수 있습니다.)') + '</div>';
+      return;
+    }
+    list.innerHTML = '<div class="adm-row adm-row-head adm-row-sales">' +
+        '<span>신청번호</span><span>학부모 · 지역</span><span>악기</span><span>선생님</span>' +
+        '<span>총 레슨비</span><span>레슨나라 입금액</span><span>정산 상태</span><span>제외</span>' +
+      '</div>' + rows.map((r) => {
+      const status = r.excluded
+        ? '<span class="adm-st adm-mute">제외</span>' + (r.exclude_reason
+            ? '<span class="adm-dim" style="display:block;font-size:11px">' + esc(r.exclude_reason) + '</span>' : '')
+        : (r.settled
+          ? '<span class="adm-st adm-done">입금 완료</span><span class="adm-dim" style="display:block;font-size:11px">' + esc(r.settled_at || '') + '</span>'
+          : (r.calculated ? '<span class="adm-st adm-wait">정산 대기</span>' : '<span class="adm-st adm-mute">계산 전</span>'));
+      return '<div class="adm-row adm-row-sales' + (r.excluded ? ' is-excluded' : '') + '">' +
+        '<span class="adm-mono">#' + esc(r.lesson_no) + '</span>' +
+        '<span class="adm-cell2"><b>' + esc(dash(r.parent)) + '</b><span>' + esc(salesRegion(r.addr) || '-') + '</span></span>' +
+        '<span>' + esc(salesInstrument(r)) + '</span>' +
+        '<span>' + esc(dash(r.teacher_name)) + (r.teacher_no ? ' <span class="adm-dim" style="font-size:11px">#' + esc(r.teacher_no) + '</span>' : '') + '</span>' +
+        '<span class="adm-mono">' + money(r.tuition) + '</span>' +
+        '<span class="adm-mono"><b>' + money(r.net) + '</b></span>' +
+        '<span>' + status + '</span>' +
+        '<span class="adm-rowselcell">' + (r.excluded
+          ? '<button class="btn btn-ghost btn-sm adm-approve" type="button" data-admin-action="sales-restore" data-id="' + esc(r.candidate_id) + '" data-lesson="' + esc(r.lesson_no) + '">되살리기</button>'
+          : '<button class="btn btn-ghost btn-sm adm-approve adm-danger" type="button" data-admin-action="sales-exclude" data-id="' + esc(r.candidate_id) + '" data-lesson="' + esc(r.lesson_no) + '" aria-label="#' + esc(r.lesson_no) + ' 매출 집계에서 제외">× 제외</button>') +
+        '</span></div>';
+    }).join('');
+  }
+
+  async function setSalesExcluded(lessonNo, candidateId, exclude, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      await apiRpc('ln_admin_sales_exclude', {
+        p_lesson_no: Number(lessonNo),
+        p_candidate_id: candidateId ? Number(candidateId) : null,
+        p_exclude: !!exclude,
+        p_note: exclude ? '관리자 제외' : null,
+      });
+      toastAdmin(exclude ? '이 달 매출 집계에서 제외했습니다. (레슨 신청은 그대로)' : '매출 집계에 다시 넣었습니다.');
+      await loadSales(true);
+    } catch (err) {
+      toastAdmin(err.message || '적용하지 못했습니다.');
+      if (btn) btn.disabled = false;
+    }
+  }
+
   /* ---------- events ---------- */
   function current(kind) { return state[kind]; }
 
@@ -3162,6 +3450,19 @@ window.LNAdmin = (function () {
       applyTeacherFilters(true);
       return;
     }
+    if (el.id === 'adm-sales-month') {
+      const s = salesIfNeeded();
+      const bits = String(el.value || '').split('-');
+      if (bits.length === 2) { s.year = Number(bits[0]); s.month = Number(bits[1]); s.data = null; loadSales(true); }
+      return;
+    }
+    if (el.id === 'adm-sales-incl') {
+      const s = salesIfNeeded();
+      s.includeExcluded = !!el.checked;
+      s.data = null;
+      loadSales(true);
+      return;
+    }
     if (el.dataset && el.dataset.adminAction === 'status-set') {
       const id = el.dataset.id;
       const val = el.value;
@@ -3265,6 +3566,43 @@ window.LNAdmin = (function () {
         if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
         break;
       }
+      /* 상단 ‘서류 검토 대기’ 카드 → 선생님 관리 탭에서 전공 인증 ‘검토 대기’만 */
+      case 'tab-verify-queue': {
+        const keep = state.teacher.all;
+        state.teacher = blankTeacher(keep);
+        state.teacher.verified = 'queue';
+        switchTab('teachers');
+        const box = document.getElementById('adm-verify-queue');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        break;
+      }
+      /* ‘검토 대기’ 안내바의 전체 보기 → 인증 필터만 해제 */
+      case 'adm-teacher-clearbar': {
+        state.teacher.verified = '';
+        const sel = document.getElementById('adm-t-verified');
+        if (sel) sel.value = '';
+        applyTeacherFilters(true);
+        break;
+      }
+      case 'verify-approve': approveVerifyDoc(el.dataset.id, el); break;
+      /* ── 월 매출 ── */
+      case 'sales-prev': {
+        const s = salesIfNeeded();
+        const p = shiftMonth(s.year, s.month, -1);
+        s.year = p.year; s.month = p.month; s.data = null;
+        loadSales(true);
+        break;
+      }
+      case 'sales-next': {
+        const s = salesIfNeeded();
+        const p = shiftMonth(s.year, s.month, 1);
+        s.year = p.year; s.month = p.month; s.data = null;
+        loadSales(true);
+        break;
+      }
+      case 'sales-refresh': loadSales(true); toastAdmin('매출을 새로 불러왔습니다.'); break;
+      case 'sales-exclude': setSalesExcluded(el.dataset.lesson, el.dataset.id, true, el); break;
+      case 'sales-restore': setSalesExcluded(el.dataset.lesson, el.dataset.id, false, el); break;
       /* 활성 필터 안내의 ‘전체 보기’ → 상태 필터만 해제 */
       case 'adm-lesson-clearbar': {
         state.lesson.status = '';
