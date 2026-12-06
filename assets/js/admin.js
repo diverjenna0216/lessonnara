@@ -13,11 +13,15 @@ window.LNAdmin = (function () {
   const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '예치금 대기', '방문상담 예정', '첫수업/정산대기', '완료'];
   /* 단계 값(DB)은 그대로 두고 화면 표기만 ‘방문상담 예치금’으로 통일한다 */
   const stageText = (s) => (s === '예치금 대기' ? '방문상담 예치금 대기' : s);
-  const STATUS = STAGES;
+  /* 파이프라인 순서(STAGES)와 별개로, 목록·상세에서 고를 수 있는 상태에는 ‘취소’를 더한다.
+     (매칭 자동 전환의 ‘다음 단계’는 STAGES 순서만 쓰므로 취소가 끼어들지 않는다) */
+  const CANCEL = '취소';
+  const STATUS = STAGES.concat([CANCEL]);
   const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_school_grade,m_grade_base_year,m_photo_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo';
   const STATUS_CLASS = {
     '신규문의': 'wait', '상담완료': 'ing', '선생님 응답대기': 'ing', '학부모 선택대기': 'ing',
     '예치금 대기': 'hold', '방문상담 예정': 'hold', '첫수업/정산대기': 'done', '완료': 'done',
+    '취소': 'cancel',
   };
 
   const esc = (s) => String(s == null ? '' : s)
@@ -92,6 +96,20 @@ window.LNAdmin = (function () {
   function clearSession() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
   let session = readSession();
 
+  /* ---------- 로그인 아이디 저장 ----------
+     ‘아이디 저장’을 체크한 경우에만 관리자 이메일을 브라우저에 남긴다.
+     비밀번호는 어떤 경우에도 저장하지 않는다. */
+  const SAVED_ID_KEY = 'ln_admin_saved_email_v1';
+  function savedEmail() {
+    try { return String(localStorage.getItem(SAVED_ID_KEY) || ''); } catch (e) { return ''; }
+  }
+  function setSavedEmail(v) {
+    try {
+      if (v) localStorage.setItem(SAVED_ID_KEY, String(v));
+      else localStorage.removeItem(SAVED_ID_KEY);
+    } catch (e) { /* 사생활 보호 모드 등 저장이 막힌 경우에도 로그인은 그대로 진행 */ }
+  }
+
   const blankLesson = () => ({ q: '', status: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', page: 1, all: null, rows: [], total: 0, open: null, row: null, comments: null, loading: false });
   const blankTeacher = (all) => ({ q: '', status: '', verified: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', dong: '', includeBroad: false, career: '', edu: '', target: '', page: 1, all: all || null, rows: [], total: 0, open: null, loading: false });
 
@@ -104,6 +122,7 @@ window.LNAdmin = (function () {
     cal: null,
     pwd: false,
     error: '',
+    loginEmail: '', /* 로그인 실패 후 다시 그릴 때 방금 입력한 아이디 유지 */
   };
   /* 비활성(미공개) 선생님 수 — 서버 실제 카운트로 안내 문구를 채운다 */
   let inactiveCount = null;
@@ -526,6 +545,12 @@ window.LNAdmin = (function () {
   function statusChip(s) {
     return '<span class="adm-st adm-' + (STATUS_CLASS[s] || 'wait') + '">' + esc(stageText(s)) + '</span>';
   }
+  /* 레슨 목록 행에서 바로 쓰는 상태 변경 셀렉트 — 상세 화면과 같은 ln_admin_stage RPC 를 부른다 */
+  function inlineStatusSelect(cur, id) {
+    return '<select class="input adm-inline-status" data-admin-action="status-set" data-id="' + esc(id) + '" aria-label="진행 상태 바로 변경" title="진행 상태 바로 변경">' +
+      STATUS.map((st) => '<option value="' + esc(st) + '"' + (cur === st ? ' selected' : '') + '>' + esc(stageText(st)) + '</option>').join('') +
+      '</select>';
+  }
   function phoneLinks(phone) {
     if (!phone || phone === '-') return '<span class="adm-dim">-</span>';
     const tel = phone.replace(/[^0-9+]/g, '');
@@ -559,8 +584,9 @@ window.LNAdmin = (function () {
       root.innerHTML = loginHtml();
       const who = document.getElementById('adm-who');
       if (who) who.innerHTML = '';
-      const input = document.getElementById('adm-email');
-      if (input) setTimeout(() => input.focus({ preventScroll: true }), 80);
+      /* 저장된 아이디가 있으면 비밀번호칸부터 바로 입력하게 한다 */
+      const target = document.getElementById(savedEmail() ? 'adm-pw' : 'adm-email');
+      if (target) setTimeout(() => target.focus({ preventScroll: true }), 80);
       return;
     }
     root.innerHTML = dashboardHtml();
@@ -579,6 +605,7 @@ window.LNAdmin = (function () {
   }
 
   function loginHtml() {
+    const saved = savedEmail() || state.loginEmail || '';
     return '<div class="adm-login">' +
       '<div class="adm-login-card">' +
         '<span class="adm-badge">ADMIN</span>' +
@@ -587,7 +614,8 @@ window.LNAdmin = (function () {
         (state.error ? '<div class="adm-alert" role="alert">' + esc(state.error) + '</div>' : '') +
         '<form id="adm-login-form" autocomplete="on">' +
           '<label class="adm-label" for="adm-email">이메일</label>' +
-          '<input class="input" id="adm-email" name="email" type="email" autocomplete="username" placeholder="lesson_nara@naver.com" required />' +
+          '<input class="input" id="adm-email" name="email" type="email" autocomplete="username" placeholder="lesson_nara@naver.com" value="' + esc(saved) + '" required />' +
+          '<label class="adm-check adm-saveid"><input type="checkbox" id="adm-save-id"' + (savedEmail() ? ' checked' : '') + ' /> <span>아이디 저장</span></label>' +
           '<label class="adm-label" for="adm-pw">비밀번호</label>' +
           '<input class="input" id="adm-pw" name="password" type="password" autocomplete="current-password" placeholder="비밀번호" required />' +
           '<button class="btn btn-primary btn-block adm-login-btn" type="submit" id="adm-login-btn">로그인</button>' +
@@ -600,7 +628,7 @@ window.LNAdmin = (function () {
   function dashboardHtml() {
     return '<div class="adm-summary" id="adm-summary">' +
         summaryCard('레슨 신청', 'lesson', 't_bbs_type_formail 총 건수') +
-        summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청') +
+        summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청', null, 'tab-pending') +
         summaryCard('선생님', 'teacher', '공개 노출 선생님') +
         summaryCard('전체 회원', 'member', '가입 회원 전체') +
         summaryCard('오늘 방문자', 'visit', '누적 –명 · 어제 –명', 'adm-card-visit') +
@@ -616,10 +644,13 @@ window.LNAdmin = (function () {
       '<div id="adm-pwd"></div>';
   }
 
-  function summaryCard(label, key, hint, cls) {
-    return '<div class="adm-card' + (cls ? ' ' + cls : '') + '"><span class="adm-card-label">' + esc(label) + '</span>' +
+  function summaryCard(label, key, hint, cls, action) {
+    const inner = '<span class="adm-card-label">' + esc(label) + '</span>' +
       '<b class="adm-card-value" id="adm-count-' + key + '">–</b>' +
-      '<span class="adm-card-hint" id="adm-count-' + key + '-hint">' + esc(hint) + '</span></div>';
+      '<span class="adm-card-hint" id="adm-count-' + key + '-hint">' + esc(hint) + '</span>';
+    if (!action) return '<div class="adm-card' + (cls ? ' ' + cls : '') + '">' + inner + '</div>';
+    return '<button class="adm-card is-clickable' + (cls ? ' ' + cls : '') + '" type="button" data-admin-action="' + esc(action) + '" aria-label="' + esc(label + ' 건만 보기') + '">' + inner +
+      '<span class="adm-card-go" aria-hidden="true">대기 건만 보기 →</span></button>';
   }
   function tabBtn(key, label) {
     return '<button class="adm-tab" type="button" role="tab" data-admin-action="tab" data-tab="' + key + '" aria-selected="false">' + esc(label) + '</button>';
@@ -779,6 +810,7 @@ window.LNAdmin = (function () {
       '</div>' +
     '</div>' +
       '<p class="adm-note">조건에 맞는 레슨 신청 <b id="adm-lesson-total">–</b>건 <span id="adm-lesson-scope" class="adm-dim"></span></p>' +
+      '<div class="adm-activebar" id="adm-lesson-activebar"></div>' +
       '<div class="adm-list" id="adm-lesson-list"><div class="list-loading">불러오는 중…</div></div>' +
       '<div class="adm-pager" id="adm-lesson-pager"></div>' +
       '<div id="adm-lesson-detail"></div>';
@@ -854,6 +886,22 @@ window.LNAdmin = (function () {
     if (s.page > pages) s.page = pages;
     s.rows = rows.slice((s.page - 1) * PAGE, s.page * PAGE);
     paintLessons();
+    paintLessonActiveBar();
+  }
+
+  /* 지금 어떤 상태로 걸러 보고 있는지 한 줄로 보여 주고, ‘전체 보기’로 바로 빠져나오게 한다. */
+  function statusLabel(st) {
+    return st === '신규문의' ? '대기 중(신규문의)' : st === '숨김' ? '숨김' : stageText(st);
+  }
+  function paintLessonActiveBar() {
+    const box = document.getElementById('adm-lesson-activebar');
+    if (!box) return;
+    const s = state.lesson;
+    if (!s.status) { box.innerHTML = ''; box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<span class="adm-activebar-chip">' + esc(statusLabel(s.status)) + ' 상태만 보는 중</span>' +
+      '<span class="adm-dim">전체 ' + num((s.all || []).length) + '건 중 ' + num(s.total) + '건</span>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-lesson-clearbar">전체 보기</button>';
   }
 
   function paintLessons() {
@@ -867,17 +915,18 @@ window.LNAdmin = (function () {
     if (!s.rows.length) {
       list.innerHTML = '<div class="adm-empty">조건에 맞는 레슨 신청이 없습니다.</div>';
     } else {
-      list.innerHTML = '<div class="adm-row adm-row-head">' +
-          '<span>신청자</span><span>연락처</span><span>과목</span><span>지역</span><span>신청일</span><span>상태</span>' +
+      list.innerHTML = '<div class="adm-row adm-row-head adm-row-lesson">' +
+          '<span>신청자</span><span>연락처</span><span>과목</span><span>지역</span><span>신청일</span><span>상태</span><span class="adm-rowselcell-head">상태 변경</span>' +
         '</div>' + s.rows.map((r) => {
-        return '<button class="adm-row" type="button" data-admin-action="lesson-open" data-id="' + r.bd_idx + '">' +
+        return '<div class="adm-row adm-row-lesson" role="button" tabindex="0" data-admin-action="lesson-open" data-id="' + r.bd_idx + '">' +
           '<span class="adm-name">' + esc(dash(r.bd_writer)) + '</span>' +
           '<span class="adm-mono">' + esc(dash(r.bd_cell)) + '</span>' +
           '<span>' + esc(lessonSubject(r)) + '</span>' +
           '<span class="adm-addr">' + esc([r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ').slice(0, 26) || '-') + '</span>' +
           '<span class="adm-date">' + esc(dateOf(r.bd_reg_date)) + '</span>' +
           '<span>' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span> ' : '') + (r.bd_companion_yn ? '<span class="adm-st adm-ref">동반</span> ' : '') + (isSampleLesson(r) ? '<span class="adm-st adm-ref" title="공개 화면에는 표시되지 않는 예시 글입니다">샘플</span> ' : '') + statusChip(statusOf(r)) + '</span>' +
-        '</button>';
+          '<span class="adm-rowselcell">' + inlineStatusSelect(statusOf(r), r.bd_idx) + '</span>' +
+        '</div>';
       }).join('');
     }
     paintPager('lesson', s, () => loadLessons());
@@ -2932,6 +2981,10 @@ window.LNAdmin = (function () {
     e.preventDefault();
     const email = (form.querySelector('#adm-email').value || '').trim();
     const pw = form.querySelector('#adm-pw').value || '';
+    /* ‘아이디 저장’ 체크 시에만 이메일을 남긴다(비밀번호는 저장하지 않음) */
+    state.loginEmail = email;
+    const saveEl = form.querySelector('#adm-save-id');
+    setSavedEmail(saveEl && saveEl.checked ? email : '');
     const btn = form.querySelector('#adm-login-btn');
     if (btn) { btn.disabled = true; btn.textContent = '로그인 중…'; }
     state.error = '';
@@ -2970,6 +3023,14 @@ window.LNAdmin = (function () {
 
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.id === 'adm-save-id') {
+      if (!el.checked) setSavedEmail('');
+      else {
+        const em = ((document.getElementById('adm-email') || {}).value || '').trim();
+        if (em) setSavedEmail(em);
+      }
+      return;
+    }
     if (el.id === 'adm-settle-event' || el.id === 'adm-settle-rate') {
       readSettle(); paintSettle(); return;
     }
@@ -3028,17 +3089,25 @@ window.LNAdmin = (function () {
     if (el.dataset && el.dataset.adminAction === 'status-set') {
       const id = el.dataset.id;
       const val = el.value;
+      const prev = (state.lesson.all || []).find((x) => String(x.bd_idx) === String(id));
+      const before = prev ? statusOf(prev) : '';
       el.disabled = true;
       apiRpc('ln_admin_stage', { p_lesson_no: Number(id), p_stage: val }).then(() => {
-        const hint = document.getElementById('adm-status-hint');
+        const isDetail = el.id === 'adm-status-select';
+        const hint = isDetail ? document.getElementById('adm-status-hint') : null;
         if (hint) hint.textContent = '저장됨 · ' + new Date().toLocaleTimeString('ko-KR');
         toastAdmin('진행 단계를 "' + stageText(val) + '"(으)로 저장했습니다.');
         (state.lesson.all || []).forEach((x) => {
           if (String(x.bd_idx) === String(id)) { x.bd_stage = val; x.bd_etc = (val === '신규문의' ? '대기' : val === '완료' ? '연결완료' : '상담중'); }
         });
+        /* 목록에서 바꾼 경우, 같은 건의 상세 화면 셀렉트도 같은 값으로 맞춘다 */
+        const detailSel = document.getElementById('adm-status-select');
+        if (detailSel && !isDetail && detailSel.dataset.id === String(id)) detailSel.value = val;
         applyLessonFilters();
         paintCounts();
       }).catch((err) => {
+        /* 저장을 못 하면 셀렉트를 원래 값으로 되돌린다 */
+        if (before) el.value = before;
         toastAdmin(err.message || '단계를 저장하지 못했습니다.');
       }).finally(() => { el.disabled = false; });
     }
@@ -3062,6 +3131,8 @@ window.LNAdmin = (function () {
     else if (el.id === 'adm-teacher-q') { e.preventDefault(); state.teacher.q = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-t-dong') { e.preventDefault(); clearTimeout(dongTimer); state.teacher.dong = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-member-q') { e.preventDefault(); state.member.q = el.value; state.member.page = 1; switchTab('members'); }
+    /* 목록 행은 div + role=button 이라 키보드 Enter 로도 상세를 연다 */
+    else if (el.classList && el.classList.contains('adm-row') && el.dataset.adminAction) { e.preventDefault(); el.click(); }
   });
 
   document.addEventListener('click', (e) => {
@@ -3107,6 +3178,25 @@ window.LNAdmin = (function () {
         state.lesson = blankLesson();
         state.lesson.all = keep;
         switchTab('lessons');
+        break;
+      }
+      /* 상단 ‘대기 중’ 카드 → 레슨 신청 관리 탭에서 신규문의(대기) 건만 */
+      case 'tab-pending': {
+        const keep = state.lesson.all;
+        state.lesson = blankLesson();
+        state.lesson.all = keep;
+        state.lesson.status = '신규문의';
+        switchTab('lessons');
+        const bar = document.getElementById('adm-lesson-activebar');
+        if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        break;
+      }
+      /* 활성 필터 안내의 ‘전체 보기’ → 상태 필터만 해제 */
+      case 'adm-lesson-clearbar': {
+        state.lesson.status = '';
+        const sel = document.getElementById('adm-lesson-status');
+        if (sel) sel.value = '';
+        applyLessonFilters(true);
         break;
       }
       case 'adm-teacher-search': {
