@@ -10,9 +10,10 @@ window.LNAdmin = (function () {
   const API = window.LNApi;
   const KEY = 'ln_admin_session_v1';
   const PAGE = 20;
-  const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '예치금 대기', '방문상담 예정', '첫수업/정산대기', '완료'];
-  /* 단계 값(DB)은 그대로 두고 화면 표기만 ‘방문상담 예치금’으로 통일한다 */
-  const stageText = (s) => (s === '예치금 대기' ? '방문상담 예치금 대기' : s);
+  /* 2026-12-06: 방문상담 예치금 폐지 — 매칭 확정(연락처 연결)이 곧 ‘방문상담 예정’이라
+     ‘예치금 대기’ 단계를 파이프라인에서 뺐다. (기존 데이터 호환: 남아 있는 값은 ‘방문상담 예정’으로 표기) */
+  const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '방문상담 예정', '첫수업/정산대기', '완료'];
+  const stageText = (s) => (s === '예치금 대기' ? '방문상담 예정' : s);
   /* 파이프라인 순서(STAGES)와 별개로, 목록·상세에서 고를 수 있는 상태에는 ‘취소’를 더한다.
      (매칭 자동 전환의 ‘다음 단계’는 STAGES 순서만 쓰므로 취소가 끼어들지 않는다) */
   const CANCEL = '취소';
@@ -20,7 +21,7 @@ window.LNAdmin = (function () {
   const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_school_grade,m_grade_base_year,m_photo_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo';
   const STATUS_CLASS = {
     '신규문의': 'wait', '상담완료': 'ing', '선생님 응답대기': 'ing', '학부모 선택대기': 'ing',
-    '예치금 대기': 'hold', '방문상담 예정': 'hold', '첫수업/정산대기': 'done', '완료': 'done',
+    '방문상담 예정': 'hold', '첫수업/정산대기': 'done', '완료': 'done',
     '취소': 'cancel',
   };
 
@@ -1366,7 +1367,7 @@ window.LNAdmin = (function () {
     if (!rows.length) { box.innerHTML = ''; return; }
     box.innerHTML = '<details class="adm-verify-req card">' +
       '<summary><b>✓ 인증 요청 카톡 문구 복사</b> <span class="adm-st adm-wait">미인증 ' + num(rows.length) + '명</span>' +
-        '<span class="adm-dim">— 선생님 이름·본인 전용 링크가 자동으로 채워집니다 (자동 발송 없음 · 복사만)</span></summary>' +
+        '<span class="adm-dim">— 선생님 이름·본인 전용 링크가 자동으로 채워집니다 (자동 발송 없음 · 복사·문자만)</span></summary>' +
       '<div class="adm-verify-req-body">' +
         '<p class="adm-dim" style="margin:8px 0 4px;font-size:12px">목록의 검색·필터가 그대로 적용됩니다. [전공 인증 → 미인증]이나 이름 검색으로 좁혀서 한 분씩 보내 주세요.</p>' +
         rows.slice(0, 30).map((r) => '<div class="adm-verify-req-row">' +
@@ -1374,6 +1375,7 @@ window.LNAdmin = (function () {
             (birthLine(birthOf(r)) ? ' <span class="adm-birth">' + esc(birthLine(birthOf(r))) + '</span>' : '') + '</span>' +
           '<span class="adm-dim">' + esc(teacherSubject(r)) + '</span>' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-verify-copy" data-id="' + esc(r.m_user_no) + '">인증 요청 카톡 복사</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-verify-sms" data-id="' + esc(r.m_user_no) + '">문자</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-open" data-id="' + esc(r.m_user_no) + '">상세</button>' +
         '</div>').join('') +
         (rows.length > 30 ? '<p class="adm-dim" style="margin:8px 0 0;font-size:12px">목록이 많아 30명까지만 보입니다. 검색어나 필터로 좁혀 주세요.</p>' : '') +
@@ -1560,7 +1562,7 @@ window.LNAdmin = (function () {
     btn.classList.toggle('active', i < 0);
   }
 
-  function teacherDetailHtml(r) {
+  function teacherDetailHtml(r, prof) {
     const phone = phoneOf(r, ['m_cell_1', 'm_cell_2', 'm_cell_3']);
     const addr = [r.m_addr_1, r.m_addr_2].filter(Boolean).join(' ');
     const area = [r.m_sido_1, r.m_sigungu_1].filter(Boolean).join(' ');
@@ -1590,13 +1592,32 @@ window.LNAdmin = (function () {
           (r.m_verified ? '인증 해제' : '인증 승인') + '</button>' +
       '</div>' +
       '<div class="adm-manage-row">' +
-        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. 복사해서 카카오톡으로 직접 보내 주세요. (자동 발송 없음)</p></div>' +
+        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 복사하거나 <b>[문자 보내기]</b>로 바로 보내세요. (자동 발송 없음)</p></div>' +
         '<select class="input adm-select" id="adm-t-status" aria-label="선생님 상태">' +
           ['활성', '미확인', '휴식', '비활성', '탈퇴요청'].map((st) => '<option value="' + st + '"' + ((r.m_status || '활성') === st ? ' selected' : '') + '>' + st + '</option>').join('') +
         '</select>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="teacher-status-set" data-id="' + esc(r.m_user_no) + '">상태 저장</button>' +
-        '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-link" data-id="' + esc(r.m_user_no) + '">현행화 링크 복사</button>' +
         '<button class="btn ' + (r.m_verified ? 'btn-ghost' : 'btn-soft') + ' btn-sm" type="button" data-admin-action="teacher-verify-copy" data-id="' + esc(r.m_user_no) + '"' + (r.m_verified ? ' title="이미 인증된 선생님입니다"' : '') + '>인증 요청 카톡 복사</button>' +
+        (prof && prof.token
+          ? smsButton(prof.phone || phone, verifyRequestText(prof), '인증 요청 문자', 'btn-soft')
+          : '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-verify-sms" data-id="' + esc(r.m_user_no) + '">인증 요청 문자</button>') +
+      '</div>' +
+      '<div class="adm-pf-block">' +
+        '<b>현행화 문구 2종</b>' +
+        '<div class="adm-pf-line">' +
+          '<span class="adm-pf-label">기본 안내형</span>' +
+          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-copy" data-kind="basic" data-id="' + esc(r.m_user_no) + '">문구 복사</button>' +
+          (prof && prof.token
+            ? smsButton(prof.phone || phone, profileUpdateText(prof, 'basic'), '문자 보내기')
+            : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-profile-sms" data-kind="basic" data-id="' + esc(r.m_user_no) + '">문자 보내기</button>') +
+        '</div>' +
+        '<div class="adm-pf-line">' +
+          '<span class="adm-pf-label">12월 개편·인증 혜택 강조형</span>' +
+          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-copy" data-kind="dec" data-id="' + esc(r.m_user_no) + '">문구 복사</button>' +
+          (prof && prof.token
+            ? smsButton(prof.phone || phone, profileUpdateText(prof, 'dec'), '문자 보내기')
+            : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-profile-sms" data-kind="dec" data-id="' + esc(r.m_user_no) + '">문자 보내기</button>') +
+        '</div>' +
       '</div>' +
       '<dl class="adm-fields">' +
         field('실명', esc(dash(r.m_name))) +
@@ -1666,10 +1687,15 @@ window.LNAdmin = (function () {
     state.teacher.open = Number(id);
     box.innerHTML = '<div class="list-loading">선생님 상세를 불러오는 중…</div>';
     try {
-      const res = await apiGet('t_member', ['select=' + MEMBER_DETAIL_SELECT, 'm_user_no=eq.' + encodeURIComponent(id), 'limit=1']);
+      const got = await Promise.all([
+        apiGet('t_member', ['select=' + MEMBER_DETAIL_SELECT, 'm_user_no=eq.' + encodeURIComponent(id), 'limit=1']),
+        ensureProfileToken(id).catch(() => null),
+      ]);
+      const res = got[0];
+      const prof = got[1];
       const row = res.rows[0];
       if (!row) throw new Error('해당 선생님을 찾을 수 없습니다.');
-      box.innerHTML = teacherDetailHtml(row);
+      box.innerHTML = teacherDetailHtml(row, prof);
       loadTeacherPhoto(row.m_photo_path);
       loadTeacherPhoto(row.m_verify_photo_path, 'adm-verify-photo', '인증 서류 사진 (관리자 전용)');
       if (!opt || opt.scroll !== false) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1935,7 +1961,8 @@ window.LNAdmin = (function () {
   }
 
   /* =========================================================
-     2026-12-05 · 매칭 후보 추천 / 응답·방문상담 예치금 링크 / 설정
+     2026-12-05 · 매칭 후보 추천 / 응답 링크 / 설정
+     2026-12-06 · 방문상담 예치금 폐지(매칭 확정 = 연락처 연결) / 문구별 [문자 보내기]
      - 링크는 여기서 만들고 '복사'만 합니다. 자동 발송은 하지 않습니다.
      ========================================================= */
   let matchState = { lesson: null, st: null, rec: null };
@@ -1959,6 +1986,34 @@ window.LNAdmin = (function () {
     } else fallbackCopy(text, done);
   }
 
+  /* ---------- 문자 보내기(sms:) 링크 ----------
+     제이 님이 iPhone 을 쓰므로 iOS·안드로이드 공통 형식 `sms:{숫자만}?&body={본문}` 을 쓴는다.
+     수신자 번호가 비어 있으면 링크를 만들지 않고 토스트로 안내한다. */
+  function smsDigits(phone) { return String(phone == null ? '' : phone).replace(/[^0-9]/g, ''); }
+  function smsHref(phone, body) {
+    const d = smsDigits(phone);
+    if (!d) return '';
+    return 'sms:' + d + '?&body=' + encodeURIComponent(String(body || ''));
+  }
+  function smsButton(phone, body, label, cls) {
+    const href = smsHref(phone, body);
+    const klass = 'btn ' + (cls || 'btn-ghost') + ' btn-sm adm-sms';
+    if (!href) {
+      return '<button class="' + klass + '" type="button" disabled title="수신자 전화번호가 없습니다">' + (label || '문자 보내기') + '</button>';
+    }
+    return '<a class="' + klass + '" href="' + esc(href) + '">' + (label || '문자 보내기') + '</a>';
+  }
+  /* 토큰처럼 먼저 읽어와야 본문이 완성되는 문구용 — 클릭 핸들러에서 호출한다 */
+  function openSms(phone, body, label) {
+    const href = smsHref(phone, body);
+    if (!href) {
+      toastAdmin((label || '수신자') + ' 전화번호가 없어 문자를 열 수 없습니다. 선생님 상세의 휴대폰 번호를 확인해 주세요.');
+      return false;
+    }
+    window.location.href = href;
+    return true;
+  }
+
   function subjText(s, k) { return API.instrumentLabel(s, k) || API.subjectLabel(s) || '과목 미기재'; }
   function gradeText(code) { return API.label(API.SCHOLARSHIP, code) || ''; }
   function cntText(n) { return API.label(API.LESSON_CNT, n) || ''; }
@@ -1967,10 +2022,10 @@ window.LNAdmin = (function () {
     const st = stage || '신규문의';
     return '<span class="adm-st adm-' + (STATUS_CLASS[st] || 'wait') + '">' + esc(st) + '</span>';
   }
-  function depositChip(v) {
-    const map = { none: ['adm-wait', '방문상담 예치금 전'], '요청': ['adm-ing', '입금 확인 요청'], '입금확인': ['adm-done', '입금 확인'], '환불': ['adm-hold', '환불'], '몰수': ['adm-hold', '몰수'] };
-    const m = map[v] || map.none;
-    return '<span class="adm-st ' + m[0] + '">' + m[1] + '</span>';
+  /* 2026-12-06: 방문상담 예치금 폐지 — depositChip() 대신 매칭 확정 표시만 남긴다.
+     DB의 deposit_status '입금확인'은 기존 데이터 호환을 위해 ‘매칭 확정·연락처 공개’ 표시로 계속 쓴다. */
+  function matchedChip(v) {
+    return v === '입금확인' ? '<span class="adm-st adm-done">매칭 확정 · 연락처 공개</span>' : '';
   }
   function responseChip(v) {
     if (!v) return '<span class="adm-st adm-wait">응답 대기</span>';
@@ -1978,7 +2033,7 @@ window.LNAdmin = (function () {
     return '<span class="adm-st adm-hold">' + esc(v === '휴식' ? '레슨 휴식' : '이번엔 어려움') + '</span>';
   }
 
-  /* 방문상담 예치금 확인 후 1단계(진행 가능/어려움) 응답 */
+  /* 매칭 확정 후 1단계(진행 가능/어려움) 응답 */
   function proceedChip(v) {
     if (v === '가능') return '<span class="adm-st adm-done">진행 가능(1단계)</span>';
     if (v === '어려움') return '<span class="adm-st adm-hold">진행 어려움(1단계)</span>';
@@ -2009,12 +2064,53 @@ window.LNAdmin = (function () {
     return lines.join('\n');
   }
 
-  function kakaoProfileText(t) {
-    /* 선생님 본인에게 가는 문구이므로 실명을 그대로 씁니다(마스킹 금지). */
-    return ['[레슨나라] ' + (t.name || t.masked) + ' 선생님, 프로필 현행화 부탁드립니다.',
-      '지금도 레슨 가능하신지, 레슨 가능 지역·요일이 바뀌었는지 확인해 주세요.',
-      '아래 링크에서 로그인 없이 바로 수정하실 수 있습니다.',
-      linkFor('profile-update', t.token)].join('\n');
+  /* ---------- 프로필 현행화 안내 문구 (2026-12-06 제이 님 요청 · 2종) ----------
+     두 문구 모두 {선생님실명}·{개별 profile-update 링크}를 채워 넣는다. (선생님 본인에게 가는 문구이므로 실명 사용) */
+  const PROFILE_TEXT_BASIC = [
+    '안녕하세요, {name} 선생님! 레슨나라입니다 :)',
+    '',
+    '이번에 레슨나라 홈페이지를 새롭게 개편하면서, 기존에 등록해 주신 선생님들의 프로필을 최신 상태로 정리하고 있어요.',
+    '',
+    '요즘 레슨 가능하신 지역이나 요일, 변동된 경력이 있으시면 아래 링크에서 간단히 수정해 주시겠어요?',
+    '프로필을 업데이트해 두시면 새 레슨 문의가 들어올 때 우선적으로 매칭 안내를 드리고 있습니다.',
+    '',
+    '▶ 프로필 확인·수정하기',
+    '{link}',
+    '',
+    '편하신 시간에 한 번만 확인 부탁드려요. 감사합니다!',
+  ].join('\n');
+
+  const PROFILE_TEXT_DEC = [
+    '안녕하세요, {name} 선생님! 레슨나라입니다.',
+    '',
+    '홈페이지가 새롭게 바뀌면서 기존 선생님 프로필을 업데이트하고 있어요.',
+    '12월 안에 현재 레슨 가능 지역·요일과 학력 인증(재학/졸업증명서 등)을 마쳐주시면 신규 매칭 시 1순위 추천과 인증 선생님 배지를 바로 적용해 드리고 있습니다. (연결비·가입비 없음)',
+    '',
+    '1분이면 수정 가능하니 아래 링크에서 한 번만 확인해 주세요!',
+    '',
+    '▶ 내 프로필 업데이트하기',
+    '{link}',
+    '',
+    '궁금하신 점 있으시면 편하게 답장 주세요 :)',
+  ].join('\n');
+
+  function profileUpdateText(t, variant) {
+    const tpl = variant === 'dec' ? PROFILE_TEXT_DEC : PROFILE_TEXT_BASIC;
+    return tpl.replace('{name}', t.name || t.masked || '선생님').replace('{link}', linkFor('profile-update', t.token));
+  }
+
+  /* 인증 요청 카톡 문구 — 선생님 실명과 본인 전용 링크가 자동으로 채워진다. (자동 발송 없음, 복사·문자만) */
+  const VERIFY_REQUEST_TEXT = [
+    '{name} 선생님, 레슨나라에 등록해 주셔서 감사합니다 :)',
+    '',
+    '확실한 매칭을 위해 졸업증명서, 재학증명서 또는 학생증 사진 1장을 아래 링크에 업데이트해 주세요. (주민번호 등 민감한 정보는 가리셔도 되며, 전공 확인 후 `✓ 인증 선생님` 배지가 붙어 매칭 시 우선 추천됩니다.)',
+    '',
+    '▶ 서류 업로드 및 프로필 수정: {link}',
+  ].join('\n');
+
+  function verifyRequestText(t) {
+    return VERIFY_REQUEST_TEXT.replace('{name}', t.name || t.masked || '선생님')
+      .replace('{link}', linkFor('profile-update', t.token) + '&verify=1');
   }
 
   function parentSummaryText(c, st) {
@@ -2039,7 +2135,7 @@ window.LNAdmin = (function () {
     return lines.join('\n');
   }
 
-  /* 입금 확인 후: 선생님 본인에게 보내는 [학부모 연락처] 문구 — 실명 사용 */
+  /* 매칭 확정 후: 선생님 본인에게 보내는 [학부모 연락처] 문구 — 실명 사용 */
   function teacherContactText(c, st) {
     const l = st.lesson || {};
     const rows = [];
@@ -2058,14 +2154,13 @@ window.LNAdmin = (function () {
     }
     rows.push('');
     rows.push('최대한 빨리 안내드린 레슨생 번호로 연락하셔서 방문상담과 첫 수업 일정을 잡아주세요. 첫달 레슨비는 학부모님께 직접 받으셔서, 매칭 수수료를 레슨나라로 입금해주시면 됩니다.');
-    rows.push('(방문상담 예치금은 레슨이 성사되어질 경우, 전체 수수료에서 차감 후 계산되어집니다.)');
-    rows.push('상담 전화가 끝난 후 방문일정 입력 페이지에 날짜를 바로 입력해주셔야 추후 방문상담 예치금 반환이 문제없이 반환되어집니다.');
+    rows.push('상담 전화가 끝난 후 방문일정 입력 페이지에 방문상담·첫 수업 날짜를 바로 입력해주세요.');
     rows.push('');
     rows.push('방문일정 입력 페이지: ' + linkFor('respond', c.token));
     return rows.join('\n');
   }
 
-  /* 입금 확인 후: 학부모에게 보내는 [확정 선생님 연락처] 문구 — 연락처는 이때 공개 */
+  /* 매칭 확정 후: 학부모에게 보내는 [확정 선생님 연락처] 문구 — 연락처는 이때 공개 */
   function parentContactText(c, st) {
     const l = st.lesson || {};
     const rows = [];
@@ -2090,7 +2185,7 @@ window.LNAdmin = (function () {
     const l = st.lesson || {};
     return ['[레슨나라] ' + (c.name || c.masked) + ' 선생님, 방문상담·첫 수업 일정과 첫 달 레슨비를 입력해 주세요.',
       '- 레슨번호: #' + (l.no || '-') + ' · ' + subjText(l.subject_1, l.kind_1),
-      '아래 링크에서 로그인 없이 바로 입력하실 수 있습니다. 입력하시면 매칭 수수료와 방문상담 예치금 차감이 자동 계산됩니다.',
+      '아래 링크에서 로그인 없이 바로 입력하실 수 있습니다. 입력하시면 첫 달 매칭 수수료가 자동 계산됩니다.',
       linkFor('respond', c.token)].join('\n');
   }
 
@@ -2127,20 +2222,21 @@ window.LNAdmin = (function () {
     return {
       cid: c.id, fee: c.monthly_fee == null ? '' : String(c.monthly_fee),
       support: String(support), applied: support > 0,
-      rate: rate, base: base, deposit: Number((st.settings || {}).deposit_amount == null ? 20000 : (st.settings || {}).deposit_amount),
+      rate: rate, base: base,
       autoSupport: autoSupport, refEligible: !!c.ref_eligible, saved: saved,
     };
   }
 
+  /* 2026-12-06: 방문상담 예치금 차감을 없얬다. ‘성사 후 정산’ — 수수료에서 학부모 할인분만 뺀다.
+     (12월 학부모 지원금 -10,000/-20,000 과 친구 추천 40% 할인 계산은 그대로 유지) */
   function settleCompute(s) {
     const fee = Math.max(Number(s.fee || 0), 0);
     const support = s.applied ? Math.max(Number(s.support || 0), 0) : 0;
     const rate = Number(s.rate || 0);
-    const deposit = Number(s.deposit || 0);
     const total = Math.round(fee * rate / 100);
     const pays = Math.max(fee - support, 0);
-    const raw = total - deposit - support;
-    return { fee: fee, support: support, rate: rate, deposit: deposit, total: total, pays: pays, raw: raw, remain: Math.max(raw, 0) };
+    const raw = total - support;
+    return { fee: fee, support: support, rate: rate, total: total, pays: pays, raw: raw, remain: Math.max(raw, 0) };
   }
 
   function settleHtml(st) {
@@ -2149,7 +2245,7 @@ window.LNAdmin = (function () {
     if (!c) {
       return '<div class="adm-settle adm-settle-empty">' +
         '<b>정산 계산기</b>' +
-        '<p>선생님을 <b>최종 선택</b>하면 첫 달 레슨비·수수료·방문상담 예치금·12월 이벤트를 자동 계산하는 정산 계산기가 열립니다.</p>' +
+        '<p>선생님을 <b>매칭 확정</b>하면 첫 달 레슨비·수수료·12월 이벤트를 자동 계산하는 정산 계산기가 열립니다.</p>' +
       '</div>';
     }
     if (c.settled_at) {
@@ -2172,9 +2268,7 @@ window.LNAdmin = (function () {
       '<div class="adm-settle-head">' +
         '<div><b>정산 계산기</b> ' + (inDec ? '<span class="adm-st adm-ref">12월 이벤트 자동 적용</span>' : '') +
           (c.fee_ref_event ? ' <span class="adm-st adm-done">친구 추천 40%</span>' : '') + '</div>' +
-        '<p>확정 선생님 <b>' + esc(c.masked || c.name) + '</b> · ' + (c.deposit_status === '입금확인'
-          ? '<span class="adm-st adm-done">방문상담 예치금 입금 확인</span>'
-          : '<span class="adm-st ' + (c.deposit_status === 'none' ? 'adm-wait' : 'adm-ing') + '">' + esc({ none: '방문상담 예치금 전', '요청': '입금 확인 요청', '환불': '환불', '몰수': '몰수' }[c.deposit_status] || '방문상담 예치금') + '</span>') + '</p>' +
+        '<p>확정 선생님 <b>' + esc(c.masked || c.name) + '</b> ' + matchedChip(c.deposit_status) + '</p>' +
       '</div>' +
       '<div class="adm-settle-form">' +
         '<label class="adm-ef"><span>첫 달 레슨비 (원)</span><input class="input" id="adm-settle-fee" type="number" min="0" step="10000" placeholder="예: 200000" value="' + esc(s.fee) + '" /></label>' +
@@ -2214,16 +2308,15 @@ window.LNAdmin = (function () {
       '<div class="adm-settle-line"><span>학부모 → 선생님 입금액</span><b>' + num(k.pays) + '원</b></div>' +
       '<div class="adm-settle-sub">첫 달 레슨비 ' + num(k.fee) + '원' + (k.support > 0 ? ' − 12월 학부모 할인 ' + num(k.support) + '원' : '') + '</div>' +
       '<div class="adm-settle-line"><span>총 매칭 수수료 (' + k.rate + '%)</span><b>' + num(k.total) + '원</b></div>' +
-      '<div class="adm-settle-line"><span>− 방문상담 예치금 (학부모가 이미 입금)</span><b>−' + num(k.deposit) + '원</b></div>' +
       (k.support > 0 ? '<div class="adm-settle-line"><span>− 학부모 할인분 레슨나라 부담</span><b>−' + num(k.support) + '원</b></div>' : '') +
       '<div class="adm-settle-line adm-settle-total"><span>선생님 → 레슨나라 입금액</span><b>' + num(k.remain) + '원</b></div>' +
-      '<div class="adm-settle-sub">계산식: ' + num(k.total) + ' − ' + num(k.deposit) + (k.support > 0 ? ' − ' + num(k.support) : '') + ' = ' + num(k.remain) + '원</div>' +
-      (k.raw < 0 ? '<div class="adm-settle-warn">차감 합계가 수수료보다 ' + num(-k.raw) + '원 많아 잔액은 0원으로 처리됩니다. (음수 잔액은 청구하지 않습니다)</div>' : '') +
+      '<div class="adm-settle-sub">계산식: ' + num(k.total) + (k.support > 0 ? ' − ' + num(k.support) : '') + ' = ' + num(k.remain) + '원</div>' +
+      (k.raw < 0 ? '<div class="adm-settle-warn">학부모 할인분이 수수료보다 ' + num(-k.raw) + '원 많아 잔액은 0원으로 처리됩니다. (음수 잔액은 청구하지 않습니다)</div>' : '') +
       '<div class="adm-settle-sum"><b>검산 요약</b>' +
         '<div><span>학부모 실입금액 (선생님께)</span><b>' + num(k.pays) + '원</b></div>' +
         '<div><span>선생님 → 레슨나라 입금액</span><b>' + num(k.remain) + '원</b></div>' +
         '<div><span>선생님 최종 수령액 (수수료 정산 후)</span><b>' + num(Math.max(k.pays - k.remain, 0)) + '원</b></div>' +
-        '<div><span>레슨나라 실수입 (방문상담 예치금 포함)</span><b>' + num(k.deposit + k.remain) + '원</b></div>' +
+        '<div><span>레슨나라 실수입</span><b>' + num(k.remain) + '원</b></div>' +
       '</div>' +
       (k.support > 0 ? '<div class="adm-settle-warn2">12월 학부모 할인 ' + num(k.support) + '원은 학부모가 덜 내고 레슨나라가 수수료에서 부담하는 금액입니다. 위에서 <b>학부모 입금액 계산</b>과 <b>수수료 차감</b>에 각각 한 번씩만 반영되며, 같은 금액을 두 번 차감하지 않습니다.</div>' : '') +
     '</div>';
@@ -2271,40 +2364,34 @@ window.LNAdmin = (function () {
     const l = st.lesson || {};
     const cands = st.candidates || [];
     const head = '<div class="adm-next" id="adm-next">';
+    const parentPhone = l.cell || '';
     if (!sel) {
       const ready = cands.filter((c) => c.response === '가능')[0];
       return head + '<div class="adm-next-head"><b>지금 할 일</b><span class="adm-st adm-ing">' + esc(stageText(l.stage || '신규문의')) + '</span></div>' +
         '<p>' + (ready
-          ? '<b>' + esc(ready.name || ready.masked) + '</b> 선생님이 <b>수업 가능</b>으로 응답했습니다. 학부모님께 [학부모 전달용 요약]을 보낸 뒤 <b>[최종 선택]</b>을 눌러 주세요.'
+          ? '<b>' + esc(ready.name || ready.masked) + '</b> 선생님이 <b>수업 가능</b>으로 응답했습니다. 학부모님께 [학부모 전달용 요약]을 보낸 뒤 <b>[매칭 확정 · 연락처 연결]</b>을 눌러 주세요.'
           : (cands.length
-            ? '선생님 응답을 기다리는 중입니다. [카톡 문구+링크]를 복사해 전달하고, 응답이 오면 [최종 선택]을 눌러 주세요.'
+            ? '선생님 응답을 기다리는 중입니다. [카톡 문구+링크]를 복사해 전달하고, 응답이 오면 [매칭 확정 · 연락처 연결]을 눌러 주세요.'
             : '‘조건 맞는 선생님 추천’으로 후보를 고르고 [카톡 문구+링크]를 복사해 전달해 주세요.')) + '</p>' +
         (ready
           ? '<div class="adm-next-actions">' +
-              '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(ready.id) + '">최종 선택(확정)</button>' +
+              '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(ready.id) + '">매칭 확정 · 연락처 연결</button>' +
               '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(ready.id) + '">학부모 전달용 요약</button>' +
+              smsButton(parentPhone, parentSummaryText(ready, st), '요약 문자') +
               '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(ready.id) + '">선생님 카톡 문구+링크</button>' +
+              smsButton(ready.phone || ready.apply_phone, kakaoMatchText(ready, st), '섭외 문자') +
             '</div>'
           : '') +
         '</div>';
     }
-    const dep = sel.deposit_status || 'none';
-    if (dep !== '입금확인') {
-      const amt = Number((st.settings || {}).deposit_amount == null ? 20000 : (st.settings || {}).deposit_amount);
-      return head + '<div class="adm-next-head"><b>지금 할 일 · 학부모님 방문상담 예치금</b><span class="adm-st ' + (dep === '요청' ? 'adm-ing' : 'adm-wait') + '">' + esc(dep === '요청' ? '입금 확인 요청' : dep === '환불' ? '환불' : dep === '몰수' ? '몰수' : '방문상담 예치금 전') + '</span></div>' +
-        '<p>' + (dep === '환불'
-          ? '방문상담 예치금이 <b>환불</b> 처리된 상태입니다. 다시 진행하려면 학부모님께 방문상담 예치금 안내 링크를 다시 보내고, 입금이 확인되면 <b>[방문상담 예치금 입금 확인]</b>을 눌러 주세요.'
-          : dep === '몰수'
-            ? '방문상담 예치금이 <b>몰수</b> 처리된 상태입니다. 다시 진행하려면 <b>[방문상담 예치금 입금 확인]</b>을 다시 누르거나 신청 상세의 진행 상태를 확인해 주세요.'
-            : '<b>' + esc(sel.name || sel.masked) + '</b> 선생님으로 확정되었습니다. 학부모님께 방문상담 예치금 <b>' + num(amt) + '원</b> 안내 링크를 보내고, 입금이 확인되면 <b>[방문상담 예치금 입금 확인]</b>을 눌러 주세요.') + '</p>' +
-        (dep === '요청'
-          ? '<p class="adm-next-alert">학부모님이 [입금 확인 요청]을 보냈습니다' + (sel.deposit_depositor ? ' · 입금자명 <b>' + esc(sel.deposit_depositor) + '</b>' : '') +
-            (sel.deposit_memo ? ' · ' + esc(sel.deposit_memo) : '') + ' — 입금 내역을 확인하고 아래 버튼을 눌러 주세요.</p>'
-          : '') +
+    /* 기존 데이터 호환: 예전 화면에서 ‘최종 선택’만 되고 연락처가 열리지 않은 건은 여기서 한 번에 확정한다. */
+    if ((sel.deposit_status || 'none') !== '입금확인') {
+      return head + '<div class="adm-next-head"><b>지금 할 일 · 매칭 확정</b><span class="adm-st adm-ing">연락처 연결 전</span></div>' +
+        '<p><b>' + esc(sel.name || sel.masked) + '</b> 선생님이 최종 후보로 선택되어 있습니다. <b>[매칭 확정 · 연락처 연결]</b>을 누르면 진행 단계가 <b>방문상담 예정</b>으로 바뀌고 학부모님·선생님 양쪽 연락처가 바로 공개됩니다.</p>' +
         '<div class="adm-next-actions">' +
-          '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-deposit" data-id="' + esc(sel.id) + '">학부모님 방문상담 예치금 링크 복사</button>' +
-          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(sel.id) + '" data-kind="confirm">방문상담 예치금 입금 확인</button>' +
+          '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(sel.id) + '">매칭 확정 · 연락처 연결</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(sel.id) + '">선생님 카톡 문구+링크</button>' +
+          smsButton(sel.phone || sel.apply_phone, kakaoMatchText(sel, st), '섭외 문자') +
         '</div></div>';
     }
     if (sel.settled_at) {
@@ -2313,12 +2400,14 @@ window.LNAdmin = (function () {
           (sel.settle_note ? ' · 메모: ' + esc(sel.settle_note) : '') + '</p>' +
         '<div class="adm-next-actions">' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님 연락처 문구</button>' +
+          smsButton(sel.phone || sel.apply_phone, teacherContactText(sel, st), '문자') +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-parent-contact" data-id="' + esc(sel.id) + '">학부모 연락처 문구</button>' +
+          smsButton(parentPhone, parentContactText(sel, st), '문자') +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-settle-undo" data-id="' + esc(sel.id) + '">정산 완료 취소</button>' +
         '</div></div>';
     }
-    return head + '<div class="adm-next-head"><b>지금 할 일 · 연락처 전달 & 일정</b><span class="adm-st adm-done">방문상담 예치금 입금 확인</span> ' + proceedChip(sel.proceed) + '</div>' +
-      '<p>방문상담 예치금 입금이 확인되었습니다. 아래 문구를 복사해 <b>선생님·학부모님께 각각</b> 보내 주세요. 학부모님 연락처는 선생님이 링크에서 <b>진행 가능</b>을 누르면 열립니다.</p>' +
+    return head + '<div class="adm-next-head"><b>지금 할 일 · 연락처 전달 & 일정</b><span class="adm-st adm-done">매칭 확정 · 연락처 공개</span> ' + proceedChip(sel.proceed) + '</div>' +
+      '<p>매칭이 확정되어 학부모님·선생님 <b>양쪽 연락처가 공개</b>되었습니다. 아래 문구를 복사하거나 <b>[문자]</b>로 바로 보내 주세요. 학부모님 연락처는 선생님이 링크에서 <b>진행 가능</b>을 누르면 열립니다.</p>' +
       (sel.proceed === '어려움'
         ? '<p class="adm-next-alert">선생님이 <b>진행 어려움</b>으로 답했습니다' + (sel.decline_reason ? ' · 사유: ' + esc(sel.decline_reason) : '') +
           ' — 학부모님 연락처와 일정 입력이 닫혀 있습니다. 다른 선생님을 다시 선택하거나 선생님과 협의해 주세요.</p>'
@@ -2327,12 +2416,14 @@ window.LNAdmin = (function () {
           : '<p class="adm-dim">선생님이 링크 1단계에서 <b>진행 가능</b>을 누르면 학부모님 연락처가 열립니다.</p>')) +
       '<div class="adm-next-actions">' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님께 학부모 연락처 문구</button>' +
+        smsButton(sel.phone || sel.apply_phone, teacherContactText(sel, st), '문자', 'btn-soft') +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-parent-contact" data-id="' + esc(sel.id) + '">학부모님께 선생님 연락처 문구</button>' +
+        smsButton(parentPhone, parentContactText(sel, st), '문자', 'btn-soft') +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-report" data-id="' + esc(sel.id) + '">일정·정산 입력 링크</button>' +
+        smsButton(sel.phone || sel.apply_phone, reportLinkText(sel, st), '문자') +
         (sel.report_at
           ? '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-settle-done" data-id="' + esc(sel.id) + '">정산 완료 처리</button>'
           : '') +
-        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(sel.id) + '" data-kind="reset">방문상담 예치금 확인 취소</button>' +
       '</div>' +
       (sel.report_at
         ? '<p class="adm-dim">선생님 입력: 방문상담 ' + esc(sel.consult_date || '미정') + ' · 첫 수업 ' + esc(sel.first_lesson_date || '미정') + ' · 월 레슨비 ' + num(sel.monthly_fee) + '원</p>'
@@ -2399,12 +2490,12 @@ window.LNAdmin = (function () {
     const unregN = cands.filter((c) => c.registered === false).length;
     const head = '<div class="adm-match-head">' +
       '<div><b>매칭 후보 · 선생님 응답</b>' +
-        '<p>추천 → 응답 링크 복사(직접 전달) → 응답 확인 → 최종 선택 → 방문상담 예치금 확인 → 연락처 전달 → 일정·정산 순서로 진행합니다. ' +
-        '<span class="adm-dim">링크는 자동 발송되지 않습니다.</span></p>' +
+        '<p>추천 → 응답 링크 복사(직접 전달) → 응답 확인 → <b>매칭 확정(연락처 연결)</b> → 일정·정산 순서로 진행합니다. ' +
+        '<span class="adm-dim">매칭 확정과 동시에 양쪽 연락처가 공개됩니다. 링크·문구는 자동 발송되지 않습니다.</span></p>' +
         (webN ? '<p class="adm-match-sel"><span class="adm-st adm-web">웹 지원 ' + webN + '명</span> ' +
           (unregN ? '<span class="adm-st adm-wait">미등록 직접지원 ' + unregN + '명</span> ' : '') +
           '<span class="adm-dim">홈페이지 레슨 상세에서 바로 지원한 선생님입니다.</span></p>' : '') +
-        (sel ? '<p class="adm-match-sel">확정 선생님: <b>' + esc(sel.name) + '</b> ' + responseChip(sel.response) + ' ' + proceedChip(sel.proceed) + ' ' + depositChip(sel.deposit_status) +
+        (sel ? '<p class="adm-match-sel">확정 선생님: <b>' + esc(sel.name) + '</b> ' + responseChip(sel.response) + ' ' + proceedChip(sel.proceed) + ' ' + matchedChip(sel.deposit_status) +
           (sel.settled_at ? ' <span class="adm-st adm-done">정산 완료</span>' : '') + '</p>' : '') +
       '</div>' +
       '<div>' +
@@ -2441,18 +2532,15 @@ window.LNAdmin = (function () {
             ((c.avail_days || (unreg && c.apply_days)) ? ' ' + esc(c.avail_days || c.apply_days) : '') +
             ((web && c.apply_note) ? ' · ' + esc(c.apply_note) : '') +
             (c.decline_reason ? ' · 사유: ' + esc(c.decline_reason) : '') +
-            (c.deposit_status !== 'none' ? ' ' + depositChip(c.deposit_status) : '') + '</p>' +
+            (c.deposit_status === '입금확인' ? ' ' + matchedChip('입금확인') : '') + '</p>' +
         '</div>' +
         '<div class="adm-cand-actions">' +
           (unreg ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(c.id) + '">카톡 문구+링크</button>' +
+            smsButton(c.phone || c.apply_phone, kakaoMatchText(c, st), '문자') +
             '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-link" data-id="' + esc(c.id) + '">링크만</button>') +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(c.id) + '">학부모 전달용 요약</button>' +
-          (sel2 ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(c.id) + '">최종 선택</button>') +
-          (sel2 && c.deposit_status !== '입금확인' ? '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="confirm">입금 확인(연락처 공개)</button>' : '') +
-          (sel2 && c.deposit_status !== '입금확인' ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="refund">환불</button>' : '') +
-          (sel2 && c.deposit_status && c.deposit_status !== 'none' ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="reset">방문상담 예치금 확인 취소</button>' : '') +
-          (sel2 && c.deposit_status === '입금확인' ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-deposit" data-id="' + esc(c.id) + '" data-kind="forfeit">방문상담 예치금 몰수</button>' : '') +
-          (sel2 ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-deposit" data-id="' + esc(c.id) + '">학부모님 방문상담 예치금 링크</button>' : '') +
+          smsButton(l.cell, parentSummaryText(c, st), '요약 문자') +
+          (sel2 ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(c.id) + '">매칭 확정 · 연락처 연결</button>') +
           (c.report_at ? '<span class="adm-dim">일정 입력됨 · ' + esc(dateOf(c.report_at)) + '</span>' : '') +
         '</div>' +
       '</div>';
@@ -2555,7 +2643,7 @@ window.LNAdmin = (function () {
   async function selectTeacher(id, btn) {
     const c = candById(id);
     if (!c) return;
-    if (!window.confirm((c.name || c.masked) + ' 선생님으로 최종 선택할까요?\n선택하면 진행 단계가 ‘방문상담 예치금 대기’로 바뀝니다.')) return;
+    if (!window.confirm((c.name || c.masked) + ' 선생님으로 매칭을 확정할까요?\n확정하면 진행 단계가 ‘방문상담 예정’으로 바뀌고 학부모님·선생님 양쪽 연락처가 바로 공개됩니다.')) return;
     if (btn) btn.disabled = true;
     try {
       const r = await apiRpc('ln_admin_select_teacher', {
@@ -2563,48 +2651,15 @@ window.LNAdmin = (function () {
         p_teacher_no: c.teacher_no == null ? null : c.teacher_no,
         p_candidate_id: Number(c.id),
       });
-      toastAdmin('최종 선택했습니다. 아래 [학부모님 방문상담 예치금 링크 복사]로 학부모님께 방문상담 예치금을 안내해 주세요.');
+      toastAdmin('매칭을 확정했습니다. 아래 [선생님께 학부모 연락처 문구]·[학부모님께 선생님 연락처 문구]를 복사하거나 [문자]로 보내 주세요.');
       await loadMatch(matchState.lesson, true);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
-      if (lrow) { lrow.bd_stage = (r && r.stage) || '예치금 대기'; applyLessonFilters(); }
-      syncStageSelect((r && r.stage) || '예치금 대기');
+      if (lrow) { lrow.bd_stage = (r && r.stage) || '방문상담 예정'; applyLessonFilters(); }
+      syncStageSelect((r && r.stage) || '방문상담 예정');
       const box = document.getElementById('adm-match-recommend');
       if (box) box.innerHTML = '';
     } catch (err) {
-      toastAdmin(err.message || '선택하지 못했습니다.');
-    } finally { if (btn) btn.disabled = false; }
-  }
-
-  async function depositAction(id, kind, btn) {
-    const c = candById(id);
-    if (!c) return;
-    const label = { confirm: '방문상담 예치금 입금 확인', refund: '방문상담 예치금 환불', forfeit: '방문상담 예치금 몰수', reset: '방문상담 예치금 확인 취소(방문상담 예치금 대기로 되돌리기)' }[kind] || kind;
-    const warn = kind === 'confirm'
-      ? '\n확인하면 진행 단계가 ‘방문상담 예정’으로 바뀌고 선생님·학부모에게 서로의 연락처가 공개됩니다.'
-      : kind === 'reset' ? '\n입금 확인을 취소하고 ‘방문상담 예치금 대기’로 되돌립니다. 다시 [입금 확인]을 누를 수 있습니다.'
-      : kind === 'forfeit' ? '\n방문상담 예치금을 몰수하고 레슨을 ‘완료’로 마감합니다.' : '';
-    if (!window.confirm((c.name || c.masked) + ' 건을 ‘' + label + '’ 처리할까요?' + warn)) return;
-    if (btn) btn.disabled = true;
-    try {
-      const r = await apiRpc('ln_admin_deposit', {
-        p_lesson_no: matchState.lesson,
-        p_teacher_no: c.teacher_no == null ? null : c.teacher_no,
-        p_candidate_id: Number(c.id),
-        p_action: kind,
-      });
-      if (r && r.unchanged) {
-        toastAdmin('이미 방문상담 예치금 입금이 확인된 건입니다.');
-      } else if (kind === 'confirm') {
-        toastAdmin('방문상담 예치금 입금을 확인했습니다. 아래 [선생님께 학부모 연락처 문구]와 [학부모님께 선생님 연락처 문구]를 복사해 보내 주세요.');
-      } else {
-        toastAdmin(label + ' 처리했습니다.');
-      }
-      await loadMatch(matchState.lesson, true);
-      const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
-      if (lrow && r && r.stage) { lrow.bd_stage = r.stage; applyLessonFilters(); }
-      if (r && r.stage) syncStageSelect(r.stage);
-    } catch (err) {
-      toastAdmin(err.message || '처리하지 못했습니다.');
+      toastAdmin(err.message || '매칭을 확정하지 못했습니다.');
     } finally { if (btn) btn.disabled = false; }
   }
 
@@ -2836,20 +2891,14 @@ window.LNAdmin = (function () {
   }
 
   function settingsHtml(v) {
-    const amount = v.deposit_amount == null ? 20000 : v.deposit_amount;
     const rate = v.fee_rate == null ? 50 : v.fee_rate;
     return '<div class="adm-detail card adm-settings">' +
-      '<div class="adm-detail-head"><div><span class="adm-detail-kicker">매칭 설정</span><h2>방문상담 예치금 · 수수료 · 입금 계좌</h2>' +
-        '<p>여기 값은 선생님·학부모 링크 화면과 정산 계산에 바로 반영됩니다.</p></div></div>' +
+      '<div class="adm-detail-head"><div><span class="adm-detail-kicker">매칭 설정</span><h2>매칭 수수료 · 정산</h2>' +
+        '<p>여기 값은 선생님·학부모 링크 화면과 정산 계산에 바로 반영됩니다. 매칭 확정 시 양쪽 연락처가 공개되고, 비용은 레슨 성사 후 정산합니다(선입금 없음).</p></div></div>' +
       '<div class="adm-edit-grid">' +
-        '<label class="adm-ef"><span>방문상담 예치금 (원)</span><input class="input" id="adm-set-amount" type="number" min="0" step="1000" value="' + esc(amount) + '" /></label>' +
         '<label class="adm-ef"><span>매칭 수수료율 (첫 달 레슨비의 %)</span><input class="input" id="adm-set-rate" type="number" min="0" max="100" step="5" value="' + esc(rate) + '" /></label>' +
-        '<label class="adm-ef"><span>입금 은행</span><input class="input" id="adm-set-bank" maxlength="30" value="' + esc(v.bank_name || '') + '" placeholder="예: 신한은행" /></label>' +
-        '<label class="adm-ef"><span>입금 계좌번호</span><input class="input" id="adm-set-account" maxlength="50" value="' + esc(v.bank_account || '') + '" placeholder="예: 110-000-000000" /></label>' +
-        '<label class="adm-ef"><span>예금주</span><input class="input" id="adm-set-holder" maxlength="30" value="' + esc(v.bank_holder || '') + '" placeholder="예: 송지애(레슨나라)" /></label>' +
-        '<label class="adm-ef adm-ef-wide"><span>방문상담 예치금 안내 문구</span><textarea class="input" id="adm-set-policy" maxlength="1000">' + esc(v.deposit_policy || '') + '</textarea></label>' +
       '</div>' +
-      '<p class="adm-fhint">계좌를 비워 두면 링크 화면에 “관리자 문의 / 추후 안내”로 표시됩니다.</p>' +
+      '<p class="adm-fhint">친구 추천 이벤트는 기본 수수료에서 10%p 낮춰(예: 50% → 40%) 자동 적용됩니다.</p>' +
       '<div class="adm-edit-actions"><button class="btn btn-primary btn-sm" type="button" data-admin-action="settings-save">설정 저장</button></div>' +
       '</div>' +
       '<div class="adm-detail card">' +
@@ -2864,20 +2913,16 @@ window.LNAdmin = (function () {
         '<p class="adm-fhint">CSV에는 선생님 이름·연락처·레슨 가능 지역·현행화 링크가 들어 있습니다. 외부에 공유하지 마세요.</p>' +
       '</div>' +
       '<div class="adm-detail card">' +
-        '<div class="adm-detail-head"><div><span class="adm-detail-kicker">진행 단계</span><h2>레슨 진행 파이프라인 8단계</h2></div></div>' +
+        '<div class="adm-detail-head"><div><span class="adm-detail-kicker">진행 단계</span><h2>레슨 진행 파이프라인 ' + STAGES.length + '단계</h2></div></div>' +
         '<p class="adm-content">' + STAGES.map((st, i) => (i + 1) + '. ' + esc(stageText(st))).join(' → ') + '</p>' +
-        '<p class="adm-fhint">선생님 응답(가능) → 학부모 선택대기, 최종 선택 → 방문상담 예치금 대기, 입금 확인 → 방문상담 예정, 일정 입력 → 첫수업/정산대기 로 자동 전환됩니다.</p>' +
+        '<p class="adm-fhint">선생님 응답(가능) → 학부모 선택대기, 매칭 확정(연락처 연결) → 방문상담 예정, 일정 입력 → 첫수업/정산대기 로 자동 전환됩니다.</p>' +
       '</div>';
   }
 
   async function saveSettings(btn) {
+    /* 수수료율만 보낸다. 기존 설정값(예치금·계좌 키)은 DB에서 병합되어 그대로 남지만 화면·계산에는 쓰지 않는다. */
     const val = {
-      deposit_amount: Number((document.getElementById('adm-set-amount') || {}).value || 0),
       fee_rate: Number((document.getElementById('adm-set-rate') || {}).value || 0),
-      bank_name: (document.getElementById('adm-set-bank') || {}).value || '',
-      bank_account: (document.getElementById('adm-set-account') || {}).value || '',
-      bank_holder: (document.getElementById('adm-set-holder') || {}).value || '',
-      deposit_policy: (document.getElementById('adm-set-policy') || {}).value || '',
     };
     if (btn) btn.disabled = true;
     try {
@@ -2919,35 +2964,60 @@ window.LNAdmin = (function () {
     } finally { if (btn) btn.disabled = false; }
   }
 
-  async function copyProfileLink(teacherNo, btn) {
+  /* 프로필 현행화 토큰은 한 번 받아 두고 재사용한다(복사·문자 버튼이 같은 링크를 쓴다). */
+  let profileTokenCache = {};
+  async function ensureProfileToken(teacherNo) {
+    const key = String(teacherNo);
+    if (profileTokenCache[key] && profileTokenCache[key].token) return profileTokenCache[key];
+    const t = await apiRpc('ln_admin_profile_token', { p_teacher_no: Number(teacherNo) });
+    if (t && t.token) profileTokenCache[key] = t;
+    return (t && t.token) ? t : null;
+  }
+
+  /* [문구 복사] — 기본 안내형(basic) / 12월 혜택형(dec) */
+  async function copyProfileMessage(teacherNo, kind, btn) {
     if (btn) btn.disabled = true;
     try {
-      const t = await apiRpc('ln_admin_profile_token', { p_teacher_no: Number(teacherNo) });
-      copyText(kakaoProfileText(t), '현행화 안내 문구+링크를 복사했습니다. 카카오톡에 붙여넣어 보내 주세요.');
+      const t = await ensureProfileToken(teacherNo);
+      if (!t) throw new Error('현행화 링크를 만들지 못했습니다.');
+      const label = kind === 'dec' ? '12월 혜택형' : '기본 안내형';
+      copyText(profileUpdateText(t, kind), '현행화 ' + label + ' 문구+링크를 복사했습니다. 카카오톡·문자에 붙여넣어 보내 주세요.');
     } catch (err) {
-      toastAdmin(err.message || '링크를 만들지 못했습니다.');
+      toastAdmin(err.message || '현행화 문구를 만들지 못했습니다.');
     } finally { if (btn) btn.disabled = false; }
   }
 
-  /* 인증 요청 카톡 문구 — 선생님 실명과 본인 전용 링크가 자동으로 채워진다. (자동 발송 없음, 복사만) */
-  const VERIFY_REQUEST_TEXT = [
-    '{name} 선생님, 레슨나라에 등록해 주셔서 감사합니다 :)',
-    '',
-    '확실한 매칭을 위해 졸업증명서, 재학증명서 또는 학생증 사진 1장을 아래 링크에 업데이트해 주세요. (주민번호 등 민감한 정보는 가리셔도 되며, 전공 확인 후 `✓ 인증 선생님` 배지가 붙어 매칭 시 우선 추천됩니다.)',
-    '',
-    '▶ 서류 업로드 및 프로필 수정: {link}',
-  ].join('\n');
+  /* [문자 보내기] — 토큰을 먼저 받아 본문을 채운 뒤 문자앱을 연다 */
+  async function smsProfileMessage(teacherNo, kind, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const t = await ensureProfileToken(teacherNo);
+      if (!t) throw new Error('현행화 링크를 만들지 못했습니다.');
+      openSms(t.phone, profileUpdateText(t, kind), '선생님');
+    } catch (err) {
+      toastAdmin(err.message || '문자를 열지 못했습니다.');
+    } finally { if (btn) btn.disabled = false; }
+  }
 
   async function copyVerifyRequest(teacherNo, btn) {
     if (btn) btn.disabled = true;
     try {
-      const t = await apiRpc('ln_admin_profile_token', { p_teacher_no: Number(teacherNo) });
+      const t = await ensureProfileToken(teacherNo);
       if (!t || !t.token) throw new Error('현행화 링크를 만들지 못했습니다.');
-      const name = t.name || t.masked || '선생님';
-      const text = VERIFY_REQUEST_TEXT.replace('{name}', name).replace('{link}', linkFor('profile-update', t.token) + '&verify=1');
-      copyText(text, '인증 요청 문구+링크를 복사했습니다. 카카오톡에 붙여넣어 보내 주세요.');
+      copyText(verifyRequestText(t), '인증 요청 문구+링크를 복사했습니다. 카카오톡·문자에 붙여넣어 보내 주세요.');
     } catch (err) {
       toastAdmin(err.message || '인증 요청 문구를 만들지 못했습니다.');
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  async function smsVerifyRequest(teacherNo, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const t = await ensureProfileToken(teacherNo);
+      if (!t || !t.token) throw new Error('현행화 링크를 만들지 못했습니다.');
+      openSms(t.phone, verifyRequestText(t), '선생님');
+    } catch (err) {
+      toastAdmin(err.message || '문자를 열지 못했습니다.');
     } finally { if (btn) btn.disabled = false; }
   }
 
@@ -3314,23 +3384,8 @@ window.LNAdmin = (function () {
       case 'match-advance':
         advanceStage(el);
         break;
-      case 'match-copy-deposit': {
-        const c = candById(el.dataset.id);
-        if (!c) break;
-        const amt = ((matchState.st || {}).settings || {}).deposit_amount;
-        const text = '[레슨나라] 방문상담 예치금 안내\n' +
-          '선생님: ' + (c.masked || 'OO') + ' 선생님\n' +
-          '방문상담 예치금: ' + Number(amt == null ? 20000 : amt).toLocaleString('ko-KR') + '원 (수업 불발 시 100% 환불·이월)\n' +
-          '아래 링크에서 입금 계좌를 확인하고 [입금 확인 요청]을 눌러 주세요.\n' +
-          linkFor('deposit', c.deposit_token);
-        copyText(text, '학부모님 방문상담 예치금 안내 문구+링크를 복사했습니다.');
-        break;
-      }
       case 'match-select':
         selectTeacher(el.dataset.id, el);
-        break;
-      case 'match-deposit':
-        depositAction(el.dataset.id, el.dataset.kind, el);
         break;
       case 'cal-prev': calShift(-1); break;
       case 'cal-next': calShift(1); break;
@@ -3378,10 +3433,19 @@ window.LNAdmin = (function () {
         exportTeacherCsv(el.dataset.status, el);
         break;
       case 'teacher-profile-link':
-        copyProfileLink(el.dataset.id, el);
+        copyProfileMessage(el.dataset.id, 'basic', el);
+        break;
+      case 'teacher-profile-copy':
+        copyProfileMessage(el.dataset.id, el.dataset.kind || 'basic', el);
+        break;
+      case 'teacher-profile-sms':
+        smsProfileMessage(el.dataset.id, el.dataset.kind || 'basic', el);
         break;
       case 'teacher-verify-copy':
         copyVerifyRequest(el.dataset.id, el);
+        break;
+      case 'teacher-verify-sms':
+        smsVerifyRequest(el.dataset.id, el);
         break;
       case 'teacher-status-set':
         setTeacherStatus(el.dataset.id, el);

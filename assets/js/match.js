@@ -1,7 +1,8 @@
 /* =========================================================
    레슨나라 — 토큰 링크 화면 (로그인 없이)
    #/respond?token=...   #/match-report?token=...   선생님 응답·일정·정산
-   #/deposit?token=...   학부모님 방문상담 예치금 안내·입금 확인 요청
+   #/deposit?token=...   학부모님 매칭 확정 안내(확정 선생님 연락처)
+                        ※ 2026-12-06 방문상담 예치금 폐지 — 예전에 보낸 학부모 링크도 이 화면으로 열린다.
    #/profile-update?token=...  선생님 프로필 현행화(활동/휴식/탈퇴·인증 신청)
 
    - 링크는 관리자 화면에서만 만들고, 관리자가 직접 복사해 전달합니다.
@@ -28,9 +29,11 @@ window.LNMatch = (function () {
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.4 3 7.8 7 9 4-1.2 7-4.6 7-9V6Z"/><path d="m9 12 2.2 2.2L15.4 10"/></svg>',
   };
 
-  const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '예치금 대기', '방문상담 예정', '첫수업/정산대기', '완료'];
-  const STAGE_TEXT = { '예치금 대기': '방문상담 예치금 대기' };
-  const stageText = (s) => STAGE_TEXT[s] || s;
+  /* 2026-12-06: 방문상담 예치금 폐지 — ‘예치금 대기’ 단계 삭제.
+     기존 데이터에 남아 있는 값은 ‘방문상담 예정’으로 표기한다. */
+  const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '방문상담 예정', '첫수업/정산대기', '완료'];
+  const stageText = (s) => (s === '예치금 대기' ? '방문상담 예정' : s);
+  const stageKey = (s) => (s === '예치금 대기' ? '방문상담 예정' : s);
 
   function toast(msg, bad) {
     const root = document.getElementById('toast-root');
@@ -137,78 +140,29 @@ window.LNMatch = (function () {
     '</div>';
   }
 
-  function depositBox(st, opts) {
-    opts = opts || {};
-    const s = st.settings || {};
-    const c = st.candidate || {};
-    const amount = s.deposit_amount == null ? 20000 : Number(s.deposit_amount);
-    const bank = [s.bank_name, s.bank_account].filter(Boolean).join(' ');
-    const account = bank
-      ? '<div class="tk-bank"><span>입금 계좌</span><b>' + esc(bank) + '</b>' + (s.bank_holder ? '<span>예금주 ' + esc(s.bank_holder) + '</span>' : '') + '</div>'
-      : '<div class="tk-bank tk-bank-none"><span>입금 계좌</span><b>관리자 문의 / 추후 안내</b><span>매니저가 계좌를 안내해 드립니다.</span></div>';
-    const status = c.deposit_status || 'none';
-    const statusText = { none: '입금 전', '요청': '입금 확인 요청됨 (관리자 확인 중)', '입금확인': '입금 확인 완료', '환불': '환불 처리', '몰수': '몰수 처리' }[status] || status;
-
-    let body = '';
-    if (status === '입금확인') {
-      body = '<div class="tk-done-line"><b>방문상담 예치금 입금이 확인되었습니다.</b><span>이제 선생님과 직접 연락해 일정을 잡을 수 있습니다.</span></div>';
-    } else if (status === '환불' || status === '몰수') {
-      body = '<div class="tk-done-line"><b>방문상담 예치금 처리 결과: ' + esc(statusText) + '</b><span>자세한 내용은 매니저에게 문의해 주세요.</span></div>';
-    } else if (status === '요청') {
-      body = '<div class="tk-done-line"><b>' + esc(statusText) + '</b><span>관리자가 입금을 확인하면 연락처가 열립니다.</span></div>';
-    } else if (opts.askButton) {
-      body = '<div class="tk-form">' +
-        '<label class="tk-label" for="tk-dep-name">입금자명</label>' +
-        '<input class="input" id="tk-dep-name" name="depositor" maxlength="20" placeholder="은행에 적힌 입금자명" />' +
-        '<label class="tk-label" for="tk-dep-memo">메모 (선택)</label>' +
-        '<input class="input" id="tk-dep-memo" name="memo" maxlength="100" placeholder="예: 12/8 오전 입금" />' +
-        '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="deposit-request">입금 확인 요청</button>' +
-        '<p class="tk-dim">입금 후 이 버튼을 눌러 주세요. 관리자가 확인하면 선생님께 연락처가 전달됩니다.</p>' +
-      '</div>';
-    }
-
-    return '<div class="tk-card tk-deposit">' +
-      '<div class="tk-card-head"><span class="tk-kicker">방문상담 예치금</span>' +
-        '<h2>' + won(amount) + '</h2>' +
-        '<p>선생님 매칭을 확정할 때 내는 방문상담 예치금입니다. 첫 달 매칭 수수료에서 차감됩니다.</p></div>' +
-      account +
+  /* 매칭 확정 전 — 학부모 화면 안내 (2026-12-06 예치금 폐지: 선입금·계좌 안내 없음) */
+  function matchPendingBox() {
+    return '<div class="tk-card">' +
+      '<div class="tk-card-head"><span class="tk-kicker">매칭 진행 안내</span>' +
+        '<h2>아직 선생님 매칭이 확정되지 않았습니다</h2>' +
+        '<p>매니저가 선생님을 확정하면 이 화면에서 확정 선생님의 연락처를 확인하실 수 있습니다.</p></div>' +
       '<ul class="tk-bullets">' +
-        '<li>수업이 시작되지 않으면 <b>100% 환불 또는 다음 레슨으로 이월</b>됩니다.</li>' +
-        '<li>선생님의 무단 잠적·직거래가 확인되면 방문상담 예치금이 <b>몰수</b>될 수 있습니다.</li>' +
-        '<li>입금 확인 전에는 선생님·학부모 연락처가 서로에게 공개되지 않습니다.</li>' +
+        '<li>레슨 연결비·입회비·방문상담 예치금은 <b>없습니다</b>. 학부모님이 레슨나라에 먼저 내는 비용은 0원입니다.</li>' +
+        '<li>첫 달 레슨비는 선생님께 직접 전달하고, 매칭 수수료는 선생님이 첫 달 레슨비에서 정산합니다.</li>' +
+        '<li>매칭 확정 후 매니저가 선생님 연락처를 문자·카카오톡으로 안내드립니다.</li>' +
       '</ul>' +
-      (function () {
-        const pol = String(s.deposit_policy || '');
-        const isDefault = pol.indexOf('100%') >= 0 && pol.indexOf('몰수') >= 0;
-        return (pol && !isDefault) ? '<p class="tk-note">' + esc(pol) + '</p>' : '';
-      })() +
-      '<p class="tk-status-line">현재 상태: <b>' + esc(statusText) + '</b></p>' +
-      body +
+      '<p class="tk-note">문의: 카카오톡 채널 ‘레슨나라’</p>' +
     '</div>';
   }
 
-  /* 선생님 화면: 방문상담 예치금은 진행 상태만 간단히 (입금 계좌·요청 버튼은 학부모 화면 전용) */
-  function teacherDepositStatus(st) {
-    const c = st.candidate || {};
-    const status = c.deposit_status || 'none';
-    const label = {
-      'none': ['학부모님 방문상담 예치금 입금 대기', '매니저가 학부모님께 방문상담 예치금을 안내했습니다. 입금이 확인되면 학부모님 연락처가 열립니다.'],
-      '요청': ['학부모님 입금 확인 요청', '학부모님이 입금 확인을 요청했습니다. 매니저가 확인하면 학부모님 연락처가 열립니다.'],
-      '입금확인': ['학부모님 방문상담 예치금 입금 확인 완료', '이제 학부모님께 직접 연락해 방문상담 일정을 잡아 주세요.'],
-      '환불': ['방문상담 예치금 환불 처리', '자세한 내용은 매니저에게 문의해 주세요.'],
-      '몰수': ['방문상담 예치금 몰수 처리', '자세한 내용은 매니저에게 문의해 주세요.'],
-    }[status] || ['방문상담 예치금 안내', '매니저에게 문의해 주세요.'];
-    return '<div class="tk-card"><div class="tk-card-head"><span class="tk-kicker">학부모님 방문상담 예치금</span><h2>' + esc(label[0]) + '</h2><p>' + esc(label[1]) + '</p></div></div>';
-  }
-
-  /* 학부모 화면: 방문상담 예치금 입금 확인 후 확정 선생님 연락처 공개 */
+  /* 학부모 화면: 매칭 확정 후 확정 선생님 연락처 공개 */
   function teacherContactBox(st) {
     const t = st.teacher_contact;
     if (!t) return '';
     return '<div class="tk-card tk-contact">' +
       '<div class="tk-card-head"><span class="tk-kicker">확정 선생님 연락처</span><h2>' + esc(dash(t.name)) + ' 선생님' +
         (t.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h2>' +
-        '<p>방문상담 예치금 입금이 확인되어 선생님 연락처가 열렸습니다. 선생님과 직접 방문상담 일정을 잡아 주세요.</p></div>' +
+        '<p>매칭이 확정되어 선생님 연락처가 열렸습니다. 선생님과 직접 방문상담 일정을 잡아 주세요.</p></div>' +
       '<dl class="tk-list">' +
         '<div><dt>선생님</dt><dd>' + esc(dash(t.name)) + '</dd></div>' +
         '<div><dt>휴대폰</dt><dd><a class="tk-tel" href="tel:' + esc(String(t.phone || '').replace(/[^0-9+]/g, '')) + '">' + esc(dash(t.phone)) + '</a></dd></div>' +
@@ -223,7 +177,8 @@ window.LNMatch = (function () {
 
   /* ================= 3단계 진행 흐름 (선생님 전용 링크) =================
      1단계 진행 가능/어려움 → 2단계 학부모님 연락처 → 3단계 방문상담·첫 수업 일정
-     방문상담 예치금 입금 확인(#/admin) 전에는 1단계(가용 여부)만 열립니다. */
+     매칭이 확정되면(#/admin [매칭 확정 · 연락처 연결]) 1단계부터 순서대로 열립니다.
+     2026-12-06 방문상담 예치금 폐지로 입금 확인 단계는 없습니다. */
   const FLOW_STEPS = ['진행 여부', '학부모님 연락처', '방문상담·첫 수업'];
   let respondUI = { ack: false, reopen: false };
 
@@ -247,20 +202,20 @@ window.LNMatch = (function () {
       '</div>' + (body || '') + (foot ? '<p class="tk-note">' + foot + '</p>' : '') + '</section>';
   }
 
-  /* 예치금 입금 확인 이후 = 3단계 흐름이 열린 상태 (연락처는 1단계 '진행 가능' 후 공개) */
-  function isPost(c) { return !!(c && c.selected && (c.deposit_status || '') === '입금확인'); }
+  /* 매칭 확정 이후 = 3단계 흐름이 열린 상태 (연락처는 1단계 '진행 가능' 후 공개) */
+  function isPost(c) { return !!(c && c.selected); }
 
   function answerLabel(v) { return { '가능': '진행 가능', '어려움': '진행 어려움', '휴식': '당분간 레슨 휴식' }[v] || v || ''; }
 
   /* 1단계 — 이 레슨 진행할 수 있나요? */
   function step1Card(st) {
     const c = st.candidate || {};
-    const post = isPost(c);                    /* 방문상담 예치금 입금 확인 후 = 3단계 흐름 */
+    const post = isPost(c);                    /* 매칭 확정 후 = 3단계 흐름 */
     const answer = post ? (c.proceed || '') : (c.response || '');
     const act = post ? 'proceed' : 'respond';
     const showForm = !answer || respondUI.reopen;
     const lead = post
-      ? '학부모님 방문상담 예치금 입금까지 확인되었습니다. 이 레슨을 진행할 수 있는지 먼저 알려 주세요.'
+      ? '매칭이 확정되었습니다. 이 레슨을 진행할 수 있는지 먼저 알려 주세요.'
       : '학부모님께 전달하기 전에 진행 가능 여부만 먼저 확인합니다.';
 
     if (!showForm) {
@@ -293,10 +248,8 @@ window.LNMatch = (function () {
     const c = st.candidate || {};
     const post = isPost(c);
     const answer = post ? (c.proceed || '') : (c.response || '');
-    const depositOK = (c.deposit_status || '') === '입금확인';
 
     if (!c.selected) return '';
-    if (!depositOK) return teacherDepositStatus(st);
     if (answer !== '가능') {
       return flowCard(2, 'lock', '학부모님 연락처', null,
         '<p class="tk-lock-line">1단계에서 <b>[진행 가능]</b>을 선택하면 학부모님 연락처가 열립니다.</p>');
@@ -328,7 +281,7 @@ window.LNMatch = (function () {
     const c = st.candidate || {};
     const post = isPost(c);
     const answer = post ? (c.proceed || '') : (c.response || '');
-    if (!c.selected || (c.deposit_status || '') !== '입금확인') return '';
+    if (!c.selected) return '';
     if (c.report_at) return reportCard(st);
     if (answer !== '가능') {
       return flowCard(3, 'lock', '방문상담·첫 수업 일정', null,
@@ -373,7 +326,6 @@ window.LNMatch = (function () {
         '<div><dt>월 수업료</dt><dd>' + won(c.monthly_fee) + '</dd></div>' +
         '<div><dt>총 매칭 수수료 (' + esc(c.fee_rate || 50) + '%)</dt><dd>' + won(c.fee_total) + '</dd></div>' +
         '<div><dt>학부모 실입금액 (선생님께)</dt><dd>' + won(pays) + (support > 0 ? ' <span class="tk-dim">(첫 달 레슨비 − 학부모 할인 ' + won(support) + ')</span>' : '') + '</dd></div>' +
-        '<div><dt>방문상담 예치금 차감</dt><dd>-' + won(c.fee_deposit_deduct || 20000) + '</dd></div>' +
         (support > 0 ? '<div><dt>학부모 할인분 레슨나라 부담</dt><dd>-' + won(support) + '</dd></div>' : '') +
         '<div><dt>선생님 → 레슨나라 입금액</dt><dd><b>' + won(c.fee_remaining) + '</b></dd></div>' +
       '</dl>' +
@@ -399,12 +351,11 @@ window.LNMatch = (function () {
     const base = Number(settings.fee_rate || 50);
     const rate = calcRate(st);
     const support = calcSupport(st);
-    const deduct = Number(settings.deposit_amount == null ? 20000 : settings.deposit_amount);
     const n = Number(fee || 0);
     if (!n) return '<span class="tk-dim">월 수업료를 입력하면 수수료가 자동 계산됩니다.</span>';
     const total = Math.round(n * rate / 100);
     const pays = Math.max(n - support, 0);
-    const raw = total - deduct - support;
+    const raw = total - support;
     const remain = Math.max(raw, 0);
     return (support > 0 ? '<div class="tk-calc-badge">12월 학부모 할인 ' + won(support) + ' 적용 · 레슨나라 부담</div>' : '') +
       (rate < base ? '<div class="tk-calc-badge">친구 추천 이벤트 수수료 ' + rate + '% 적용</div>' : '') +
@@ -412,14 +363,13 @@ window.LNMatch = (function () {
       (support > 0 ? '<div class="tk-calc-row"><span>12월 학부모 할인</span><b>-' + won(support) + '</b></div>' : '') +
       '<div class="tk-calc-row"><span>학부모 실입금액 (선생님께)</span><b>' + won(pays) + '</b></div>' +
       '<div class="tk-calc-row"><span>총 매칭 수수료 (' + rate + '%)</span><b>' + won(total) + '</b></div>' +
-      '<div class="tk-calc-row"><span>방문상담 예치금 차감</span><b>-' + won(deduct) + '</b></div>' +
       (support > 0 ? '<div class="tk-calc-row"><span>학부모 할인분 레슨나라 부담</span><b>-' + won(support) + '</b></div>' : '') +
       '<div class="tk-calc-row tk-calc-total"><span>선생님 → 레슨나라 입금액</span><b>' + won(remain) + '</b></div>' +
-      (raw < 0 ? '<div class="tk-calc-warn">차감 합계가 수수료보다 많아 잔액은 0원으로 처리됩니다.</div>' : '');
+      (raw < 0 ? '<div class="tk-calc-warn">학부모 할인분이 수수료보다 많아 잔액은 0원으로 처리됩니다.</div>' : '');
   }
 
   function stageBar(stageName) {
-    const idx = STAGES.indexOf(stageName) + 1;
+    const idx = STAGES.indexOf(stageKey(stageName)) + 1;
     return '<ol class="tk-steps">' + STAGES.map((s, i) =>
       '<li class="' + (i + 1 < idx ? 'done' : i + 1 === idx ? 'on' : '') + '"><span>' + (i + 1) + '</span>' + esc(stageText(s)) + '</li>'
     ).join('') + '</ol>';
@@ -475,7 +425,7 @@ window.LNMatch = (function () {
     };
   }
 
-  /* ---------------- deposit (학부모) ---------------- */
+  /* ---------------- 매칭 확정 안내 (학부모 · 예전 #/deposit 링크 호환) ---------------- */
   function renderDeposit(root) {
     root.innerHTML = loading();
     API.rpc('ln_match_get', { p_token: current.token }).then((st) => {
@@ -484,15 +434,15 @@ window.LNMatch = (function () {
       const sel = !!(st.candidate && st.candidate.selected);
       root.innerHTML = '<div class="tk-stack">' +
         stageBar(st.stage) +
-        (sel ? '' : '<div class="tk-card tk-alert"><b>아직 선생님 매칭이 확정되지 않았습니다</b><p>매니저가 선생님을 확정하면 이 화면에서 방문상담 예치금을 안내받을 수 있습니다.</p></div>') +
         lessonCard(st.lesson) +
-        (st.teacher && (st.teacher.masked || st.teacher.name) ? '<div class="tk-card tk-teacher"><span class="tk-kicker">확정 선생님</span><h3>' +
+        (st.teacher_contact && (st.teacher_contact.name || st.teacher_contact.phone)
+          ? teacherContactBox(st)
+          : (st.teacher && (st.teacher.masked || st.teacher.name) ? '<div class="tk-card tk-teacher"><span class="tk-kicker">안내 선생님</span><h3>' +
           esc(st.teacher_contact ? (st.teacher_contact.name || st.teacher.name) : (st.teacher.masked || st.teacher.name)) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3>' +
           (st.teacher.subject_1 ? '<p>' + esc(subjLabel(st.teacher.subject_1, st.teacher.kind_1)) + (st.teacher.career ? ' · 경력 ' + esc(st.teacher.career) + '년 이상' : '') + '</p>' : '') +
-          '</div>' : '') +
-        depositBox(st, { askButton: sel }) +
-        teacherContactBox(st) +
-        '<div class="tk-foot">입금 확인은 관리자가 직접 확인합니다. 문의: 카카오톡 채널 ‘레슨나라’</div>' +
+          '</div>' : '')) +
+        (sel ? '' : matchPendingBox()) +
+        '<div class="tk-foot">매칭 확정은 매니저가 확인해 안내드립니다. 문의: 카카오톡 채널 ‘레슨나라’</div>' +
         '</div>';
     }).catch((err) => { root.innerHTML = errBox(err && err.message); });
   }
@@ -501,8 +451,8 @@ window.LNMatch = (function () {
     const token = tokenFrom(q);
     current = { kind: 'deposit', token: token };
     return {
-      title: '방문상담 예치금 안내 — 레슨나라',
-      html: shell('방문상담 예치금 안내', '선생님 매칭 확정을 위한 방문상담 예치금 안내입니다. 입금 후 ‘입금 확인 요청’을 눌러 주세요.', '<div id="tk-root">' + loading() + '</div>'),
+      title: '매칭 확정 안내 — 레슨나라',
+      html: shell('매칭 확정 안내', '매칭이 확정되면 이 화면에서 확정 선생님의 연락처를 확인하실 수 있습니다.', '<div id="tk-root">' + loading() + '</div>'),
       after: function () {
         const root = document.getElementById('tk-root');
         if (!root) return;
@@ -870,16 +820,6 @@ window.LNMatch = (function () {
           if (current.kind === 'deposit') renderDeposit(root); else renderRespond(root);
         })
         .catch((err) => { btn.disabled = false; toast((err && err.message) || '응답을 보내지 못했습니다.', true); });
-      return;
-    }
-
-    if (act === 'deposit-request') {
-      const name = (document.getElementById('tk-dep-name') || {}).value || '';
-      const memo = (document.getElementById('tk-dep-memo') || {}).value || '';
-      btn.disabled = true;
-      API.rpc('ln_deposit_request', { p_token: current.token, p_name: name, p_memo: memo })
-        .then(() => { toast('입금 확인 요청을 보냈습니다.'); if (current.kind === 'deposit') renderDeposit(root); else renderRespond(root); })
-        .catch((err) => { btn.disabled = false; toast((err && err.message) || '요청을 보내지 못했습니다.', true); });
       return;
     }
 
