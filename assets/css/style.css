@@ -187,6 +187,42 @@ svg{width:1.1em;height:1.1em;flex:none}
 .link-more svg{width:16px;height:16px;transition:transform .16s}
 .link-more:hover svg{transform:translateX(3px)}
 
+/* ================= home cta banner (3 buttons) ================= */
+/* 2026-12-07 — 홈 하단 보라색 배너: 레슨 신청 · 선생님 등록 · 카톡 상담.
+   PC는 글과 버튼을 좌우로, 860px 이하는 세로 배치,
+   720px 이하는 버튼을 1+2 그리드(주요 버튼 한 줄 + 보조 버튼 두 개)로 놓아 넘침을 막습니다. */
+.cta-banner{
+  background:linear-gradient(120deg,var(--violet-700),var(--violet-500));
+  border-radius:26px;padding:clamp(28px,4vw,48px);color:#fff;
+  display:flex;align-items:center;justify-content:space-between;gap:24px 28px;flex-wrap:wrap;
+  box-shadow:0 20px 50px rgba(63,42,146,.28);
+}
+.cta-copy{flex:1 1 320px;min-width:0}
+.cta-title{font-size:clamp(21px,2.4vw,28px);font-weight:800;letter-spacing:-.04em;line-height:1.35}
+.cta-lead{color:#ddd3ff;margin-top:8px;font-size:14.5px}
+.cta-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.cta-btn-primary{background:#fff;color:var(--violet-700);box-shadow:0 8px 20px rgba(24,10,64,.22)}
+.cta-btn-primary:hover{background:#f4f0ff}
+.cta-btn-teacher{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.55);color:#fff}
+.cta-btn-teacher:hover{background:rgba(255,255,255,.32);border-color:#fff}
+.cta-btn-kakao{background:rgba(255,255,255,.12);color:#fff}
+.cta-btn-kakao:hover{background:rgba(255,255,255,.22)}
+@media (max-width:860px){
+  .cta-banner{flex-direction:column;align-items:stretch;gap:20px}
+  .cta-copy{flex:1 1 auto}
+  .cta-actions{width:100%;justify-content:flex-start}
+}
+@media (max-width:720px){
+  .cta-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cta-actions .btn{width:100%;height:52px;padding:0 10px;font-size:15px}
+  .cta-actions .cta-btn-primary{grid-column:1 / -1}
+  .cta-lead{font-size:14px}
+}
+@media (max-width:360px){
+  .cta-banner{padding:24px 20px;border-radius:22px}
+  .cta-actions .btn{padding:0 6px;font-size:14px;letter-spacing:-.02em}
+}
+
 /* ================= common bits ================= */
 .pill{
   display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;
