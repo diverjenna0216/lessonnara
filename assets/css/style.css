@@ -953,6 +953,9 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-row-5{grid-template-columns:1fr 1.05fr 1.4fr .8fr .7fr}
 .adm-row-6{grid-template-columns:1fr .95fr 1.5fr 1.35fr 1.05fr .8fr}
 .adm-row-lesson{grid-template-columns:1fr .92fr 1.02fr 1.05fr .68fr .92fr 1.28fr}
+.adm-name-btn{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:700;letter-spacing:-0.01em;color:var(--ink);cursor:pointer;text-align:left}
+.adm-name-btn:hover{color:var(--violet-700);text-decoration:underline;text-underline-offset:2px}
+.adm-name-btn:focus-visible{outline:2px solid var(--violet-500);outline-offset:2px;border-radius:4px}
 .adm-row-lesson.is-row-ref .adm-rowselcell{opacity:.5}
 .adm-rowselcell{display:flex;justify-content:flex-end;min-width:0}
 .adm-rowselcell-head{text-align:right}
