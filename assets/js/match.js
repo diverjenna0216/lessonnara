@@ -151,7 +151,7 @@ window.LNMatch = (function () {
         '<li>첫 달 레슨비는 선생님께 직접 전달하고, 매칭 수수료는 선생님이 첫 달 레슨비에서 정산합니다.</li>' +
         '<li>매칭 확정 후 매니저가 선생님 연락처를 문자·카카오톡으로 안내드립니다.</li>' +
       '</ul>' +
-      '<p class="tk-note">문의: 카카오톡 채널 ‘레슨나라’</p>' +
+      '<p class="tk-note">문의: 카카오톡 채널 <a class="tk-kakao-link" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">‘레슨나라’</a></p>' +
     '</div>';
   }
 
@@ -403,7 +403,7 @@ window.LNMatch = (function () {
         step1Card(st) +
         step2Card(st) +
         step3Card(st) +
-        '<div class="tk-foot">문의: 카카오톡 채널 ‘레슨나라’ · ' + esc(D.company.email) + '</div>' +
+        '<div class="tk-foot">문의: 카카오톡 채널 <a class="tk-kakao-link" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">‘레슨나라’</a> · ' + esc(D.company.email) + '</div>' +
         '</div>';
     }).catch((err) => { root.innerHTML = errBox(err && err.message); });
   }
@@ -442,7 +442,7 @@ window.LNMatch = (function () {
           (st.teacher.subject_1 ? '<p>' + esc(subjLabel(st.teacher.subject_1, st.teacher.kind_1)) + (st.teacher.career ? ' · 경력 ' + esc(st.teacher.career) + '년 이상' : '') + '</p>' : '') +
           '</div>' : '')) +
         (sel ? '' : matchPendingBox()) +
-        '<div class="tk-foot">매칭 확정은 매니저가 확인해 안내드립니다. 문의: 카카오톡 채널 ‘레슨나라’</div>' +
+        '<div class="tk-foot">매칭 확정은 매니저가 확인해 안내드립니다. 문의: 카카오톡 채널 <a class="tk-kakao-link" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">‘레슨나라’</a></div>' +
         '</div>';
     }).catch((err) => { root.innerHTML = errBox(err && err.message); });
   }
@@ -616,6 +616,7 @@ window.LNMatch = (function () {
           '<label class="tk-label" for="pf-vnote">제출 내용 (메일 주소·링크·보낸 시기 등)</label>' +
           '<input class="input" id="pf-vnote" maxlength="300" placeholder="예: hong@xxx.ac.kr / 유튜브 링크 / 12/6 카톡 전송" />' +
           '<p class="tk-note">사진은 위에서 바로 올리거나 카카오톡 채널 ‘레슨나라’로 보내 주세요.</p>' +
+          '<a class="btn btn-soft btn-sm" style="margin-top:8px" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">카카오톡 채널 열기</a>' +
           '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="pf-verify">✓ 인증 신청하기</button>' +
         '</div>')) +
       '<div class="tk-card tk-danger-card"><div class="tk-card-head"><span class="tk-kicker">잠시 쉬어가기</span><h2>휴식 또는 탈퇴</h2>' +
@@ -624,7 +625,7 @@ window.LNMatch = (function () {
           '<button class="btn btn-ghost btn-lg" type="button" data-tk-action="pf-rest">휴식 전환 (매칭 제외)</button>' +
           '<button class="btn btn-ghost btn-lg tk-danger" type="button" data-tk-action="pf-leave">탈퇴 요청</button>' +
         '</div></div>' +
-      '<div class="tk-foot">문의: 카카오톡 채널 ‘레슨나라’ · ' + esc(D.company.email) + '</div>';
+      '<div class="tk-foot">문의: 카카오톡 채널 <a class="tk-kakao-link" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">‘레슨나라’</a> · ' + esc(D.company.email) + '</div>';
   }
 
   function renderProfile(root) {

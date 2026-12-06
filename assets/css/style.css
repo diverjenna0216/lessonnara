@@ -449,6 +449,12 @@ svg{width:1.1em;height:1.1em;flex:none}
 .prose strong{color:var(--ink);font-weight:700}
 .prose .callout{background:var(--violet-50);border:1px solid #e8e0ff;border-radius:16px;padding:18px 20px;margin-top:22px;font-size:14px;color:var(--violet-800)}
 .callout{background:var(--violet-50);border:1px solid #e8e0ff;border-radius:14px;padding:16px 18px;font-size:13.5px;color:var(--violet-800);line-height:1.75}
+.kakao-inline{color:var(--violet-700);font-weight:800;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
+.kakao-inline:hover{color:var(--violet-600)}
+.contact-kakao{transition:border-color .16s ease, box-shadow .16s ease, transform .16s ease}
+.contact-kakao:hover{border-color:#e0d3ff;box-shadow:0 10px 26px rgba(63,42,146,.10);transform:translateY(-1px)}
+.contact-kakao .contact-kakao-go{display:inline-flex;align-items:center;gap:4px;flex:none;align-self:center;font-size:12.5px;font-weight:800;color:var(--violet-700);white-space:nowrap}
+.contact-kakao .contact-kakao-go svg{width:14px;height:14px}
 
 /* ================= fee table ================= */
 .fee-note{display:flex;flex-direction:column;gap:4px;background:var(--violet-50);border:1px solid #e8e0ff;border-radius:14px;padding:15px 18px;margin-bottom:18px;font-size:13.5px;line-height:1.65;color:var(--violet-800)}
@@ -1294,6 +1300,7 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .tk-danger-card{border-color:#f7d6d6}
 .tk-danger{color:#b42318}
 .tk-foot{margin:6px 0 10px;text-align:center;font-size:12px;color:var(--muted)}
+.tk-kakao-link{color:var(--violet-700);font-weight:800;text-decoration:underline;text-underline-offset:2px}
 .toast.bad{background:#b42318}
 @media (min-width:720px){
   .tk-steps{flex-wrap:wrap;overflow:visible}
