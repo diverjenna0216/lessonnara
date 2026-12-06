@@ -670,7 +670,7 @@
           '<div style="display:grid;gap:16px">' + groups + '</div>' +
           '<div class="fee-notice" role="note">' + esc(D.feeNotice.note) + '</div>' +
           calc +
-          '<div class="prose" style="margin-top:22px"><div class="callout">더 자세한 상담은 카카오톡 <strong>레슨나라</strong>로 문의주시면 친절하고 자세히 답변해 드리겠습니다.<br>상담시간 ' + esc(D.company.hours) + ' · ' + esc(D.company.hoursNote) + '</div></div>' +
+          '<div class="prose" style="margin-top:22px"><div class="callout">더 자세한 상담은 카카오톡 <a class="kakao-inline" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">레슨나라</a>로 문의주시면 친절하고 자세히 답변해 드리겠습니다.<br>상담시간 ' + esc(D.company.hours) + ' · ' + esc(D.company.hoursNote) + '</div></div>' +
         '</div>' +
       '</div></div></div>';
 
@@ -727,7 +727,7 @@
                 D.sidos.map((s) => '<a class="chip" href="#/teachers?region=' + encodeURIComponent(s) + '">' + esc(s) + '</a>').join('') +
               '</div>' +
             '</div>' +
-            '<div class="callout" style="margin-top:22px">더 궁금하신 사항은 카카오톡 <strong>레슨나라</strong>로 문의주시면 자세하고 친절히 상담해 드리겠습니다. · 상담시간 ' + esc(D.company.hours) + ' (' + esc(D.company.hoursNote) + ')</div>' +
+            '<div class="callout" style="margin-top:22px">더 궁금하신 사항은 카카오톡 <a class="kakao-inline" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">레슨나라</a>로 문의주시면 자세하고 친절히 상담해 드리겠습니다. · 상담시간 ' + esc(D.company.hours) + ' (' + esc(D.company.hoursNote) + ')</div>' +
           '</div>' +
           '<div class="stat-strip" style="margin-top:16px">' +
             '<div class="stat"><b>' + D.stats.regions + '개</b><span>시·도 방문</span></div>' +
@@ -842,7 +842,7 @@
             '</div>' +
           '</div>' +
           '<div class="step-grid" style="margin-top:16px">' +
-            '<div class="step-card"><span class="no">CONTACT</span><h3>카카오톡 상담</h3><p>채널 아이디 <strong>' + esc(c.kakaoId) + '</strong><br>카카오톡에서 ‘레슨나라’를 검색해 주세요.</p><button class="btn btn-soft btn-sm" style="margin-top:14px" data-action="kakao">상담 방법 보기</button></div>' +
+            '<div class="step-card"><span class="no">CONTACT</span><h3>카카오톡 상담</h3><p>채널 아이디 <strong>' + esc(c.kakaoId) + '</strong><br>카카오톡에서 ‘레슨나라’를 검색해 주세요.</p><button class="btn btn-soft btn-sm" style="margin-top:14px" type="button" data-action="kakao">카톡 채널 열기</button></div>' +
             '<div class="step-card"><span class="no">HOURS</span><h3>상담 시간</h3><p>' + esc(c.hours) + '<br>' + esc(c.hoursNote) + '</p><a class="btn btn-soft btn-sm" style="margin-top:14px" href="#/notices">공지 확인' + ICON.arrow + '</a></div>' +
           '</div>' +
           '<div class="card" style="padding:22px 24px;margin-top:16px">' +
@@ -1447,7 +1447,7 @@
             '<span class="hits">' + num(n.hits) + '</span>' +
           '</a>'
         )).join('') + '</div>' +
-        '<div class="callout" style="margin-top:18px">문의는 카카오톡 채널 <strong>레슨나라</strong>(' + esc(D.company.kakaoId) + ')로 남겨주세요. 상담시간 ' + esc(D.company.hours) + ' · ' + esc(D.company.hoursNote) + '</div>' +
+        '<div class="callout" style="margin-top:18px">문의는 카카오톡 채널 <a class="kakao-inline" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">레슨나라</a>(' + esc(D.company.kakaoId) + ')로 남겨주세요. 상담시간 ' + esc(D.company.hours) + ' · ' + esc(D.company.hoursNote) + '</div>' +
       '</div></div>';
     return { title: '공지사항 — 레슨나라', html: html };
   }
@@ -1535,7 +1535,7 @@
             '</div>' +
           '</details>'
         )).join('') + '</div>' +
-        '<div class="callout" style="margin-top:18px">원하는 답을 찾지 못하셨다면 카카오톡 채널 <strong>레슨나라</strong>로 문의해 주세요.</div>' +
+        '<div class="callout" style="margin-top:18px">원하는 답을 찾지 못하셨다면 카카오톡 채널 <a class="kakao-inline" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">레슨나라</a>로 문의해 주세요.</div>' +
       '</div></div>';
     return { title: '자주 묻는 질문 — 레슨나라', html: html };
   }
@@ -1565,10 +1565,11 @@
               '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="개인정보 수집 동의" required />문의 처리를 위한 개인정보(이름·연락처·이메일) 수집에 동의합니다.</label></div>' +
               '<div class="form-actions"><button class="btn btn-primary" type="submit">' + ICON.mail + '문의 접수하기</button><button class="btn btn-ghost" type="reset">다시 쓰기</button></div>' +
             '</form>' +
-            '<div class="card" style="padding:20px 22px;margin-top:16px;display:flex;gap:14px;align-items:flex-start">' +
+            '<a class="card contact-kakao" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer" style="padding:20px 22px;margin-top:16px;display:flex;gap:14px;align-items:flex-start">' +
               '<span class="quick-icon" style="background:#fff3d6;color:#b06d00;width:40px;height:40px">' + ICON.chat + '</span>' +
-              '<div><b style="font-size:14px">카카오톡으로도 문의하실 수 있습니다</b><p style="font-size:13px;color:var(--muted);margin-top:4px">채널 아이디 lessonnara · 카카오톡에서 ‘레슨나라’ 검색 · 상담시간 ' + esc(D.company.hours) + '</p></div>' +
-            '</div>' +
+              '<div style="flex:1"><b style="font-size:14px">카카오톡으로도 문의하실 수 있습니다</b><p style="font-size:13px;color:var(--muted);margin-top:4px">채널 아이디 lessonnara · 카카오톡에서 ‘레슨나라’ 검색 · 상담시간 ' + esc(D.company.hours) + '</p></div>' +
+              '<span class="contact-kakao-go">채널 열기' + ICON.arrow + '</span>' +
+            '</a>' +
           '</div>' +
         '</div>' +
       '</div></div>';
@@ -2978,6 +2979,29 @@
       }
     }
   });
+
+  /* =========================================================
+     카카오톡 채널 열기
+     ---------------------------------------------------------
+     [카톡 상담] 등 data-action="kakao" 버튼의 공통 핸들러.
+     PC·모바일 모두 새 탭으로 열고, 팝업이 차단되어 window.open이
+     null을 돌려주면 현재 창에서 바로 이동한다. (noopener 적용)
+     ========================================================= */
+  function openKakao(url) {
+    const target = String(url || (D.company && D.company.kakaoUrl) || 'https://pf.kakao.com/_ljyyb/chat');
+    let win = null;
+    try { win = window.open(target, '_blank'); } catch (err) { win = null; }
+    if (win) {
+      try { win.opener = null; } catch (err) { /* noop */ }
+      return;
+    }
+    /* 팝업 차단 → 현재 창 이동 */
+    try {
+      window.location.href = target;
+    } catch (err) {
+      toast('카카오톡 채널 주소: ' + target);
+    }
+  }
 
   /* =========================================================
      AUTH MODALS
