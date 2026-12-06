@@ -1025,6 +1025,14 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-web{background:#ede9fe;color:#5b3bc4}
 .adm-ref{background:#fdeaf5;color:#a1166b}
 .adm-new{background:#ede9fe;color:#4c1d95;box-shadow:0 0 0 1px #c4b5fd inset}
+/* 월 매출 표 안 정산 상태 토글 (2026-12-06) */
+.adm-settle-toggle{cursor:pointer;font-family:inherit;line-height:1.4;border:1px solid transparent;transition:box-shadow .15s ease,transform .15s ease}
+.adm-settle-toggle:hover{box-shadow:0 0 0 2px rgba(88,68,168,.28);transform:translateY(-1px)}
+.adm-settle-toggle:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(88,68,168,.45)}
+.adm-settle-toggle[disabled]{opacity:.55;cursor:progress;transform:none;box-shadow:none}
+.adm-settle-swap{display:inline-block;margin-left:4px;font-size:10.5px;font-weight:700;opacity:.55}
+.adm-settle-toggle:hover .adm-settle-swap,.adm-settle-toggle:focus-visible .adm-settle-swap{opacity:1}
+.adm-settle-hint{opacity:.85}
 /* ===== 12월 개편 기념 이벤트 (~2026.12.31) ===== */
 .event-sec{padding:24px 0 0}
 .event-banner{position:relative;overflow:hidden;border-radius:24px;padding:clamp(20px,2.6vw,30px);
