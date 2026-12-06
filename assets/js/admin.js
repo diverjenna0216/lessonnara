@@ -2055,6 +2055,7 @@ window.LNAdmin = (function () {
 
   /* ---------- toast ---------- */
   let toastTimer = null;
+  let toastRemoveTimer = null;
   function toastAdmin(msg) {
     const root = document.getElementById('toast-root');
     if (!root) return;
@@ -2066,10 +2067,14 @@ window.LNAdmin = (function () {
     }
     el.textContent = msg;
     requestAnimationFrame(() => el.classList.add('show'));
+    /* 연속으로 띄울 때 앞 토스트의 제거 예약이 새 토스트를 지우지 않게 취소한다 */
     clearTimeout(toastTimer);
+    clearTimeout(toastRemoveTimer);
     toastTimer = setTimeout(() => {
       el.classList.remove('show');
-      setTimeout(() => { if (el.parentNode) el.remove(); }, 240);
+      toastRemoveTimer = setTimeout(() => {
+        if (el.parentNode && !el.classList.contains('show')) el.remove();
+      }, 240);
     }, 2600);
   }
 
@@ -3212,7 +3217,7 @@ window.LNAdmin = (function () {
         '<label class="adm-check"><input type="checkbox" id="adm-sales-incl"' + (s.includeExcluded ? ' checked' : '') + ' /> <span>제외한 건도 보기</span></label>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="sales-refresh">↻ 새로고침</button>' +
       '</div>' +
-      '<p class="adm-fhint" style="margin:8px 0 0">정산 완료일(아직 입금 전이면 매칭 확정일) 기준 월별 매출입니다. 레슨 신청·매칭 데이터는 지우지 않고, [×] 는 이 달 매출 집계에서만 뺍니다.</p>' +
+      '<p class="adm-fhint" style="margin:8px 0 0">정산 완료일(아직 입금 전이면 매칭 확정일) 기준 월별 매출입니다. 레슨 신청·매칭 데이터는 지우지 않고, [×] 는 이 달 매출 집계에서만 뺍니다.<br />표의 <b>정산 상태</b> 배지를 누르면 <b>정산 대기 ↔ 입금 완료</b>로 바로 바뀌고(잘못 눌렀으면 다시 눌러 되돌림), 위 합계도 함께 다시 계산됩니다.</p>' +
     '</div>' +
       '<div class="adm-summary adm-sales-sum" id="adm-sales-sum">' +
         salesCard('총 레슨비', 'tuition', '성사된 레슨의 첫 달 레슨비 합계') +
@@ -3247,6 +3252,34 @@ window.LNAdmin = (function () {
     } catch (err) {
       list.innerHTML = '<div class="adm-empty">' + esc(err.message || '매출을 불러오지 못했습니다.') + '</div>';
     } finally { s.loading = false; }
+  }
+
+  /* 정산 상태 셀 — 표 안에서 바로 토글한다.
+     · 제외 행·정산 금액이 없는 ‘계산 전’ 행은 누를 수 없는 배지로 둔다(실수 토글 방지).
+     · 눌린 버튼은 data-settled 로 현재 상태를 들고 있어 ‘다시 누르면 되돌리기’가 된다. */
+  function salesSettleable(r) {
+    return !r.excluded && !!r.calculated && Number(r.tuition || 0) > 0;
+  }
+  function salesStatusCell(r) {
+    if (r.excluded) {
+      return '<span class="adm-st adm-mute">제외</span>' + (r.exclude_reason
+        ? '<span class="adm-dim" style="display:block;font-size:11px">' + esc(r.exclude_reason) + '</span>' : '');
+    }
+    if (!salesSettleable(r)) {
+      return '<span class="adm-st adm-mute" title="정산 계산기에서 첫 달 레슨비와 수수료를 먼저 저장하면 바로 바꿀 수 있습니다">계산 전</span>';
+    }
+    const settled = !!r.settled;
+    const label = settled ? '입금 완료' : '정산 대기';
+    const next = settled ? '정산 대기' : '입금 완료';
+    return '<button class="adm-st ' + (settled ? 'adm-done' : 'adm-wait') + ' adm-settle-toggle" type="button"' +
+      ' data-admin-action="sales-settle" data-id="' + esc(r.candidate_id) + '" data-lesson="' + esc(r.lesson_no) + '"' +
+      ' data-settled="' + (settled ? '1' : '0') + '" aria-pressed="' + (settled ? 'true' : 'false') + '"' +
+      ' aria-label="#' + esc(r.lesson_no) + ' 정산 상태 ' + label + ' — 누르면 ' + next + '(으)로 바꿉니다"' +
+      ' title="누르면 ' + next + '(으)로 바꿉니다">' + label +
+      '<span class="adm-settle-swap" aria-hidden="true">⇄</span></button>' +
+      (settled && r.settled_at
+        ? '<span class="adm-dim" style="display:block;font-size:11px">' + esc(r.settled_at) + '</span>'
+        : '<span class="adm-dim adm-settle-hint" style="display:block;font-size:11px">누르면 입금 완료</span>');
   }
 
   function paintSales() {
@@ -3292,12 +3325,7 @@ window.LNAdmin = (function () {
         '<span>신청번호</span><span>학부모 · 지역</span><span>악기</span><span>선생님</span>' +
         '<span>총 레슨비</span><span>레슨나라 입금액</span><span>정산 상태</span><span>제외</span>' +
       '</div>' + rows.map((r) => {
-      const status = r.excluded
-        ? '<span class="adm-st adm-mute">제외</span>' + (r.exclude_reason
-            ? '<span class="adm-dim" style="display:block;font-size:11px">' + esc(r.exclude_reason) + '</span>' : '')
-        : (r.settled
-          ? '<span class="adm-st adm-done">입금 완료</span><span class="adm-dim" style="display:block;font-size:11px">' + esc(r.settled_at || '') + '</span>'
-          : (r.calculated ? '<span class="adm-st adm-wait">정산 대기</span>' : '<span class="adm-st adm-mute">계산 전</span>'));
+      const status = salesStatusCell(r);
       return '<div class="adm-row adm-row-sales' + (r.excluded ? ' is-excluded' : '') + '">' +
         '<span class="adm-mono">#' + esc(r.lesson_no) + '</span>' +
         '<span class="adm-cell2"><b>' + esc(dash(r.parent)) + '</b><span>' + esc(salesRegion(r.addr) || '-') + '</span></span>' +
@@ -3326,6 +3354,49 @@ window.LNAdmin = (function () {
       await loadSales(true);
     } catch (err) {
       toastAdmin(err.message || '적용하지 못했습니다.');
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  /* 표 안 정산 상태 토글 — 실수해도 다시 눌러 되돌린다.
+     · 정산 대기 → 입금 완료: ln_admin_settle_done (오늘 날짜가 정산 완료일로 기록)
+     · 입금 완료 → 정산 대기: ln_admin_settle_undo
+     · 바꾼 뒤에는 이 달 매출(합계 카드 + 목록)을 그대로 다시 불러와 즉시 반영한다. */
+  async function toggleSalesSettled(lessonNo, candidateId, wasSettled, btn) {
+    if (btn) btn.disabled = true;
+    const s = salesIfNeeded();
+    try {
+      if (wasSettled) {
+        await apiRpc('ln_admin_settle_undo', {
+          p_lesson_no: Number(lessonNo),
+          p_candidate_id: candidateId ? Number(candidateId) : null,
+        });
+      } else {
+        await apiRpc('ln_admin_settle_done', {
+          p_lesson_no: Number(lessonNo),
+          p_candidate_id: candidateId ? Number(candidateId) : null,
+          p_note: null,
+        });
+      }
+      /* 레슨 신청 관리 탭에 이미 불러 둔 행이 있으면 진행 단계도 같이 맞춰 둔다 */
+      const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(lessonNo))[0];
+      if (lrow) { lrow.bd_stage = wasSettled ? '첫수업/정산대기' : '완료'; applyLessonFilters(); }
+      await loadSales(true);
+      const d = s.data || {};
+      const rows = d.rows || [];
+      const stillHere = rows.some((r) => String(r.candidate_id) === String(candidateId) && !r.excluded);
+      const now = kstNowMonth();
+      if (wasSettled) {
+        toastAdmin(stillHere
+          ? '정산 대기로 되돌렸습니다. 다시 누르면 입금 완료로 바뀝니다.'
+          : '정산 대기로 되돌렸습니다. 매출이 매칭 확정한 달로 돌아가 이 달 목록에서는 빠졌습니다.');
+      } else {
+        toastAdmin(stillHere
+          ? '입금 완료로 바꿨습니다. 다시 누르면 정산 대기로 되돌릴 수 있습니다.'
+          : '입금 완료로 바꿨습니다. 정산 완료일 기준으로 ' + monthLabel(now.year, now.month) + ' 매출로 옮겨졌습니다.');
+      }
+    } catch (err) {
+      toastAdmin(err.message || '정산 상태를 바꾸지 못했습니다.');
       if (btn) btn.disabled = false;
     }
   }
@@ -3603,6 +3674,7 @@ window.LNAdmin = (function () {
       case 'sales-refresh': loadSales(true); toastAdmin('매출을 새로 불러왔습니다.'); break;
       case 'sales-exclude': setSalesExcluded(el.dataset.lesson, el.dataset.id, true, el); break;
       case 'sales-restore': setSalesExcluded(el.dataset.lesson, el.dataset.id, false, el); break;
+      case 'sales-settle': toggleSalesSettled(el.dataset.lesson, el.dataset.id, el.dataset.settled === '1', el); break;
       /* 활성 필터 안내의 ‘전체 보기’ → 상태 필터만 해제 */
       case 'adm-lesson-clearbar': {
         state.lesson.status = '';
