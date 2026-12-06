@@ -918,8 +918,8 @@ window.LNAdmin = (function () {
       list.innerHTML = '<div class="adm-row adm-row-head adm-row-lesson">' +
           '<span>신청자</span><span>연락처</span><span>과목</span><span>지역</span><span>신청일</span><span>상태</span><span class="adm-rowselcell-head">상태 변경</span>' +
         '</div>' + s.rows.map((r) => {
-        return '<div class="adm-row adm-row-lesson" role="button" tabindex="0" data-admin-action="lesson-open" data-id="' + r.bd_idx + '">' +
-          '<span class="adm-name">' + esc(dash(r.bd_writer)) + '</span>' +
+        return '<div class="adm-row adm-row-lesson" data-admin-action="lesson-open" data-id="' + r.bd_idx + '">' +
+          '<span class="adm-name"><button class="adm-name-btn" type="button" data-admin-action="lesson-open" data-id="' + r.bd_idx + '" aria-label="' + esc(dash(r.bd_writer)) + ' 님 신청 상세 열기">' + esc(dash(r.bd_writer)) + '</button></span>' +
           '<span class="adm-mono">' + esc(dash(r.bd_cell)) + '</span>' +
           '<span>' + esc(lessonSubject(r)) + '</span>' +
           '<span class="adm-addr">' + esc([r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ').slice(0, 26) || '-') + '</span>' +
@@ -3131,8 +3131,6 @@ window.LNAdmin = (function () {
     else if (el.id === 'adm-teacher-q') { e.preventDefault(); state.teacher.q = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-t-dong') { e.preventDefault(); clearTimeout(dongTimer); state.teacher.dong = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-member-q') { e.preventDefault(); state.member.q = el.value; state.member.page = 1; switchTab('members'); }
-    /* 목록 행은 div + role=button 이라 키보드 Enter 로도 상세를 연다 */
-    else if (el.classList && el.classList.contains('adm-row') && el.dataset.adminAction) { e.preventDefault(); el.click(); }
   });
 
   document.addEventListener('click', (e) => {
