@@ -541,14 +541,18 @@
     */
     const promo = '';
 
+    /* 2026-12-07 제이(@jei338) 요청 — 홈 하단 보라색 배너에 [선생님 등록] 버튼 추가.
+       배치 순서: 레슨 신청(#/request) · 선생님 등록(#/teacher-register) · 카톡 상담(data-action="kakao").
+       배너·버튼 배치는 style.css 의 .cta-banner / .cta-actions 가 담당합니다(모바일에서 1+2 배치). */
     const cta =
-      '<section style="padding:0 0 76px"><div class="container">' +
-        '<div style="background:linear-gradient(120deg,var(--violet-700),var(--violet-500));border-radius:26px;padding:clamp(28px,4vw,48px);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;box-shadow:0 20px 50px rgba(63,42,146,.28)">' +
-          '<div><h2 style="font-size:clamp(21px,2.4vw,28px);font-weight:800;letter-spacing:-.04em;line-height:1.35">레슨, 어디서부터 시작할지 모르겠다면</h2>' +
-          '<p style="color:#ddd3ff;margin-top:8px;font-size:14.5px">레슨 정보만 남겨주세요. 매니저가 가장 맞는 선생님을 찾아 연락드립니다.</p></div>' +
-          '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
-            '<a class="btn btn-lg" style="background:#fff;color:var(--violet-700)" href="#/request">레슨 신청</a>' +
-            '<button class="btn btn-lg" style="background:rgba(255,255,255,.14);color:#fff" data-action="kakao">카톡 상담</button>' +
+      '<section class="cta-band" style="padding:0 0 76px"><div class="container">' +
+        '<div class="cta-banner">' +
+          '<div class="cta-copy"><h2 class="cta-title">레슨, 어디서부터 시작할지 모르겠다면</h2>' +
+          '<p class="cta-lead">레슨 정보만 남겨주세요. 매니저가 가장 맞는 선생님을 찾아 연락드립니다.</p></div>' +
+          '<div class="cta-actions">' +
+            '<a class="btn btn-lg cta-btn-primary" href="#/request">레슨 신청</a>' +
+            '<a class="btn btn-lg cta-btn-teacher" href="#/teacher-register">선생님 등록</a>' +
+            '<button class="btn btn-lg cta-btn-kakao" data-action="kakao">카톡 상담</button>' +
           '</div>' +
         '</div>' +
       '</div></section>';
