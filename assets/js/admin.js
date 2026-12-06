@@ -536,6 +536,8 @@ window.LNAdmin = (function () {
       (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>';
   }
   function statusOf(r) {
+    /* 2026-12-06 예치금 폐지: 예전 데이터의 ‘예치금 대기’는 ‘방문상담 예정’으로 읽는다. */
+    if (r && r.bd_stage === '예치금 대기') return '방문상담 예정';
     if (r && r.bd_stage && STATUS_CLASS[r.bd_stage]) return r.bd_stage;
     const v = (r && r.bd_etc && String(r.bd_etc).trim()) || '';
     if (v === '상담중') return '상담완료';
@@ -547,9 +549,13 @@ window.LNAdmin = (function () {
     return '<span class="adm-st adm-' + (STATUS_CLASS[s] || 'wait') + '">' + esc(stageText(s)) + '</span>';
   }
   /* 레슨 목록 행에서 바로 쓰는 상태 변경 셀렉트 — 상세 화면과 같은 ln_admin_stage RPC 를 부른다 */
+  /* 예전 데이터(‘예치금 대기’)처럼 지금 목록에 없는 단계가 저장돼 있어도 그 값을 보여 준다. */
+  function statusListWith(cur) {
+    return (cur && STATUS.indexOf(cur) < 0) ? STATUS.concat([cur]) : STATUS;
+  }
   function inlineStatusSelect(cur, id) {
     return '<select class="input adm-inline-status" data-admin-action="status-set" data-id="' + esc(id) + '" aria-label="진행 상태 바로 변경" title="진행 상태 바로 변경">' +
-      STATUS.map((st) => '<option value="' + esc(st) + '"' + (cur === st ? ' selected' : '') + '>' + esc(stageText(st)) + '</option>').join('') +
+      statusListWith(cur).map((st) => '<option value="' + esc(st) + '"' + (cur === st ? ' selected' : '') + '>' + esc(stageText(st)) + '</option>').join('') +
       '</select>';
   }
   function phoneLinks(phone) {
@@ -949,7 +955,7 @@ window.LNAdmin = (function () {
       '<div class="adm-status-row">' +
         '<label for="adm-status-select"><b>진행 상태</b></label>' +
         '<select class="input adm-select" id="adm-status-select" data-admin-action="status-set" data-id="' + esc(r.bd_idx) + '">' +
-          STATUS.map((st) => '<option value="' + esc(st) + '"' + (statusOf(r) === st ? ' selected' : '') + '>' + esc(stageText(st)) + '</option>').join('') +
+          statusListWith(statusOf(r)).map((st) => '<option value="' + esc(st) + '"' + (statusOf(r) === st ? ' selected' : '') + '>' + esc(stageText(st)) + '</option>').join('') +
         '</select>' +
         '<span class="adm-save-hint" id="adm-status-hint"></span>' +
       '</div>' +
