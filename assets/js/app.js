@@ -389,7 +389,6 @@
       '</span>' +
       (teacherEduLine(t) ? '<span class="teacher-edu">' + ICON.doc + '<span>' + esc(teacherEduLine(t)) + '</span></span>' : '') +
       '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(areaLabel(t)) + '</span>' +
-      '<span class="teacher-foot"><span class="date">최근 활동 ' + esc(t.date) + '</span></span>' +
     '</article>';
   }
 
@@ -526,7 +525,7 @@
       '<section class="section" style="background:linear-gradient(180deg,#fff,#f8f5ff)"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">레슨나라선생님</span>' +
           /* 2026-12-06 제이(@jei338) 요청 — 공개 화면에는 전체 선생님 인원수를 표시하지 않는다. */
-          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>최근 활동 프로필입니다.</p></div>' +
+          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>레슨나라에 등록된 음악 선생님 프로필입니다.</p></div>' +
           '<a class="link-more" href="#/teachers">전체 선생님' + ICON.arrow + '</a></div>' +
         '<div style="display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">' +
           '<span class="pill pill-verified">' + ICON.badge + '전공 인증 배지 운영</span>' +
@@ -2265,7 +2264,6 @@
         '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(groupsLabel(groups, { full: true })) + '</span>' +
         (app.intro ? '<span class="teacher-intro">' + esc(app.intro) + '</span>' : '') +
         (state === 'pending' ? '' : '<span class="reg-badge-slot">' + ICON.badge + '전공 인증을 신청하면 이 자리에 배지가 표시됩니다</span>') +
-        '<span class="teacher-foot"><span class="date">오늘 등록</span></span>' +
       '</div>' +
       '<div class="reg-later" style="margin-top:12px"><b>이렇게 보여요</b><p>이름은 <strong>‘' + esc(name) + '’</strong>으로 마스킹되고, 상세 거주 지역(집 주소)은 공개되지 않아요. 주소 대신 고른 <strong>방문 레슨 가능 구·군</strong>만 표시됩니다.</p></div>' +      '<div class="reg-later" style="margin-top:12px"><b>전공 인증 배지란?</b><p>졸업·재학 사실이나 전공을 확인한 선생님에게만 붙는 배지예요. 서류 1장, 학교 웹메일, 영상 링크, 카카오톡 중 편한 방법 하나로 신청할 수 있습니다.</p></div>' +
     '</div>';

@@ -393,10 +393,8 @@ svg{width:1.1em;height:1.1em;flex:none}
 .teacher-edu svg{width:13px;height:13px;flex:none;margin-top:2px;color:var(--violet-500)}
 .teacher-area{margin-top:14px;font-size:13.5px;color:var(--ink-2);line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:42px}
 .teacher-area svg{width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-right:3px;color:var(--violet-500)}
-.teacher-foot .go svg{width:14px;height:14px}
-.teacher-foot{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.teacher-foot .date{font-size:12px;color:var(--muted)}
-.teacher-foot .go{font-size:13px;font-weight:700;color:var(--violet-700);display:inline-flex;align-items:center;gap:4px}
+/* 2026-12-07 제이(@jei338) 요청 — 공개 카드의 '최근 활동 날짜' 줄(teacher-foot)을 없앴다.
+   날짜 줄이 사라진 만큼 카드 하단은 레슨 가능 지역(.teacher-area)에서 자연스럽게 마무리된다. */
 
 .tabs{display:inline-flex;padding:5px;border-radius:999px;background:var(--gray-100);gap:4px}
 .tabs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
