@@ -174,7 +174,7 @@ window.LNApi = (function () {
   /* 공개 화면은 학교명 미노출 — 뷰도 school/grad_school 을 NULL 로 내려주지만 컬럼 자체는 요청하지 않는다 */
   const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,reg_date,instrument_name,is_verified,school_major,grad_major';
   const TEACHER_FULL_SELECT = TEACHER_LIST_SELECT;
-  const LESSON_LIST_SELECT = 'lesson_no,title,writer_masked,sido,sigungu,subject_code_1,subject_kind_code_1,subject_code_2,subject_kind_code_2,scholarship_code,comment_count,web_apply_count,lesson_cnt,lesson_min,hope_day,reg_date';
+  const LESSON_LIST_SELECT = 'lesson_no,title,writer_masked,sido,sigungu,subject_code_1,subject_kind_code_1,subject_code_2,subject_kind_code_2,scholarship_code,comment_count,web_apply_count,lesson_cnt,lesson_min,hope_day,reg_date,stage';
   const LESSON_FULL_SELECT = LESSON_LIST_SELECT + ',hope_place,hope_place_etc,lesson_form,start_type,start_hour,end_type,end_hour,study_level,contact_time';
 
   /* ---------- PostgREST 필터식 ---------- */
@@ -271,6 +271,7 @@ window.LNApi = (function () {
       region: [r.sido, r.sigungu].filter(Boolean).join(' ') || '지역 미기재',
       age: label(SCHOLARSHIP_SHORT, r.scholarship_code) || '학년 미기재',
       date: fmtDate(r.reg_date),
+      status: r.stage || '',
       comments: (r.comment_count || 0) + (r.web_apply_count || 0),
       webApplies: r.web_apply_count || 0,
       cnt: r.lesson_cnt,

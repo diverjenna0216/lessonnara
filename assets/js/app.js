@@ -292,19 +292,45 @@
       '</div></section>';
   }
 
-  function statusPill(status) {
-    const map = {
-      '연결대기': 'pill-amber', '방문상담': 'pill-blue', '연결완료': 'pill-mint',
-      '연결보류': 'pill-gray', '연결취소': 'pill-rose',
-    };
-    return '<span class="pill ' + (map[status] || 'pill-gray') + '">' + esc(status) + '</span>';
+  /* ---------- 레슨 진행 상태 → 공개 표기 ----------
+     DB(bd_stage)의 관리자 단계와 이관 데이터의 예전 값을 모두 받아,
+     학부모·선생님이 바로 이해하는 말로 바꾼다. 상태를 새로 만들지 않고 실제 값만 옮긴다. */
+  const LESSON_STAGE = {
+    '신규문의': ['모집중', 'pill-violet'],
+    '연결대기': ['모집중', 'pill-violet'],
+    '상담완료': ['상담 진행', 'pill-blue'],
+    '연결보류': ['상담 진행', 'pill-blue'],
+    '선생님 응답대기': ['매칭 조율 중', 'pill-blue'],
+    '학부모 선택대기': ['매칭 조율 중', 'pill-blue'],
+    '방문상담 예정': ['방문상담 예정', 'pill-amber'],
+    '예치금 대기': ['방문상담 예정', 'pill-amber'],
+    '방문상담': ['방문상담 예정', 'pill-amber'],
+    '첫수업/정산대기': ['수업 시작', 'pill-mint'],
+    '완료': ['매칭완료', 'pill-mint'],
+    '연결완료': ['매칭완료', 'pill-mint'],
+    '취소': ['마감', 'pill-gray'],
+    '연결취소': ['마감', 'pill-gray'],
+  };
+  function lessonStageLabel(status) {
+    const m = LESSON_STAGE[String(status == null ? '' : status).trim()];
+    return m ? m[0] : '';
+  }
+  function lessonStageBadge(status) {
+    const m = LESSON_STAGE[String(status == null ? '' : status).trim()];
+    if (!m) return '<span class="lesson-stage"></span>';
+    return '<span class="lesson-stage"><span class="pill ' + m[1] + '">' + esc(m[0]) + '</span></span>';
   }
 
+  /* 레슨 한 줄: 등록일 대신 진행 상태를 앞세우고, 지원이 있을 때만 ‘지원 N’을 보여 준다.
+     (지원 0을 줄줄이 늘어놓지 않는다 — 실제 지원이 있는 레슨이 눈에 띄게) */
   function lessonRow(l) {
+    const support = Number(l.comments || 0);
     return '<a class="lesson-row" href="#/lesson/' + l.id + '">' +
       '<span class="lesson-title">' + esc(l.instrument) + ' 레슨<span class="sub">' + esc(l.region) + (l.instrument2 ? ' · ' + esc(l.instrument2) : '') + '</span></span>' +
-      '<span class="lesson-meta"><span class="lesson-age">' + esc(l.age) + '</span><span class="lesson-date">' + esc(l.date) + '</span></span>' +
-      '<span class="lesson-reply' + (l.comments ? ' has' : '') + '" title="선생님 지원">' + ICON.reply + num(l.comments) + '</span>' +
+      '<span class="lesson-meta"><span class="lesson-age">' + esc(l.age) + '</span>' + lessonStageBadge(l.status) + '</span>' +
+      (support > 0
+        ? '<span class="lesson-reply has" title="선생님 지원 ' + support + '명">' + ICON.reply + '지원 ' + num(support) + '</span>'
+        : '<span class="lesson-reply none" aria-hidden="true"></span>') +
     '</a>';
   }
 
@@ -488,10 +514,10 @@
     const lessonSection =
       '<section class="section"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">새로 들어온 레슨</span>' +
-          '<h2>지금 연결을 기다리는 레슨</h2><p>선생님들은 원하는 레슨에 댓글로 지원할 수 있습니다. 개인정보 보호를 위해 연락처는 남기지 않습니다.</p></div>' +
+          '<h2>최근 레슨과 매칭 현황</h2><p>선생님들은 원하는 레슨에 지원할 수 있습니다. 개인정보 보호를 위해 연락처는 남기지 않습니다.</p></div>' +
           '<a class="link-more" href="#/lessons">전체 레슨 보기' + ICON.arrow + '</a></div>' +
         '<div class="list-card" id="home-lesson-list">' +
-          '<div class="list-head"><span>레슨</span><span>학생</span><span>등록일</span><span>지원</span></div>' +
+          '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
           '<div class="list-loading">레슨 목록을 불러오는 중…</div>' +
         '</div>' +
       '</div></section>';
@@ -601,7 +627,7 @@
       }
       const box = document.getElementById('home-lesson-list');
       if (box && box.isConnected) {
-        box.innerHTML = '<div class="list-head"><span>레슨</span><span>학생</span><span>등록일</span><span>지원</span></div>' +
+        box.innerHTML = '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
           (res.rows.length
             ? res.rows.map((r) => lessonRow(API.lessonFromRow(r, D))).join('')
             : '<div class="list-loading">등록된 레슨이 없습니다.</div>');
@@ -609,8 +635,8 @@
     }).catch(() => {
       const box = document.getElementById('home-lesson-list');
       if (box && box.isConnected) {
-        box.innerHTML = '<div class="list-head"><span>레슨</span><span>학생</span><span>등록일</span><span>지원</span></div>' +
-          D.lessons.slice(0, 5).map((l) => lessonRow({ id: l.id, instrument: l.instrument, region: l.region, instrument2: '', age: l.age, date: l.date, comments: l.comments })).join('') +
+        box.innerHTML = '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
+          D.lessons.slice(0, 5).map((l) => lessonRow({ id: l.id, instrument: l.instrument, region: l.region, instrument2: '', age: l.age, date: l.date, status: l.status, comments: l.comments })).join('') +
           '<p style="font-size:12px;color:var(--muted);padding:10px 20px">실시간 레슨 정보를 불러오지 못해 예시 데이터를 보여드리고 있습니다.</p>';
       }
     });
@@ -898,13 +924,15 @@
   /* =========================================================
      LESSONS
      ========================================================= */
-  const lessonState = { sido: '', instrument: '', status: '', q: '', page: 1, per: 10 };
+  const lessonState = { sido: '', instrument: '', status: '', sort: 'new', q: '', page: 1, per: 10 };
 
   function filterLessons() {
-    return D.lessons.filter((l) => {
+    const list = D.lessons.filter((l) => {
       if (lessonState.sido && l.sido !== lessonState.sido) return false;
       if (lessonState.instrument && l.instrument !== lessonState.instrument) return false;
-      if (lessonState.status && l.status !== lessonState.status) return false;
+      const stage = lessonStageLabel(l.status);
+      if (lessonState.status === 'done' && stage !== '매칭완료') return false;
+      if (lessonState.status === 'active' && (stage === '매칭완료' || stage === '마감')) return false;
       if (lessonState.q) {
         const q = lessonState.q.replace(/\s/g, '');
         const hay = (l.raw + l.age + l.region + l.instrument).replace(/\s/g, '');
@@ -912,6 +940,8 @@
       }
       return true;
     });
+    if (lessonState.sort === 'support') list.sort((a, b) => (b.comments || 0) - (a.comments || 0));
+    return list;
   }
 
   const LESSON_CHIPS = ['피아노', '바이올린', '첼로', '플룻', '클라리넷', '리코더', '오카리나', '성악', '통기타', '드럼', '보컬', '색소폰', '우쿨렐레', '가야금'];
@@ -921,6 +951,8 @@
     const f = [];
     if (lessonState.sido) f.push(API.eq('sido', lessonState.sido));
     if (lessonState.instrument) API.instrumentFilters(lessonState.instrument).forEach((x) => f.push(x));
+    if (lessonState.status === 'active') { f.push('stage.neq.완료'); f.push('stage.neq.취소'); }
+    if (lessonState.status === 'done') f.push(API.eq('stage', '완료'));
     if (lessonState.q) {
       const q = API.clean(lessonState.q);
       if (q) {
@@ -936,11 +968,23 @@
     return API.topAnd(f);
   }
 
+  function lessonOrder() {
+    return lessonState.sort === 'support'
+      ? 'comment_count.desc.nullslast,reg_date.desc.nullslast,lesson_no.desc'
+      : 'reg_date.desc.nullslast,lesson_no.desc';
+  }
+
   function pageLessons() {
     lessonState.page = 1;
+    const statusChips = [['', '전체' ], ['active', '진행 중'], ['done', '매칭완료']];
     const html = pageHead('새로 들어온 레슨', '학생·학부모님이 신청한 레슨입니다. 마음에 맞는 레슨을 열어 [지원하기]로 바로 지원할 수 있습니다.', [['레슨신청'], ['새로 들어온 레슨']]) +
       '<div class="page-body"><div class="container">' +
-        '<div class="filter-bar" style="margin-bottom:18px">' +
+        '<div class="stat-strip lesson-stats" id="lesson-stats" aria-label="레슨 진행 현황">' +
+          '<div class="stat"><b id="lesson-stat-all">·</b><span>접수된 레슨</span></div>' +
+          '<div class="stat"><b id="lesson-stat-done">·</b><span>매칭 완료</span></div>' +
+          '<div class="stat"><b id="lesson-stat-support">·</b><span>선생님 지원 받은 레슨</span></div>' +
+        '</div>' +
+        '<div class="filter-bar" style="margin:20px 0 18px">' +
           '<div class="field-inline grow">' + ICON.search + '<input class="input" id="lesson-q" type="search" placeholder="지역 또는 악기로 검색" value="' + esc(lessonState.q) + '" aria-label="레슨 검색" /></div>' +
           '<select class="input" id="lesson-sido" style="width:auto;min-width:132px" aria-label="시·도 선택">' +
             '<option value="">전체 지역</option>' + D.sidos.map((s) => '<option value="' + s + '"' + (lessonState.sido === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('') +
@@ -949,6 +993,15 @@
         '<div class="chip-row scroll-x" id="lesson-instruments" style="margin-bottom:16px">' +
           '<button class="chip' + (lessonState.instrument === '' ? ' active' : '') + '" data-action="lesson-instrument" data-value="">전체 악기</button>' +
           LESSON_CHIPS.map((i) => '<button class="chip' + (lessonState.instrument === i ? ' active' : '') + '" data-action="lesson-instrument" data-value="' + esc(i) + '">' + esc(i) + '</button>').join('') +
+        '</div>' +
+        '<div class="lesson-tools">' +
+          '<div class="chip-row" id="lesson-status">' +
+            statusChips.map(([v, label]) => '<button class="chip' + (lessonState.status === v ? ' active' : '') + '" data-action="lesson-status" data-value="' + v + '">' + esc(label) + '</button>').join('') +
+          '</div>' +
+          '<label class="lesson-sort"><select class="input" id="lesson-sort" aria-label="레슨 정렬">' +
+            '<option value="new"' + (lessonState.sort === 'new' ? ' selected' : '') + '>최신 등록순</option>' +
+            '<option value="support"' + (lessonState.sort === 'support' ? ' selected' : '') + '>지원 많은 순</option>' +
+          '</select></label>' +
         '</div>' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">' +
           '<p id="lesson-count" style="font-size:13px;color:var(--muted)">레슨 목록을 불러오는 중…</p>' +
@@ -959,6 +1012,18 @@
       '</div></div>';
 
     return { title: '새로 들어온 레슨 — 레슨나라', html: html, after: initLessons };
+  }
+
+  /* 누적 현황 — 실제 공개 뷰 집계(전체·매칭완료·지원이 달린 레슨)만 보여 준다. */
+  const lessonStats = { loaded: false };
+  function loadLessonStats() {
+    if (!API || !API.count || lessonStats.loaded) return;
+    lessonStats.loaded = true;
+    const put = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = num(n); };
+    API.count('public_lessons_view', '', 'lesson_no').then((n) => put('lesson-stat-all', n)).catch(() => {});
+    /* 최상위 필터는 'col=op.값' 형식이어야 한다('col.op.값'은 무시되어 전체 건수가 온다). */
+    API.count('public_lessons_view', 'stage=eq.' + encodeURIComponent('완료'), 'lesson_no').then((n) => put('lesson-stat-done', n)).catch(() => {});
+    API.count('public_lessons_view', 'comment_count=gt.0', 'lesson_no').then((n) => put('lesson-stat-support', n)).catch(() => {});
   }
 
   function renderLessonList() {
@@ -972,7 +1037,7 @@
     API.select('public_lessons_view', {
       select: API.LESSON_LIST_SELECT,
       filter: lessonFilter(),
-      order: 'reg_date.desc.nullslast,lesson_no.desc',
+      order: lessonOrder(),
       limit: lessonState.per,
       offset: offset,
       count: true,
@@ -982,7 +1047,7 @@
       lessonLive.fallback = false;
       lessonLive.total = res.total == null ? res.rows.length : res.total;
       lessonLive.rows = res.rows.map((r) => API.lessonFromRow(r, D));
-      if (!lessonLive.allTotal && !lessonState.sido && !lessonState.instrument && !lessonState.q) lessonLive.allTotal = lessonLive.total;
+      if (!lessonLive.allTotal && !lessonState.sido && !lessonState.instrument && !lessonState.q && !lessonState.status) lessonLive.allTotal = lessonLive.total;
       paintLessonList(wrap);
     }).catch(() => {
       if (rid !== lessonLive.reqId) return;
@@ -1010,18 +1075,18 @@
         wrap.innerHTML = '<div class="empty"><span class="ic">' + ICON.search + '</span><h3>조건에 맞는 레슨이 없습니다</h3><p>지역이나 악기 필터를 바꿔서 다시 찾아보세요.</p></div>';
       } else {
         wrap.innerHTML = '<div class="list-card">' +
-          '<div class="list-head"><span>레슨</span><span>학생</span><span>등록일</span><span>지원</span></div>' +
+          '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
           lessonLive.rows.map(lessonRow).join('') + '</div>' +
           (lessonLive.fallback ? '<p style="font-size:12px;color:var(--muted);margin-top:10px">실시간 목록을 불러오지 못해 예시 데이터를 보여드리고 있습니다.</p>' : '');
       }
     }
-    const filtered = !!(lessonState.sido || lessonState.instrument || lessonState.q);
+    const filtered = !!(lessonState.sido || lessonState.instrument || lessonState.q || lessonState.status);
     const cntEl = document.getElementById('lesson-count');
     if (cntEl) {
       const all = lessonLive.allTotal || lessonLive.total;
       cntEl.innerHTML = filtered
         ? '조건에 맞는 레슨 <b id="lesson-total" style="color:var(--violet-700)">' + num(lessonLive.total) + '</b>건 · 전체 <b id="lesson-total-all" style="color:var(--ink-2)">' + num(all) + '</b>건'
-        : '전체 레슨 <b id="lesson-total-all" style="color:var(--ink-2)">' + num(all) + '</b>건 · 최신 등록순';
+        : '전체 레슨 <b id="lesson-total-all" style="color:var(--ink-2)">' + num(all) + '</b>건 · ' + (lessonState.sort === 'support' ? '지원 많은 순' : '최신 등록순');
     }
 
     const pages = Math.max(1, Math.ceil(lessonLive.total / lessonState.per));
@@ -1045,14 +1110,17 @@
 
   function initLessons() {
     renderLessonList();
+    loadLessonStats();
     const q = document.getElementById('lesson-q');
     const sido = document.getElementById('lesson-sido');
+    const sort = document.getElementById('lesson-sort');
     let t = null;
     if (q) q.addEventListener('input', () => {
       clearTimeout(t);
       t = setTimeout(() => { lessonState.q = q.value.trim(); lessonState.page = 1; renderLessonList(); }, 220);
     });
     if (sido) sido.addEventListener('change', () => { lessonState.sido = sido.value; lessonState.page = 1; renderLessonList(); });
+    if (sort) sort.addEventListener('change', () => { lessonState.sort = sort.value; lessonState.page = 1; renderLessonList(); });
   }
 
   function pageLessonDetail(id) {
@@ -1102,11 +1170,11 @@
       ['수업 수준', esc(API.label(API.STUDY_LEVEL, r.study_level) || '협의')],
       ['연락 가능 시간', esc(r.contact_time || '협의')],
       ['등록일', esc(l.date)],
-      ['선생님 지원', '<span id="lesson-support-count">' + num(l.comments) + '명</span>'],
+      ['선생님 지원', '<span id="lesson-support-count">' + (Number(l.comments) > 0 ? num(l.comments) + '명' : '아직 없음') + '</span>'],
     ].map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('');
 
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-        '<div style="display:flex;align-items:center;gap:8px"><span class="pill pill-violet">No.' + l.id + '</span><span class="pill pill-gray">' + esc(l.writer || '신청자') + '</span></div>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill pill-violet">No.' + l.id + '</span>' + lessonStageBadge(l.status) + '<span class="pill pill-gray">' + esc(l.writer || '신청자') + '</span></div>' +
         '<span style="font-size:12.5px;color:var(--muted)">등록 ' + esc(l.date) + '</span>' +
       '</div>' +
       '<h2 style="font-size:clamp(21px,2.6vw,27px);font-weight:800;letter-spacing:-.035em;margin-top:14px">' + esc(l.instrument) + ' 레슨 · ' + esc(l.region) + '</h2>' +
@@ -3077,6 +3145,12 @@
         lessonState.instrument = el.dataset.value;
         lessonState.page = 1;
         document.querySelectorAll('[data-action="lesson-instrument"]').forEach((t) => t.classList.toggle('active', t.dataset.value === lessonState.instrument));
+        renderLessonList();
+        break;
+      case 'lesson-status':
+        lessonState.status = el.dataset.value || '';
+        lessonState.page = 1;
+        document.querySelectorAll('[data-action="lesson-status"]').forEach((t) => t.classList.toggle('active', t.dataset.value === lessonState.status));
         renderLessonList();
         break;
       case 'lesson-page':
