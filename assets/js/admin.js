@@ -295,6 +295,44 @@ window.LNAdmin = (function () {
   const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_verify_photo_path,m_birth_year,m_birth_month,m_birth_day,m_birth_op';
   const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note,bd_admin_memo';
 
+  /* ---------- 레슨별 선생님 지원(댓글·홈페이지 직접 지원) 집계 ----------
+     목록 카드에 ‘지원 N’ 배지를 바로 띄우기 위해, 댓글은 글번호만 한 번에 받아 세고
+     상세 내역(작성자·내용·일시)은 카드를 펼칠 때 그때 한 건씩 불러온다.
+     집계는 state 밖에 두어 필터를 초기화해도 다시 받지 않는다. */
+  let lessonSupport = null;          /* { comments: {글번호: 개수}, web: {글번호: 개수} } */
+  let lessonSupportPromise = null;
+  const lessonActCache = {};         /* 글번호 → { c: [댓글], w: [웹 지원] } */
+  const lessonActOpen = {};          /* 글번호 → true (펼친 카드) */
+
+  function loadLessonSupport() {
+    if (lessonSupport) return Promise.resolve(lessonSupport);
+    if (lessonSupportPromise) return lessonSupportPromise;
+    lessonSupportPromise = Promise.all([
+      apiGetAll('t_bbs_comment', ['select=bd_idx', 'bm_bbs_code=eq.8', 'order=bc_idx.asc']),
+      apiGetAll('ln_match_candidates', ['select=lesson_no', 'apply_source=eq.web', 'order=id.asc']),
+    ]).then((parts) => {
+      const comments = {};
+      const web = {};
+      (parts[0] || []).forEach((c) => { const k = String(c.bd_idx); comments[k] = (comments[k] || 0) + 1; });
+      (parts[1] || []).forEach((c) => { const k = String(c.lesson_no); web[k] = (web[k] || 0) + 1; });
+      lessonSupport = { comments: comments, web: web };
+      return lessonSupport;
+    }).catch((err) => {
+      lessonSupportPromise = null;   /* 다음 새로고침 때 다시 시도 */
+      throw err;
+    });
+    return lessonSupportPromise;
+  }
+
+  /* 지원 개수 — 공개 레슨 목록의 ‘선생님 지원 N명’과 같은 기준(레거시 댓글 + 웹 지원) */
+  function supportOf(id) {
+    if (!lessonSupport) return null;
+    const k = String(id);
+    const c = lessonSupport.comments[k] || 0;
+    const w = lessonSupport.web[k] || 0;
+    return { c: c, w: w, n: c + w };
+  }
+
   const SIDO = [
     { key: '서울', aliases: ['서울'] }, { key: '부산', aliases: ['부산'] }, { key: '대구', aliases: ['대구'] },
     { key: '인천', aliases: ['인천'] }, { key: '광주', aliases: ['광주광역시'] }, { key: '대전', aliases: ['대전'] },
@@ -897,7 +935,12 @@ window.LNAdmin = (function () {
     if (s.all && !force) { applyLessonFilters(); return; }
     list.innerHTML = '<div class="list-loading">불러오는 중…</div>';
     try {
-      const rows = await apiGetAll('t_bbs_type_formail', ['select=' + LESSON_LIST_SELECT, 'order=bd_reg_date.desc.nullslast,bd_idx.desc']);
+      /* 지원 집계는 목록과 동시에 받는다. 집계가 늦거나 실패해도 목록은 그대로 뜬다. */
+      const parts = await Promise.all([
+        apiGetAll('t_bbs_type_formail', ['select=' + LESSON_LIST_SELECT, 'order=bd_reg_date.desc.nullslast,bd_idx.desc']),
+        loadLessonSupport().catch(() => null),
+      ]);
+      const rows = parts[0];
       s.all = rows.map(prepareLesson);
       applyLessonFilters();
     } catch (err) {
@@ -944,20 +987,136 @@ window.LNAdmin = (function () {
       list.innerHTML = '<div class="adm-empty">조건에 맞는 레슨 신청이 없습니다.</div>';
     } else {
       list.innerHTML = '<div class="adm-row adm-row-head adm-row-lesson">' +
-          '<span>신청자</span><span>연락처</span><span>과목</span><span>지역</span><span>신청일</span><span>상태</span><span class="adm-rowselcell-head">상태 변경</span>' +
+          '<span>신청자</span><span>연락처</span><span>과목</span><span>지역</span><span>신청일</span><span>지원</span><span>상태</span><span class="adm-rowselcell-head">상태 변경</span>' +
         '</div>' + s.rows.map((r) => {
-        return '<div class="adm-row adm-row-lesson" data-admin-action="lesson-open" data-id="' + r.bd_idx + '">' +
+        return '<div class="adm-lesson-item">' +
+          '<div class="adm-row adm-row-lesson" data-admin-action="lesson-open" data-id="' + r.bd_idx + '">' +
           '<span class="adm-name"><button class="adm-name-btn" type="button" data-admin-action="lesson-open" data-id="' + r.bd_idx + '" aria-label="' + esc(dash(r.bd_writer)) + ' 님 신청 상세 열기">' + esc(dash(r.bd_writer)) + '</button></span>' +
           '<span class="adm-mono">' + esc(dash(r.bd_cell)) + '</span>' +
           '<span>' + esc(lessonSubject(r)) + '</span>' +
           '<span class="adm-addr">' + esc([r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ').slice(0, 26) || '-') + '</span>' +
           '<span class="adm-date">' + esc(dateOf(r.bd_reg_date)) + '</span>' +
+          '<span class="adm-actcell">' + actBadgeHtml(r) + '</span>' +
           '<span>' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span> ' : '') + (r.bd_companion_yn ? '<span class="adm-st adm-ref">동반</span> ' : '') + (isSampleLesson(r) ? '<span class="adm-st adm-ref" title="공개 화면에는 표시되지 않는 예시 글입니다">샘플</span> ' : '') + statusChip(statusOf(r)) + '</span>' +
           '<span class="adm-rowselcell">' + inlineStatusSelect(statusOf(r), r.bd_idx) + '</span>' +
+          '</div>' + actPanelHtml(r.bd_idx) +
         '</div>';
       }).join('');
     }
     paintPager('lesson', s, () => loadLessons());
+    /* 펼쳐 둔 카드 중 아직 내역을 못 받은 건은 다시 불러온다(필터·상태 변경으로 목록을 다시 그린 경우) */
+    Object.keys(lessonActOpen).forEach((id) => { if (lessonActOpen[id] && !lessonActCache[id]) loadLessonAct(id); });
+  }
+
+  /* ---------- 레슨 카드의 ‘지원’ 배지 · 펼침 패널 ---------- */
+  function actBadgeHtml(r) {
+    const a = supportOf(r.bd_idx);
+    const open = lessonActOpen[String(r.bd_idx)];
+    if (!a) {
+      return '<span class="adm-actbtn is-none" title="지원 내역을 불러오지 못했습니다">💬 <span class="adm-actbtn-word">지원 </span>–</span>';
+    }
+    const cls = 'adm-actbtn' + (a.n ? ' has' : ' is-none') + (open ? ' open' : '');
+    const title = a.n
+      ? '지원 댓글 ' + a.c + '개 · 홈페이지 직접 지원 ' + a.w + '명 — 눌러서 내역 보기'
+      : '아직 지원한 선생님이 없습니다 — 눌러서 확인';
+    return '<button class="' + cls + '" type="button" data-admin-action="lesson-act" data-id="' + esc(r.bd_idx) + '"' +
+      ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="adm-act-' + esc(r.bd_idx) + '" title="' + esc(title) + '">' +
+      '💬 <span class="adm-actbtn-word">지원 </span>' + (a.n ? '<b>' + num(a.n) + '</b>' : '<span class="adm-actbtn-none">없음</span>') +
+      '<span class="adm-actbtn-caret" aria-hidden="true">▾</span></button>';
+  }
+
+  function actPanelHtml(id) {
+    const key = String(id);
+    if (!lessonActOpen[key]) return '';
+    return '<div class="adm-actpanel" id="adm-act-' + esc(key) + '">' + actPanelBody(key) + '</div>';
+  }
+
+  function actPanelBody(id) {
+    const data = lessonActCache[id];
+    if (!data) return '<div class="list-loading">지원 내역을 불러오는 중…</div>';
+    const cs = data.c || [];
+    const ws = data.w || [];
+    let html = '<div class="adm-actpanel-head">' +
+      '<b>지원 댓글 ' + num(cs.length) + '개</b>' +
+      '<span class="adm-dim">· 홈페이지 직접 지원 ' + num(ws.length) + '명</span>' +
+      '<button class="btn btn-ghost btn-sm adm-actpanel-open" type="button" data-admin-action="lesson-open" data-id="' + esc(id) + '">신청 상세 열기 →</button>' +
+      '</div>';
+    if (!cs.length && !ws.length) {
+      return html + '<p class="adm-actpanel-empty">아직 지원한 선생님이 없습니다. 선생님이 레슨 상세에서 지원하면 이 자리에 바로 표시됩니다.</p>';
+    }
+    if (cs.length) {
+      html += '<div class="adm-actlist">' + cs.map((c) =>
+        '<div class="adm-comment"><div class="adm-comment-head"><b>' + esc(dash(c.bc_writer)) + '</b>' +
+          '<span>' + esc(dateOf(c.bc_reg_date)) + ' · 지원 댓글</span></div>' +
+          '<p>' + esc(c.bc_comment || '') + '</p></div>').join('') + '</div>';
+    }
+    if (ws.length) {
+      html += '<div class="adm-actlist">' + ws.map((w) => {
+        const meta = [w.apply_phone_display || '', w.apply_days ? '가능 ' + w.apply_days : ''].filter(Boolean).join(' · ');
+        return '<div class="adm-comment"><div class="adm-comment-head"><b>' + esc(dash(w.apply_name)) + '</b>' +
+          '<span>' + esc(dateOf(w.created_at)) + ' · 홈페이지 직접 지원</span></div>' +
+          (meta ? '<p class="adm-actmeta">' + esc(meta) + '</p>' : '') +
+          (w.apply_note ? '<p>' + esc(w.apply_note) + '</p>' : '') + '</div>';
+      }).join('') + '</div>';
+    }
+    return html;
+  }
+
+  async function loadLessonAct(id) {
+    const key = String(id);
+    try {
+      const res = await Promise.all([
+        apiGet('t_bbs_comment', ['select=bc_idx,bc_writer,bc_comment,bc_reg_date', 'bd_idx=eq.' + encodeURIComponent(key), 'bm_bbs_code=eq.8', 'order=bc_reg_date.asc,bc_idx.asc', 'limit=100']),
+        apiGet('ln_match_candidates', ['select=id,apply_name,apply_phone_display,apply_days,apply_note,created_at', 'lesson_no=eq.' + encodeURIComponent(key), 'apply_source=eq.web', 'order=created_at.asc', 'limit=50']),
+      ]);
+      lessonActCache[key] = { c: res[0].rows || [], w: res[1].rows || [] };
+    } catch (err) {
+      lessonActCache[key] = { c: [], w: [], failed: true };
+    }
+    const box = document.getElementById('adm-act-' + key);
+    if (box) box.innerHTML = lessonActCache[key].failed
+      ? '<div class="adm-actpanel-head"><b>지원 내역</b></div><p class="adm-actpanel-empty">지원 내역을 불러오지 못했습니다. 잠시 뒤 다시 펼쳐 주세요.</p>'
+      : actPanelBody(key);
+    paintLessonActBadge(key);
+  }
+
+  /* 상세 내역을 받은 뒤 그 카드의 개수 배지를 실제 값으로 맞춘다(집계 누락 대비) */
+  function paintLessonActBadge(key) {
+    const data = lessonActCache[key];
+    const row = (state.lesson.rows || []).filter((r) => String(r.bd_idx) === key)[0];
+    if (!data || data.failed || !row) return;
+    const cell = document.querySelector('.adm-actcell [data-admin-action="lesson-act"][data-id="' + key + '"]');
+    if (!cell) return;
+    const n = (data.c || []).length + (data.w || []).length;
+    const b = cell.querySelector('b');
+    if (b) b.textContent = num(n);
+    else if (n) {
+      const none = cell.querySelector('.adm-actbtn-none');
+      if (none) none.outerHTML = '<b>' + num(n) + '</b>';
+      cell.classList.remove('is-none');
+      cell.classList.add('has');
+    }
+  }
+
+  function toggleLessonAct(id, btn) {
+    const key = String(id);
+    const host = btn ? btn.closest('.adm-lesson-item') : null;
+    if (lessonActOpen[key]) {
+      delete lessonActOpen[key];
+      const box = document.getElementById('adm-act-' + key);
+      if (box) box.remove();
+      if (btn) { btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+      return;
+    }
+    lessonActOpen[key] = true;
+    if (btn) { btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
+    if (!host) return;
+    const div = document.createElement('div');
+    div.className = 'adm-actpanel';
+    div.id = 'adm-act-' + key;
+    div.innerHTML = actPanelBody(key);
+    host.appendChild(div);
+    if (!lessonActCache[key]) loadLessonAct(key);
   }
 
   function lessonDetailHtml(r) {
@@ -1040,12 +1199,12 @@ window.LNAdmin = (function () {
     const box = document.getElementById('adm-comments');
     if (!box) return;
     try {
-      const res = await apiGet('t_bbs_comment', ['select=bc_idx,bc_writer,bc_comment,bc_reg_date,bm_bbs_code', 'bd_idx=eq.' + encodeURIComponent(bdIdx), 'order=bc_reg_date.asc', 'limit=50']);
+      const res = await apiGet('t_bbs_comment', ['select=bc_idx,bc_writer,bc_comment,bc_reg_date,bm_bbs_code', 'bd_idx=eq.' + encodeURIComponent(bdIdx), 'bm_bbs_code=eq.8', 'order=bc_reg_date.asc', 'limit=50']);
       box.innerHTML = res.rows.length
         ? res.rows.map((c) => '<div class="adm-comment"><div class="adm-comment-head"><b>' + esc(dash(c.bc_writer)) + '</b>' +
-            '<span>' + esc(dateOf(c.bc_reg_date)) + (c.bm_bbs_code === 9 ? ' · 관리자' : ' · 지원') + '</span></div>' +
+            '<span>' + esc(dateOf(c.bc_reg_date)) + ' · 지원 댓글</span></div>' +
             '<p>' + esc(c.bc_comment || '') + '</p></div>').join('')
-        : '<span class="adm-dim">등록된 댓글이 없습니다.</span>';
+        : '<span class="adm-dim">등록된 지원 댓글이 없습니다.</span>';
     } catch (err) {
       box.innerHTML = '<span class="adm-dim">댓글을 불러오지 못했습니다.</span>';
     }
@@ -3714,6 +3873,7 @@ window.LNAdmin = (function () {
         break;
       }
       case 'lesson-open': openLesson(el.dataset.id); break;
+      case 'lesson-act': toggleLessonAct(el.dataset.id, el); break;
       case 'lesson-edit': startLessonEdit(el.dataset.id); break;
       case 'lesson-edit-cancel': cancelLessonEdit(); break;
       case 'lesson-hide': toggleLessonHidden(el.dataset.id, el.dataset.next, el); break;
