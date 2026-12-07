@@ -342,9 +342,9 @@ svg{width:1.1em;height:1.1em;flex:none}
 
 /* ================= lesson list ================= */
 .list-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-sm)}
-.list-head{display:grid;grid-template-columns:1fr 130px 108px 72px;gap:12px;padding:12px 20px;background:var(--violet-50);border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--violet-700)}
+.list-head{display:grid;grid-template-columns:1fr 110px 130px 92px;gap:12px;padding:12px 20px;background:var(--violet-50);border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--violet-700)}
 .lesson-row{
-  display:grid;grid-template-columns:1fr 130px 108px 72px;gap:12px;align-items:center;
+  display:grid;grid-template-columns:1fr 110px 130px 92px;gap:12px;align-items:center;
   padding:15px 20px;border-bottom:1px solid var(--line);transition:background .14s;
 }
 .lesson-row:last-child{border-bottom:0}
@@ -353,11 +353,22 @@ svg{width:1.1em;height:1.1em;flex:none}
 .lesson-title span{display:block;font-weight:500;font-size:12.5px;color:var(--muted);margin-top:2px}
 .lesson-title .sub{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lesson-meta{display:contents}
-.lesson-age{font-size:13.5px;color:var(--ink-2);font-weight:600}
+.lesson-age{font-size:13.5px;color:var(--ink-2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lesson-date{font-size:13px;color:var(--muted)}
-.lesson-reply{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);justify-self:start}
+/* 진행 상태 배지 — 등록일 대신 목록 앞쪽에서 눈에 띄게 */
+.lesson-stage{display:flex;align-items:center;min-width:0}
+.lesson-stage .pill{height:23px;padding:0 10px;font-size:11.5px;font-weight:700}
+.lesson-reply{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);justify-self:start;white-space:nowrap}
 .lesson-reply svg{width:15px;height:15px}
 .lesson-reply.has{color:var(--violet-700);font-weight:700}
+.lesson-reply.none{display:none}
+/* 레슨 목록 도구줄(상태 필터 + 정렬) */
+.lesson-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.lesson-tools .chip-row{margin:0;flex-wrap:wrap}
+.lesson-sort .input{height:36px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--ink-2);width:auto}
+.lesson-stats{grid-template-columns:repeat(3,1fr)}
+.lesson-stats .stat{padding:16px 12px}
+.lesson-stats .stat b{font-size:23px}
 .list-loading{padding:26px 20px;font-size:13.5px;color:var(--muted);text-align:center}
 
 /* ================= teachers ================= */
@@ -719,10 +730,15 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .lesson-title{grid-area:title;font-size:14.5px}
   .lesson-title .sub{display:inline;margin-left:6px;font-size:12.5px}
   .lesson-row .status-cell{grid-area:status;justify-self:end;align-self:start}
-  .lesson-meta{grid-area:meta;display:flex;align-items:center;gap:8px;margin-top:2px}
+  .lesson-meta{grid-area:meta;display:flex;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap}
   .lesson-age{font-size:12.5px;color:var(--ink-2)}
   .lesson-date{font-size:12.5px}
   .lesson-reply{grid-area:reply;justify-self:end;align-self:center}
+  .lesson-reply.none{display:none}
+  .lesson-stats{grid-template-columns:repeat(3,1fr);gap:8px}
+  .lesson-stats .stat{padding:13px 6px}
+  .lesson-stats .stat b{font-size:18px}
+  .lesson-stats .stat span{font-size:11px;line-height:1.35;margin-top:3px}
 }
 @media (max-width:720px){
   .container{padding:0 18px}
