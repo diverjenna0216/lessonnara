@@ -1407,6 +1407,17 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .pf-gate-help a{color:var(--violet-700);font-weight:800;text-decoration:underline;text-underline-offset:2px}
 .pf-gate-contact{font-size:11.5px !important}
 .pf-gate-locked .tk-card-head h2{color:#8a5b00}
+/* 전공 인증 1순위 추천 안내 · 사진 오류 안내 (2026-12-09) */
+.pf-verify-hl{display:flex;gap:10px;align-items:flex-start;margin:12px 0 4px;padding:13px 14px;border-radius:14px;background:linear-gradient(135deg,#f3eeff,#eef6ff);border:1px solid #d9ccff}
+.pf-verify-hl-badge{flex:0 0 auto;display:inline-block;padding:3px 9px;border-radius:999px;background:var(--violet-700,#5b3bc4);color:#fff;font-size:11px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+.pf-verify-hl b{display:block;font-size:13px;line-height:1.55;color:var(--ink-2,#2b2b3c)}
+.pf-verify-hl p{margin:5px 0 0;font-size:12px;line-height:1.6;color:var(--muted,#6b6b7b)}
+.pf-photo-err{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--amber-100,#fff6e5);border:1px solid #f3dcae;color:#6b4a06;font-size:12.5px;line-height:1.65;font-weight:600}
+.pf-photo-err[hidden]{display:none}
+.pf-save-hint{margin-top:10px;padding:11px 13px;border-radius:12px;background:var(--gray-100,#f4f4f8);border:1px dashed var(--line-2,#dcdce6);font-size:12px}
+@media (max-width:640px){
+  .pf-verify-hl{flex-direction:column;gap:6px}
+}
 @media (max-width:640px){
   .pf-gate{padding:18px 16px 16px}
   .pf-gate-form .input{height:50px}

@@ -545,6 +545,15 @@ window.LNMatch = (function () {
     box.innerHTML = html;
   }
 
+  /* 사진·인증 오류를 화면에 남겨 두는 안내 박스 (토스트는 금방 사라진다) */
+  function setInlineErr(id, msg) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.hidden = !msg;
+    box.innerHTML = msg ? esc(msg) : '';
+    if (msg) { try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* noop */ } }
+  }
+
   function submitGate(root) {
     const nameEl = document.getElementById('pf-gate-name');
     const yearEl = document.getElementById('pf-gate-year');
@@ -711,11 +720,13 @@ window.LNMatch = (function () {
           '<div id="pf-area">' + areaHtml() + '</div>' +
           '<label class="tk-label" for="pf-photo">프로필 사진 (선택 · 관리자 확인용)</label>' +
           '<input class="input" id="pf-photo" type="file" accept="image/jpeg,image/png,image/webp" />' +
-          '<p class="tk-note">학부모·외부에 공개되지 않으며 매칭 상담 시 담당 매니저 확인용으로만 사용됩니다. (JPG·PNG·WEBP, 5MB 이하)' +
+          '<p class="tk-note">학부모·외부에 공개되지 않으며 매칭 상담 시 담당 매니저 확인용으로만 사용됩니다. 휴대폰 사진 그대로 올리면 자동으로 줄여서 저장합니다.' +
             (p.has_photo ? ' · 현재 사진 등록됨' : '') + '</p>' +
+          '<div class="pf-photo-err" id="pf-photo-err" hidden></div>' +
           '<label class="tk-label" for="pf-intro">자기소개 · 경력 사항</label>' +
           '<textarea class="input" id="pf-intro" rows="6" maxlength="2000">' + esc(p.intro || '') + '</textarea>' +
           '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="pf-save">저장하고 계속 활동하기</button>' +
+          (p.verified ? '' : '<p class="tk-note pf-save-hint">아래 <b>전공 인증</b>에 서류 사진을 첨부해 두면 이 저장 버튼 한 번으로 <b>프로필 저장 + 인증 신청</b>이 함께 접수됩니다.</p>') +
         '</div></div>' +
       '<div class="tk-card" id="pf-verify-card"><div class="tk-card-head"><span class="tk-kicker">전공 인증</span><h2>✓ 인증 선생님 배지 신청</h2>' +
         '<p>' + (p.verified
@@ -723,11 +734,13 @@ window.LNMatch = (function () {
           : '서류 사진 1장이면 30초 만에 끝나요. 졸업·재학증명서·학생증 사진을 올리거나, 학교 웹메일·연주 영상·카카오톡 채널 중 편한 방법으로 보내 주셔도 됩니다.') + '</p></div>' +
         (p.verified
           ? '<p class="tk-note">✓ 인증 선생님 배지가 프로필에 표시되어 매칭 시 우선 노출됩니다.</p>'
-          : ((p.verify_status === 'requested' ? '<p class="tk-note">인증 신청이 접수되어 있습니다. 매니저가 확인한 뒤 배지를 등록합니다.</p>' : '') + '<div class="tk-form">' +
+          : '<div class="pf-verify-hl"><span class="pf-verify-hl-badge">1순위 추천</span><div><b>전공 인증 서류를 올려 인증을 완료하시면 레슨 연결 시 우선순위로 배정(1순위 추천)됩니다.</b><p>인증 선생님 배지가 프로필에 표시되고, 학부모님 레슨 신청이 들어올 때 먼저 추천됩니다.</p></div></div>' +
+            (p.verify_status === 'requested' ? '<p class="tk-note">인증 신청이 접수되어 있습니다. 매니저가 확인한 뒤 배지를 등록합니다.</p>' : '') + '<div class="tk-form">' +
           '<label class="tk-label" for="pf-vfile">서류 사진 1장 올리기 <span class="tk-dim">(가장 빠름)</span></label>' +
-          '<input class="input" id="pf-vfile" type="file" accept="image/jpeg,image/png,image/webp" />' +
-          '<p class="tk-note">졸업·재학증명서·학생증·졸업장 사진 중 1장. 주민등록번호 뒷자리·상세주소는 가린 뒤 올려주세요. (JPG·PNG·WEBP, 5MB 이하)' +
+          '<input class="input" id="pf-vfile" type="file" accept="image/*" />' +
+          '<p class="tk-note">졸업·재학증명서·학생증·졸업장 사진 중 1장. 주민등록번호 뒷자리·상세주소는 가린 뒤 올려주세요. 휴대폰 사진 그대로 올리면 자동으로 줄여서 저장합니다.' +
             (p.has_verify_photo ? ' · 인증 서류 사진이 접수되어 있습니다' : '') + '</p>' +
+          '<div class="pf-photo-err" id="pf-verify-err" hidden></div>' +
           '<label class="tk-label" for="pf-vmethod">또는 인증 방법 선택</label>' +
           '<select class="input" id="pf-vmethod">' +
             '<option value="docs">졸업·재학증명서 / 학생증 사진</option>' +
@@ -740,7 +753,7 @@ window.LNMatch = (function () {
           '<p class="tk-note">사진은 위에서 바로 올리거나 카카오톡 채널 ‘레슨나라’로 보내 주세요.</p>' +
           '<a class="btn btn-soft btn-sm" style="margin-top:8px" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">카카오톡 채널 열기</a>' +
           '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="pf-verify">✓ 인증 신청하기</button>' +
-        '</div>')) +
+        '</div>') +
       '<div class="tk-card tk-danger-card"><div class="tk-card-head"><span class="tk-kicker">잠시 쉬어가기</span><h2>휴식 또는 탈퇴</h2>' +
         '<p>휴식으로 바꾸면 매칭 추천에서 제외되고 공개 목록에서 내려갑니다. 언제든 다시 활동할 수 있습니다.</p></div>' +
         '<div class="tk-actions">' +
@@ -1000,6 +1013,10 @@ window.LNMatch = (function () {
       if (needGrade && !gradeVal) { toast('학년을 선택해주세요.', true); return; }
       const photoInput = document.getElementById('pf-photo');
       const photoFile = photoInput && photoInput.files && photoInput.files[0];
+      /* 아래 전공 인증 카드에 서류를 첨부만 해 둔 경우까지 함께 접수한다 */
+      const vFileInput = document.getElementById('pf-vfile');
+      const vFile = vFileInput && vFileInput.files && vFileInput.files[0];
+      const vNote = ((document.getElementById('pf-vnote') || {}).value || '').trim();
       const payload = {
         days: days.join(', '),
         career: (document.getElementById('pf-career') || {}).value || null,
@@ -1016,18 +1033,75 @@ window.LNMatch = (function () {
         birth_day: (document.getElementById('pf-bday') || {}).value || '',
       };
       btn.disabled = true;
-      if (photoFile) btn.textContent = '사진 올리는 중…';
-      (photoFile ? API.uploadTeacherPhoto(photoFile) : Promise.resolve(null))
+      btn.textContent = (photoFile || vFile) ? '사진 올리는 중…' : '저장 중…';
+      let photoWarn = '';
+      /* 프로필 사진은 ‘선택’이라 올리지 못해도 나머지 내용은 저장한다(pf-save 전체를 막지 않음) */
+      (photoFile
+        ? API.uploadTeacherPhoto(photoFile).catch((err) => {
+            photoWarn = (err && err.message) || '프로필 사진을 올리지 못했습니다.';
+            return null;
+          })
+        : Promise.resolve(null))
         .then((path) => {
           if (path) payload.photo_path = path;
-          if (photoFile) btn.textContent = '저장 중…';
+          btn.textContent = '저장 중…';
           return API.rpc('ln_profile_update', Object.assign({ p_token: pf.token, p_action: 'activate', p_payload: payload }, gateArgs()));
         })
         .then((r) => {
-          if (r && r.gated) { btn.disabled = false; btn.textContent = '저장하고 계속 활동하기'; handleGated(root, r); return; }
-          toast('저장했습니다. 프로필이 최신 상태로 반영되었습니다.'); renderProfile(root);
+          if (r && r.gated) {
+            btn.disabled = false; btn.textContent = '저장하고 계속 활동하기';
+            setInlineErr('pf-photo-err', photoWarn);
+            handleGated(root, r);
+            return null;
+          }
+          /* 인증 서류를 첨부만 해 두고 위 저장 버튼을 누른 경우 — 저장과 인증 신청을 한 번에 처리 */
+          if (!vFile) return { skip: true };
+          btn.textContent = '인증 서류 올리는 중…';
+          return API.uploadVerifyPhoto(vFile)
+            .then((vpath) => API.rpc('ln_profile_update', Object.assign({
+              p_token: pf.token, p_action: 'verify',
+              p_payload: {
+                method: 'docs',
+                note: vNote || ('서류 사진 제출' + (vFile.name ? ' · ' + vFile.name : '')),
+                photo_path: vpath,
+              },
+            }, gateArgs())))
+            .then((rv) => (rv && rv.gated ? { gated: true, res: rv } : { ok: true }))
+            .catch((err) => ({ ok: false, msg: (err && err.message) || '인증 서류를 접수하지 못했습니다.' }));
         })
-        .catch((err) => { btn.disabled = false; btn.textContent = '저장하고 계속 활동하기'; toast((err && err.message) || '저장하지 못했습니다.', true); });
+        .then((vres) => {
+          if (!vres) return;                       /* 게이트로 되돌린 경우 */
+          btn.disabled = false;
+          btn.textContent = '저장하고 계속 활동하기';
+          if (vres.gated) { setInlineErr('pf-photo-err', photoWarn); handleGated(root, vres.res); return; }
+          if (vres.ok) {
+            setInlineErr('pf-photo-err', photoWarn);
+            toast(photoWarn
+              ? '내용은 저장하고 인증 신청도 접수했습니다. 다만 프로필 사진은 올리지 못했습니다.'
+              : '저장했습니다. 전공 인증 신청도 함께 접수되었습니다. 매니저 확인 후 배지가 표시됩니다.');
+            renderProfile(root);
+            return;
+          }
+          if (vres.skip) {
+            if (photoWarn) {
+              setInlineErr('pf-photo-err', photoWarn);
+              toast('내용은 저장했습니다. 다만 프로필 사진은 올리지 못했습니다. ' + photoWarn, true);
+            } else {
+              toast('저장했습니다. 프로필이 최신 상태로 반영되었습니다.');
+            }
+            renderProfile(root);
+            return;
+          }
+          /* 프로필은 저장됐고 인증 서류만 실패 — 고른 파일을 그대로 두고 안내만 보여 준다 */
+          if (photoWarn) setInlineErr('pf-photo-err', photoWarn);
+          setInlineErr('pf-verify-err', '프로필은 저장했습니다. 다만 인증 서류는 접수하지 못했습니다. ' + (vres.msg || ''));
+          toast('프로필은 저장했습니다. 인증 서류만 다시 확인해 주세요.', true);
+        })
+        .catch((err) => {
+          btn.disabled = false;
+          btn.textContent = '저장하고 계속 활동하기';
+          toast((err && err.message) || '저장하지 못했습니다.', true);
+        });
       return;
     }
     if (act === 'pf-verify') {
@@ -1042,6 +1116,7 @@ window.LNMatch = (function () {
       }
       const old = btn.innerHTML;
       btn.disabled = true;
+      setInlineErr('pf-verify-err', '');
       if (file) btn.innerHTML = '사진 올리는 중…';
       (file ? API.uploadVerifyPhoto(file) : Promise.resolve(null))
         .then((path) => {
@@ -1060,7 +1135,10 @@ window.LNMatch = (function () {
         .catch((err) => {
           btn.disabled = false;
           btn.innerHTML = old;
-          toast((err && err.message) || '신청하지 못했습니다. 잠시 후 다시 시도해주세요.', true);
+          const msg = (err && err.message) || '인증 신청을 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+          /* 사진 형식·용량처럼 안내가 긴 경우는 화면에 남겨 두고, 짧은 오류는 토스트로 */
+          if (msg.length > 40) setInlineErr('pf-verify-err', msg);
+          toast(msg, true);
         });
       return;
     }
