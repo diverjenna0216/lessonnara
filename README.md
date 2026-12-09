@@ -498,6 +498,8 @@ lessonnara-renewal/
 ### 8) 배포
 - `index.html` 캐시 버스팅 6곳 `?v=20261209b` → **`?v=20261209c`**.
 - `diverjenna0216/lessonnara`(main·gh-pages)와 `diverjenna0216/jenna-office`(`lessonnara/`, main·gh-pages)에 같은 버전으로 올렸습니다.
+  - `lessonnara` main `1953f0e` · gh-pages `78af0a6` / `jenna-office` main `01bb9e6` · gh-pages `7da22bd`
+- GitHub Pages 빌드 완료(`built`) 후 라이브에서 `assets/js/*.js?v=20261209c` 로드·게이트 화면 표시를 확인했습니다: https://diverjenna0216.github.io/lessonnara/ · https://diverjenna0216.github.io/jenna-office/lessonnara/
 
 ## 34) 피아노 40분 월 8회 18만원~ → 16만원~ · 리코더·오카리나·칼림바 40분 월 4회 12만원~ → 10만원~ 수정 (2026-12-09, v=20261209b)
 제이(@jei338) 님 피클 추가 요청 — 피아노 40분 월 8회와 리코더·오카리나·칼림바 40분 월 4회 금액을 내렸습니다.
