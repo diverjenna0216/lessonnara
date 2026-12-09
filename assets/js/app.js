@@ -2035,8 +2035,8 @@
       (showCopy ? '<div class="vn-copy-out" id="vn-copy-out" hidden><input type="text" readonly id="vn-copy-url" aria-label="내 전용 인증 링크" value="" /></div>' : '') +
       '<div class="vn-upload" id="' + uploadId + '" hidden>' +
         '<p class="vn-upload-title">서류 사진 1장 선택</p>' +
-        '<p>졸업·재학증명서, 학생증, 졸업장 중 1장이면 충분해요. (JPG·PNG·WEBP, 5MB 이하)</p>' +
-        '<label class="vn-file"><input type="file" id="' + uploadId + '-file" accept="image/jpeg,image/png,image/webp" /><span>주민등록번호 뒷자리·상세주소는 가린 사진으로 올려주세요.</span></label>' +
+        '<p>졸업·재학증명서, 학생증, 졸업장 중 1장이면 충분해요. 휴대폰 사진 그대로 올리면 자동으로 줄여서 저장합니다.</p>' +
+        '<label class="vn-file"><input type="file" id="' + uploadId + '-file" accept="image/*" /><span>주민등록번호 뒷자리·상세주소는 가린 사진으로 올려주세요.</span></label>' +
         '<button class="btn btn-primary" type="button" data-action="' + uploadAction + '" data-target="' + uploadId + '-file" data-token="' + esc(token) + '">' + ICON.shield + '사진 올리고 인증 신청</button>' +
       '</div>' +
       '<p class="vn-note">' + ICON.shield + '<span>확인 후 원본 서류는 보관하지 않고 즉시 파기하며, 사이트에는 ‘✓ 인증 선생님’ 배지만 남깁니다.</span></p>' +
@@ -2206,8 +2206,8 @@
         '</div><p class="field-help">레슨이 가능한 요일을 골라 두면 조건에 맞는 레슨을 먼저 추천받을 수 있어요. (나중에 수정 가능)</p></div>' +
       '<div class="field"><label for="tr-intro">자기소개 · 경력 사항' + req() + '</label><textarea class="input reg-intro" id="tr-intro" name="intro" data-label="자기소개" required maxlength="500" rows="7" placeholder="- ㅇㅇ예중, ㅇㅇ예고 피아노전공 졸업&#10;- ㅇㅇ대학교 ㅇㅇ학과 피아노전공&#10;- ㅇㅇㅇ대학원 ㅇㅇ과 ㅇㅇㅇ 전공&#10;- 레슨경력 6년이상&#10;등의 본인을 어필 할 수 있는 자격증 및 경력사항 입력"></textarea><span class="err">자기소개를 입력해주세요.</span><p class="field-help">전공·경력·자격증·레슨 스타일을 줄을 나눠 편하게 적어주세요. (500자 이내)</p></div>' +
       '<div class="field" style="margin-top:14px"><label for="tr-photo">프로필 사진 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택 · 관리자 확인용)</span></label>' +
-        '<input class="input" id="tr-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" />' +
-        '<p class="field-help">' + ICON.shield + ' 학부모·외부에 <b>공개되지 않으며</b>, 매칭 상담 시 담당 매니저 확인용으로만 사용됩니다. (JPG·PNG·WEBP, 5MB 이하)</p>' +
+        '<input class="input" id="tr-photo" name="photo" type="file" accept="image/*" />' +
+        '<p class="field-help">' + ICON.shield + ' 학부모·외부에 <b>공개되지 않으며</b>, 매칭 상담 시 담당 매니저 확인용으로만 사용됩니다. 휴대폰 사진 그대로 올리면 자동으로 줄여서 저장합니다.</p>' +
         '<div id="tr-photo-preview" hidden style="margin-top:10px"><img alt="프로필 사진 미리보기" style="max-width:132px;max-height:132px;border-radius:14px;border:1px solid var(--line)" /></div></div>' +
       '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="최소 정보 수집 동의" required />프로필 등록을 위한 최소 정보(활동명·연락처·과목·지역·소개·프로필 사진) 수집에 동의합니다.</label><span class="err">최소 정보 수집에 동의해주세요.</span><p class="field-help" style="margin:8px 0 0 27px">수집한 정보는 레슨 연결 목적으로만 사용하며, 레슨나라 데이터베이스에 안전하게 저장됩니다. 연락처는 공개되지 않습니다.</p></div>' +
       '<div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">' + ICON.check + '간편 등록 완료하기</button><a class="btn btn-ghost btn-lg" href="#/guide/teacher">선생님안내 보기</a></div>' +
