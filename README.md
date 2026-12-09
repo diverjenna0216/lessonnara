@@ -448,6 +448,56 @@ lessonnara-renewal/
 - **스크린샷**(모의 데이터): `previews/2026-12-06-verify-alert-queue/` — `01` 대시보드 카드, `02` 검토 대기 패널·목록, `03` 목록 승인 후, `04` 상세 서류 사진, `05` 전부 승인 후, `06` 모바일 대시보드, `07` 모바일 검토 대기, `08` 월 매출, `09` 제외 건 포함·되살리기, `10` 11월, `11` 모바일 월 매출.
 - **라이브 관리자 로그인은 이번에도 검증 못 함**(비밀번호 거부). 관리자 화면은 모의 데이터로만 캡처했고, DB 쪽은 위 트랜잭션 검증으로 확인했습니다.
 
+## 35) 프로필 현행화 링크 본인확인(성함+출생연도) 게이트 · 안내 문자 실명 마스킹 (2026-12-09, v=20261209c)
+제이(@jei338) 님 확정 요청 — 옛 사이트 선생님 2,185명에게 보내는 `#/profile-update?token=...` 현행화 링크가 번호가 바뀐 사람에게 가면, 링크를 받은 제3자가 그 선생님의 개인정보를 그대로 보게 되는 문제. 토큰만으로는 개인정보를 한 글자도 내려주지 않도록 **서버(RPC)에서** 막고, 안내 문자에는 실명 대신 마스킹을 넣었습니다.
+
+### 1) DB — `db/migrations/ln_profile_gate_20261209.sql` 적용 완료 (`…_rollback.sql`)
+- `ln_teacher_tokens` 에 `gate_fail_count`(기본 0)·`gate_locked_until`·`gate_last_fail_at`·`gate_last_ok_at` 컬럼 추가(토큰별 시도·잠금 상태).
+- `ln_profile_gate(p_token, p_name, p_birth_year)` — 성함(공백·‘선생님’ 제거 후 비교)·출생연도(4자리) 확인, 실패 5회에 30분 잠금. **내부용**이라 `anon`/`authenticated` 실행 권한을 회수.
+- `ln_profile_get(p_token, p_name default null, p_birth_year default null)` — 통과 전에는 `{ ok:false, gated:true, need|fail|locked, remaining, has_birth_year, message }` **6개 키만** 반환(실명·연락처·이메일·카톡ID·학력·경력·지역 미포함). 통과하면 기존과 같은 프로필 JSON(단, 화면에서 쓰지 않는 `email`·`kakao` 는 응답에서 제거 — 아래 4항).
+- `ln_profile_update(p_token, p_action, p_payload, p_name default null, p_birth_year default null)` — `kind='profile'` 링크의 **모든 쓰기**(`activate`(저장)·`verify`·`rest`·`leave`)가 같은 본인확인을 통과해야 실행. 게이트 응답이면 아무 행도 바뀌지 않고 `ln_teacher_logs` 도 남지 않음. 인증 전용 링크(`kind<>'profile'`)의 `verify` 는 개인정보를 내려주지 않는 신청 접수만 하므로 종전과 동일.
+- `ln_admin_profile_token` 응답에 `has_birth_year`·`birth_year`·`gate_fail_count`·`gate_locked`·`gate_locked_until`·`gate_last_fail_at` 추가(관리자만). 새 `ln_admin_profile_unlock(p_teacher_no)` — 잠금 해제(횟수 0 초기화, `ln_teacher_logs` 에 기록), `authenticated` 전용.
+
+### 2) 잠금 정책
+- **오입력 5회 → 30분 잠금.** 잠긴 동안은 **정답이어도** 거부하며 `retry_after_minutes`·잠금 안내만 보여 줍니다. 빈 값 제출(성함 없음·출생연도 없음)은 횟수에 세지 않습니다(같은 화면에서 다시 입력 안내만).
+- 잠금 **기간이 지나면** 다음 시도에서 횟수가 0으로 돌아가 5회 기회가 다시 생깁니다.
+- **해제 방법**: `#/admin` 선생님 상세의 현행화 링크 블록에 `🔒 본인확인 잠김 …` 표시와 **[본인확인 잠금 해제]** 버튼(`ln_admin_profile_unlock`). SQL 로는 `update public.ln_teacher_tokens set gate_fail_count=0, gate_locked_until=null where teacher_no=<번호> and kind='profile';`.
+
+### 3) 화면 — `match.js`·`style.css`
+- `#/profile-update?token=…` 접속 시 프로필 대신 **본인확인 카드**(성함·출생연도 4자리, `autocomplete="name"`/`bday-year`, 엔터 제출, 첫 칸 자동 포커스)를 먼저 보여 줍니다. 토큰만으로는 아무 정보도 그리지 않습니다.
+- 하단 안내: **“안내 대상 선생님이 아니시거나 번호가 변경되셨나요?”** → 잘못 받으면 창을 닫고, 번호가 바뀐 기존 선생님은 `#/teacher-register`(새 선생님 등록) 안내 + 카카오톡 채널·`lesson_nara@naver.com`.
+- 상태 표시: 오입력(`성함 또는 출생연도가 일치하지 않습니다. N회 더…` + `남은 횟수 N회` 배지), 출생연도 요청, 잠금(주황 안내 카드 + 남은 분), 통과 후 기존 프로필 화면(요청 시 `&verify=1` 로 인증 영역 포커스 유지).
+- 저장·인증 신청·휴식·탈퇴 요청 모두 본인확인 값을 함께 보내고, 응답이 게이트면 화면을 본인확인으로 되돌립니다.
+
+### 4) 이메일·카카오톡 ID 응답 제외 근거
+- `pageProfile`(`match.js` 655행~)·`profileBody` 렌더·`pf-save` 저장 payload 어디에서도 `p.email`·`p.kakao` 를 쓰지 않습니다(휴대폰·생년월일·학력·지역·요일·소개만 사용). `ln_profile_get` 호출부도 `match.js` 한 곳뿐입니다.
+- 따라서 게이트 통과 후 응답에서도 `email`·`kakao` 를 **아예 빼** 두었습니다(관리자 화면은 별도 `t_member` 조회로 그대로 봅니다).
+
+### 5) 관리자 문자 문구 실명 마스킹 — `admin.js`
+- `profileUpdateText()`(기본 안내형·12월 혜택형 2종)의 `{name}` 자리에 `smsMaskName()` 적용: 3자 이상 `김*수`·`정*진`(가운데 전부 `*`), 2자 `김*`, 외자 그대로. 링크·혜택 설명 등 나머지 문구는 그대로.
+- `[인증 요청 문자]`(`verifyRequestText`)는 이번 요청 범위가 아니어서 종전 실명 그대로입니다. (실명이 남아 있는 곳: 매칭 안내·인증 요청 문자 — 필요하면 다음에 같이 마스킹)
+- 관리자 선생님 상세의 현행화 블록에 ⚠ **출생연도 미입력** 표시·🔒 **잠김** 표시·오입력 횟수·[잠금 해제] 버튼 추가. CSV 내려받기의 이름·연락처는 관리자 본인용이라 종전과 동일.
+
+### 6) 출생연도가 비어 있는 선생님
+- 발송 대상(2026-12-07 기준 2,185명)에서 출생연도가 비어 있는 선생님은 **1명**(회원번호 `100000`, 연락처 `000-0000-0000` — 이관 시 만든 더미성 행, 상태 ‘휴식’)입니다. 이후 12/05~12/07 에 등록된 3명(`102758`·`102760`·`102768`, 운영자 계정 포함)도 출생연도가 비어 있는데 같이 성함만으로 확인됩니다.
+- 이 선생님은 **성함만 맞으면 통과**(출생연도 입력 무시)하고, 잠금·오입력 카운트는 다른 선생님과 동일하게 적용됩니다. 관리자 상세에는 `⚠ 출생연도 미입력 — 본인확인은 성함만` 으로 표시됩니다. 오류 없이 화면이 뜨는 것을 트랜잭션 검증으로 확인했습니다.
+
+### 7) 검증
+- **DB**(`_test/profile-gate-verify-20261209.py`, 라이브 트랜잭션 `BEGIN … ROLLBACK`, `ln.notify=off`, 실데이터 보존) — 실패 0:
+  - 토큰만 `ln_profile_get` → `ok:false·gated:true·need:name`, 응답 키 6개, 개인정보 키 0개
+  - 틀린 성함 → `fail:true·remaining:4`, 개인정보 키 0개 / 토큰만·틀린 값 `ln_profile_update`(`activate`·`verify`·`rest`·`leave`) → 전부 게이트, **행·로그 변화 0**(`same_row:1`, `logs_added:0`)
+  - 맞는 성함·출생연도 → `ok:true`, 37개 필드(`name`·`phone`·`area_text` 있음 / `email`·`kakao` 없음), 저장(`activate`) 정상 동작
+  - 5회 오입력 → 4·3·2·1·null 뒤 `locked:true`, DB `gate_fail_count=5`·`gate_locked_until>now()` / 잠금 중 정답 → `locked:true`·`retry_after_minutes:30`·개인정보 0 / 잠금 중 쓰기 → `locked:true`
+  - 잠금 만료 후 → `ok:true`, 횟수 0으로 초기화 / 출생연도 없는 선생님 → 성함만으로 `ok:true`, 틀린 이름은 게이트
+  - 인증 전용 토큰(트랜잭션 안에서만 생성) `verify` → 종전과 동일 `ok:true`(연락처 미반환) / `anon` 은 `ln_profile_gate`·`ln_admin_profile_unlock` 실행 불가, `ln_profile_get`·`ln_profile_update` 는 실행 가능
+- **화면**(`_test/profile-gate-local-20261209.py`, 로컬 Chromium + 모의 REST/RPC, DB 쓰기 0) 18/18: 게이트 화면·안내 링크(`#/teacher-register`)·빈 성함 안내·오입력 문구·남은 횟수·출생연도 요청·5회 잠금(입력 폼 사라짐)·잠금 중 정답 거부·통과 후 프로필·관리자 상세(출생연도 미입력 표시)·현행화 문자 2종 `김*늘` 마스킹.
+- **라이브 읽기 전용**: 실제 토큰 하나로 `#/profile-update?token=…` 를 열어 게이트 화면이 뜨는 것만 확인(개인정보 캡처 없음).
+- 스크린샷: `previews/2026-12-09-profile-gate/` — `01` 게이트(모바일), `02` 오입력, `03` 잠금, `04` 통과 후 프로필, `05` 관리자 문자 2종 마스킹, `06` 관리자 상세(출생연도 미입력·잠금 안내).
+
+### 8) 배포
+- `index.html` 캐시 버스팅 6곳 `?v=20261209b` → **`?v=20261209c`**.
+- `diverjenna0216/lessonnara`(main·gh-pages)와 `diverjenna0216/jenna-office`(`lessonnara/`, main·gh-pages)에 같은 버전으로 올렸습니다.
+
 ## 34) 피아노 40분 월 8회 18만원~ → 16만원~ · 리코더·오카리나·칼림바 40분 월 4회 12만원~ → 10만원~ 수정 (2026-12-09, v=20261209b)
 제이(@jei338) 님 피클 추가 요청 — 피아노 40분 월 8회와 리코더·오카리나·칼림바 40분 월 4회 금액을 내렸습니다.
 

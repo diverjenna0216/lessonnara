@@ -1384,6 +1384,33 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .tk-danger{color:#b42318}
 .tk-foot{margin:6px 0 10px;text-align:center;font-size:12px;color:var(--muted)}
 .tk-kakao-link{color:var(--violet-700);font-weight:800;text-decoration:underline;text-underline-offset:2px}
+
+/* =========================================================
+   2026-12-09 · 프로필 현행화 본인확인 게이트 (성함 + 출생연도)
+   ========================================================= */
+.pf-gate{max-width:560px}
+.pf-gate-form{display:grid;gap:8px;margin:4px 0 0}
+.pf-gate-form .tk-label{margin-bottom:0}
+.pf-gate-form .input{height:52px;font-size:16px}
+.pf-gate-form .btn-block{margin-top:8px}
+.pf-gate-msg{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.6;background:var(--gray-100);color:var(--ink-2);border:1px solid var(--line)}
+.pf-gate-msg[hidden]{display:none}
+.pf-gate-msg-err{background:var(--rose-100);border-color:#f6c9cb;color:#8e1c20}
+.pf-gate-msg-err b{color:#8e1c20}
+.pf-gate-msg-lock{background:var(--amber-100);border-color:#f3dcae;color:#6b4a06;display:grid;gap:4px}
+.pf-gate-msg-lock b{font-size:14px}
+.pf-gate-msg-lock p{margin:0;font-size:12.5px;line-height:1.6}
+.pf-gate-left{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#fff;border:1px solid #f0bfc1;font-weight:800;font-size:11.5px;color:#8e1c20;white-space:nowrap}
+.pf-gate-help{margin-top:20px;padding-top:16px;border-top:1px dashed var(--line-2)}
+.pf-gate-help b{display:block;font-size:12.5px;color:var(--ink-2)}
+.pf-gate-help p{margin:6px 0 0;font-size:12px;line-height:1.65;color:var(--muted)}
+.pf-gate-help a{color:var(--violet-700);font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.pf-gate-contact{font-size:11.5px !important}
+.pf-gate-locked .tk-card-head h2{color:#8a5b00}
+@media (max-width:640px){
+  .pf-gate{padding:18px 16px 16px}
+  .pf-gate-form .input{height:50px}
+}
 .toast.bad{background:#b42318}
 @media (min-width:720px){
   .tk-steps{flex-wrap:wrap;overflow:visible}
@@ -1447,6 +1474,8 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-pf-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
 .adm-pf-line .btn{font-size:11.5px;padding:7px 10px}
 .adm-pf-label{flex:0 0 200px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.adm-pf-warn{margin:6px 0 0;padding:7px 10px;border-radius:8px;background:var(--amber-100);border:1px solid #f3dcae;color:#6b4a06;font-size:12px;line-height:1.55}
+.adm-pf-lock{margin:6px 0 0;padding:7px 10px;border-radius:8px;background:var(--rose-100);border:1px solid #f6c9cb;color:#8e1c20;font-size:12px;line-height:1.55;font-weight:700}
 @media (max-width:640px){.adm-pf-label{flex:1 1 100%}}
 .adm-next .adm-dim{font-size:11.5px;margin-top:8px;display:block}
 .adm-settle{margin-top:14px;background:#fff;border:1px solid var(--line-2);border-radius:14px;padding:14px 16px}
