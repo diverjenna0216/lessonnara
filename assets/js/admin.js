@@ -13,7 +13,11 @@ window.LNAdmin = (function () {
   /* 2026-12-06: 방문상담 예치금 폐지 — 매칭 확정(연락처 연결)이 곧 ‘방문상담 예정’이라
      ‘예치금 대기’ 단계를 파이프라인에서 뺐다. (기존 데이터 호환: 남아 있는 값은 ‘방문상담 예정’으로 표기) */
   const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '방문상담 예정', '첫수업/정산대기', '완료'];
-  const stageText = (s) => (s === '예치금 대기' ? '방문상담 예정' : s);
+  /* 2026-12-09 제이(@jei338) 요청: 화면에 보이는 이름만 짧게 — ‘선생님 응답대기’→‘응답대기’, ‘학부모 선택대기’→‘선택대기’.
+     DB(t_board.bd_stage)의 값·CHECK 제약·RPC(ln_lesson_apply·ln_respond·ln_admin_stage)는 원문 그대로 두고,
+     렌더링할 때만 stageText()가 줄인다. 저장·필터·자동 전환·<option value>는 모두 원문 문자열을 쓴다. */
+  const STAGE_SHORT = { '선생님 응답대기': '응답대기', '학부모 선택대기': '선택대기' };
+  const stageText = (s) => STAGE_SHORT[s] || (s === '예치금 대기' ? '방문상담 예정' : s);
   /* 파이프라인 순서(STAGES)와 별개로, 목록·상세에서 고를 수 있는 상태에는 ‘취소’를 더한다.
      (매칭 자동 전환의 ‘다음 단계’는 STAGES 순서만 쓰므로 취소가 끼어들지 않는다) */
   const CANCEL = '취소';
@@ -2416,7 +2420,7 @@ window.LNAdmin = (function () {
   function minText(n) { return API.label(API.LESSON_MIN, n) || ''; }
   function stageChip(stage) {
     const st = stage || '신규문의';
-    return '<span class="adm-st adm-' + (STATUS_CLASS[st] || 'wait') + '">' + esc(st) + '</span>';
+    return '<span class="adm-st adm-' + (STATUS_CLASS[st] || 'wait') + '">' + esc(stageText(st)) + '</span>';
   }
   /* 2026-12-06: 방문상담 예치금 폐지 — depositChip() 대신 매칭 확정 표시만 남긴다.
      DB의 deposit_status '입금확인'은 기존 데이터 호환을 위해 ‘매칭 확정·연락처 공개’ 표시로 계속 쓴다. */
@@ -3325,7 +3329,7 @@ window.LNAdmin = (function () {
       '<div class="adm-detail card">' +
         '<div class="adm-detail-head"><div><span class="adm-detail-kicker">진행 단계</span><h2>레슨 진행 파이프라인 ' + STAGES.length + '단계</h2></div></div>' +
         '<p class="adm-content">' + STAGES.map((st, i) => (i + 1) + '. ' + esc(stageText(st))).join(' → ') + '</p>' +
-        '<p class="adm-fhint">선생님 응답(가능) → 학부모 선택대기, 매칭 확정(연락처 연결) → 방문상담 예정, 일정 입력 → 첫수업/정산대기 로 자동 전환됩니다.</p>' +
+        '<p class="adm-fhint">선생님 응답(가능) → 선택대기, 매칭 확정(연락처 연결) → 방문상담 예정, 일정 입력 → 첫수업/정산대기 로 자동 전환됩니다.</p>' +
       '</div>';
   }
 
