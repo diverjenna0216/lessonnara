@@ -464,7 +464,114 @@ window.LNMatch = (function () {
   }
 
   /* ---------------- profile-update ---------------- */
-  let pf = { token: '', data: null, areas: [], activeSido: '서울' };
+  let pf = { token: '', data: null, areas: [], activeSido: '서울', gate: null };
+
+  /* ---------- 본인확인 게이트 (2026-12-09) ----------
+     현행화 링크는 문자로 보내므로 번호가 바뀐 분에게 갈 수 있다. 토큰만 가진 제3자가
+     개인정보를 보지 못하도록 성함+출생연도를 서버(ln_profile_get/ln_profile_update)에서
+     먼저 확인한다. 화면은 확인 전에는 아무 정보도 그리지 않는다. 5회 오입력 시 30분 잠금. */
+  function gateHelpHtml() {
+    return '<div class="pf-gate-help">' +
+      '<b>안내 대상 선생님이 아니시거나 번호가 변경되셨나요?</b>' +
+      '<p>잘못 받으신 문자라면 이 창을 닫으셔도 됩니다. <b>번호가 바뀐 기존 선생님</b>은 <a href="#/teacher-register">새 선생님 등록</a>에서 다시 등록해 주세요. 기존 프로필은 매니저가 확인해 정리해 드립니다.</p>' +
+      '<p class="pf-gate-contact">문의: 카카오톡 채널 <a href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">‘레슨나라’</a> · <a href="mailto:' + esc(D.company.email) + '">' + esc(D.company.email) + '</a></p>' +
+      '</div>';
+  }
+
+  function gateCardHtml() {
+    return '<div class="tk-stack">' +
+      '<div class="tk-card pf-gate">' +
+        '<div class="tk-card-head"><span class="tk-kicker">본인 확인</span>' +
+          '<h2>성함과 출생연도로 확인합니다</h2>' +
+          '<p>선생님 개인정보를 보호하기 위해 먼저 본인 확인을 합니다. 확인이 끝나면 프로필을 보고 그 자리에서 바로 수정할 수 있어요.</p></div>' +
+        '<form class="pf-gate-form" id="pf-gate-form" novalidate>' +
+          '<label class="tk-label" for="pf-gate-name">성함</label>' +
+          '<input class="input" id="pf-gate-name" name="name" type="text" maxlength="20" autocomplete="name" enterkeyhint="next" placeholder="예: 김하늘" />' +
+          '<label class="tk-label" for="pf-gate-year">출생연도 (4자리)</label>' +
+          '<input class="input" id="pf-gate-year" name="birthYear" type="text" inputmode="numeric" maxlength="4" autocomplete="bday-year" enterkeyhint="go" placeholder="예: 1993" />' +
+          '<p class="tk-note">레슨나라에 등록하실 때 적어 주신 성함과 출생연도입니다. 생년월일을 등록하지 않으신 선생님은 성함만 맞으면 확인됩니다.</p>' +
+          '<div class="pf-gate-msg" id="pf-gate-msg" role="alert" hidden></div>' +
+          '<button class="btn btn-primary btn-lg btn-block" type="submit" id="pf-gate-submit">본인 확인</button>' +
+        '</form>' +
+        gateHelpHtml() +
+      '</div>' +
+    '</div>';
+  }
+
+  function gateLockHtml(res) {
+    const mins = Number(res && res.retry_after_minutes) || 30;
+    return '<div class="tk-stack">' +
+      '<div class="tk-card pf-gate pf-gate-locked">' +
+        '<div class="tk-card-head"><span class="tk-kicker">본인 확인</span>' +
+          '<h2>잠시 후 다시 시도해 주세요</h2>' +
+          '<p>본인 확인을 여러 번 틀려 이 링크가 잠시 잠겼습니다.</p></div>' +
+        '<div class="pf-gate-msg pf-gate-msg-lock" role="alert">' +
+          '<b>약 ' + mins + '분 뒤에 다시 시도해 주세요.</b>' +
+          '<p>' + esc((res && res.message) || '잠금이 풀린 뒤 다시 시도해 주시면 됩니다.') + '</p>' +
+        '</div>' +
+        gateHelpHtml() +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderGate(root) {
+    root.innerHTML = gateCardHtml();
+    const form = document.getElementById('pf-gate-form');
+    if (form) form.addEventListener('submit', (e) => { e.preventDefault(); submitGate(root); });
+    const nameEl = document.getElementById('pf-gate-name');
+    if (nameEl) setTimeout(() => { try { nameEl.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 80);
+  }
+
+  function gateMsg(html, kind) {
+    const box = document.getElementById('pf-gate-msg');
+    if (!box) return;
+    box.hidden = false;
+    box.className = 'pf-gate-msg' + (kind ? ' pf-gate-msg-' + kind : '');
+    box.innerHTML = html;
+  }
+
+  function submitGate(root) {
+    const nameEl = document.getElementById('pf-gate-name');
+    const yearEl = document.getElementById('pf-gate-year');
+    const btn = document.getElementById('pf-gate-submit');
+    const name = ((nameEl && nameEl.value) || '').trim();
+    const year = ((yearEl && yearEl.value) || '').replace(/[^0-9]/g, '');
+    if (!name) { gateMsg('성함을 입력해 주세요.', 'err'); if (nameEl) nameEl.focus(); return; }
+    if (year && year.length !== 4) { gateMsg('출생연도는 4자리로 입력해 주세요. (예: 1993)', 'err'); if (yearEl) yearEl.focus(); return; }
+    if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+    const restore = () => { if (btn) { btn.disabled = false; btn.textContent = '본인 확인'; } };
+    API.rpc('ln_profile_get', { p_token: pf.token, p_name: name, p_birth_year: year || null })
+      .then((res) => {
+        if (res && res.ok) { pf.gate = { name: name, year: year }; renderProfile(root); return; }
+        restore();
+        if (res && res.locked) { root.innerHTML = gateLockHtml(res); return; }
+        if (res && res.need === 'birth_year') {
+          gateMsg(esc(res.message || '출생연도를 입력해 주세요.'), 'err');
+          if (yearEl) yearEl.focus();
+          return;
+        }
+        const left = (res && res.remaining != null) ? ' <span class="pf-gate-left">남은 횟수 ' + Number(res.remaining) + '회</span>' : '';
+        gateMsg(esc((res && res.message) || '성함 또는 출생연도가 일치하지 않습니다.') + left, 'err');
+        if (nameEl) nameEl.focus();
+      })
+      .catch((err) => {
+        restore();
+        gateMsg(esc((err && err.message) || '본인 확인에 실패했습니다. 잠시 후 다시 시도해 주세요.'), 'err');
+      });
+  }
+
+  /* 쓰기 요청에 함께 보낼 본인확인 값 */
+  function gateArgs() {
+    return { p_name: (pf.gate && pf.gate.name) || null, p_birth_year: (pf.gate && pf.gate.year) || null };
+  }
+
+  /* 쓰기 도중 게이트가 다시 걸린 경우(잠금 등) — 화면을 본인확인으로 되돌린다 */
+  function handleGated(root, res) {
+    pf.gate = null;
+    if (res && res.locked) { root.innerHTML = gateLockHtml(res); return; }
+    renderGate(root);
+    if (res && res.message) gateMsg(esc(res.message), 'err');
+  }
 
   function areaGroupsFromText(text) {
     const out = [];
@@ -629,8 +736,10 @@ window.LNMatch = (function () {
   }
 
   function renderProfile(root) {
+    if (!pf.gate) { renderGate(root); return; }
     root.innerHTML = loading();
-    API.rpc('ln_profile_get', { p_token: pf.token }).then((p) => {
+    API.rpc('ln_profile_get', { p_token: pf.token, p_name: pf.gate.name, p_birth_year: pf.gate.year || null }).then((p) => {
+      if (p && p.gated) { handleGated(root, p); return; }
       pf.data = p;
       pf.areas = areaGroupsFromText(p.area_text);
       const s = D.pickerSidos.filter((x) => (p.area_text || '').indexOf(x) >= 0)[0];
@@ -654,7 +763,7 @@ window.LNMatch = (function () {
 
   function pageProfile(q) {
     const token = tokenFrom(q);
-    pf = { token: token, data: null, areas: [], activeSido: '서울', verifyFocus: !!(q && q.verify) };
+    pf = { token: token, data: null, areas: [], activeSido: '서울', verifyFocus: !!(q && q.verify), gate: null };
     return {
       title: '선생님 프로필 현행화 — 레슨나라',
       html: shell('선생님 프로필 현행화', '로그인 없이 이 링크에서 내 프로필을 최신 상태로 고칠 수 있습니다.', '<div id="tk-root">' + loading() + '</div>'),
@@ -663,7 +772,7 @@ window.LNMatch = (function () {
         if (!root) return;
         bindDelegates(root);
         if (!token) { root.innerHTML = errBox('링크에 토큰이 없습니다.'); return; }
-        renderProfile(root);
+        renderGate(root);
       },
     };
   }
@@ -897,9 +1006,12 @@ window.LNMatch = (function () {
         .then((path) => {
           if (path) payload.photo_path = path;
           if (photoFile) btn.textContent = '저장 중…';
-          return API.rpc('ln_profile_update', { p_token: pf.token, p_action: 'activate', p_payload: payload });
+          return API.rpc('ln_profile_update', Object.assign({ p_token: pf.token, p_action: 'activate', p_payload: payload }, gateArgs()));
         })
-        .then(() => { toast('저장했습니다. 프로필이 최신 상태로 반영되었습니다.'); renderProfile(root); })
+        .then((r) => {
+          if (r && r.gated) { btn.disabled = false; btn.textContent = '저장하고 계속 활동하기'; handleGated(root, r); return; }
+          toast('저장했습니다. 프로필이 최신 상태로 반영되었습니다.'); renderProfile(root);
+        })
         .catch((err) => { btn.disabled = false; btn.textContent = '저장하고 계속 활동하기'; toast((err && err.message) || '저장하지 못했습니다.', true); });
       return;
     }
@@ -924,9 +1036,12 @@ window.LNMatch = (function () {
             note: note || ('서류 사진 제출' + (file && file.name ? ' · ' + file.name : '')),
           };
           if (path) payload.photo_path = path;
-          return API.rpc('ln_profile_update', { p_token: pf.token, p_action: 'verify', p_payload: payload });
+          return API.rpc('ln_profile_update', Object.assign({ p_token: pf.token, p_action: 'verify', p_payload: payload }, gateArgs()));
         })
-        .then(() => { toast('인증 신청이 접수되었습니다. 매니저 확인 후 배지가 표시됩니다.'); renderProfile(root); })
+        .then((r) => {
+          if (r && r.gated) { btn.disabled = false; btn.innerHTML = old; handleGated(root, r); return; }
+          toast('인증 신청이 접수되었습니다. 매니저 확인 후 배지가 표시됩니다.'); renderProfile(root);
+        })
         .catch((err) => {
           btn.disabled = false;
           btn.innerHTML = old;
@@ -936,15 +1051,21 @@ window.LNMatch = (function () {
     }
     if (act === 'pf-rest') {
       if (!window.confirm('휴식으로 바꾸면 매칭 추천과 공개 목록에서 제외됩니다. 계속할까요?')) return;
-      API.rpc('ln_profile_update', { p_token: pf.token, p_action: 'rest', p_payload: {} })
-        .then(() => { toast('휴식으로 전환했습니다. 언제든 다시 활동할 수 있습니다.'); renderProfile(root); })
+      API.rpc('ln_profile_update', Object.assign({ p_token: pf.token, p_action: 'rest', p_payload: {} }, gateArgs()))
+        .then((r) => {
+          if (r && r.gated) { handleGated(root, r); return; }
+          toast('휴식으로 전환했습니다. 언제든 다시 활동할 수 있습니다.'); renderProfile(root);
+        })
         .catch((err) => toast((err && err.message) || '변경하지 못했습니다.', true));
       return;
     }
     if (act === 'pf-leave') {
       if (!window.confirm('탈퇴 요청을 보낼까요? 매니저 확인 후 처리됩니다.')) return;
-      API.rpc('ln_profile_update', { p_token: pf.token, p_action: 'leave', p_payload: {} })
-        .then(() => { toast('탈퇴 요청을 보냈습니다. 매니저가 확인합니다.'); renderProfile(root); })
+      API.rpc('ln_profile_update', Object.assign({ p_token: pf.token, p_action: 'leave', p_payload: {} }, gateArgs()))
+        .then((r) => {
+          if (r && r.gated) { handleGated(root, r); return; }
+          toast('탈퇴 요청을 보냈습니다. 매니저가 확인합니다.'); renderProfile(root);
+        })
         .catch((err) => toast((err && err.message) || '요청하지 못했습니다.', true));
     }
   }

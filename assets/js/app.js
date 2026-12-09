@@ -2071,6 +2071,8 @@
         p_token: opts.token,
         p_action: 'verify',
         p_payload: { method: 'docs', note: '서류 사진 제출' + (file.name ? ' · ' + file.name : ''), photo_path: path },
+        p_name: opts.name || null,
+        p_birth_year: opts.birthYear || null,
       });
       if (opts.onDone) opts.onDone(path);
     } catch (err) {
@@ -2851,7 +2853,10 @@
         const dayList = Array.isArray(tdays) ? tdays : (tdays ? [tdays] : []);
         if (profileToken && dayList.length) {
           try {
-            await API.rpc('ln_profile_update', { p_token: profileToken, p_action: 'activate', p_payload: { days: dayList.join(', ') } });
+            await API.rpc('ln_profile_update', {
+              p_token: profileToken, p_action: 'activate', p_payload: { days: dayList.join(', ') },
+              p_name: data.name, p_birth_year: bYear || null,
+            });
           } catch (e) { /* 요일 저장은 실패해도 등록은 유지 */ }
         }
       } catch (err) {
@@ -2915,7 +2920,10 @@
       }
       if (app.profileToken) {
         try {
-          await API.rpc('ln_profile_update', { p_token: app.profileToken, p_action: 'verify', p_payload: { method: m, note: vNote, photo_path: proofPath } });
+          await API.rpc('ln_profile_update', {
+            p_token: app.profileToken, p_action: 'verify', p_payload: { method: m, note: vNote, photo_path: proofPath },
+            p_name: app.name || null, p_birth_year: app.birthYear || null,
+          });
           app.verifySent = true;
         } catch (err) {
           if (pBtn) { pBtn.disabled = false; pBtn.innerHTML = '전공 인증 신청하기'; }
@@ -3215,6 +3223,8 @@
         uploadVerifyNow(el, {
           fileInputId: el.dataset.target || 'vn-upload-file',
           token: el.dataset.token || (app && app.profileToken) || '',
+          name: (app && app.name) || '',
+          birthYear: (app && app.birthYear) || '',
           onDone: () => {
             if (app) {
               app.verified = 'pending';

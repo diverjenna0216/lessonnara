@@ -36,6 +36,15 @@ window.LNAdmin = (function () {
     return s ? s : '-';
   };
   const dateOf = (v) => (v ? String(v).slice(0, 10) : '-');
+  /* 본인확인 잠금 안내용 — 한국 시간 월.일 시:분 */
+  const kstDateTime = (v) => {
+    if (!v) return '-';
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return String(v).slice(0, 16);
+    try {
+      return d.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+    } catch (e) { return String(v).slice(0, 16); }
+  };
   const clean = (v) => String(v == null ? '' : v).replace(/[(),*"\\%]/g, ' ').replace(/\s+/g, ' ').trim();
   const enc = (v) => encodeURIComponent(v);
 
@@ -1812,6 +1821,22 @@ window.LNAdmin = (function () {
     const addr = [r.m_addr_1, r.m_addr_2].filter(Boolean).join(' ');
     const area = [r.m_sido_1, r.m_sigungu_1].filter(Boolean).join(' ');
     const inactive = isInactive(r);
+    /* 현행화 링크 본인확인 상태 (2026-12-09) — 잠금·출생연도 미입력 표시 */
+    let gateNote = '';
+    if (prof && prof.token) {
+      if (prof.has_birth_year === false) {
+        gateNote += '<p class="adm-pf-warn">⚠ 출생연도 미입력 선생님 — 본인확인은 <b>성함만</b> 합니다. (프로필에서 출생연도를 받으면 자동으로 2단계 확인으로 바뀝니다)</p>';
+      }
+      if (prof.gate_locked) {
+        gateNote += '<p class="adm-pf-lock">🔒 본인확인 잠김 — ' + esc(kstDateTime(prof.gate_locked_until)) + '까지 (오입력 ' + esc(String(prof.gate_fail_count || 0)) + '회)' +
+          (prof.gate_last_fail_at ? ' · 마지막 오입력 ' + esc(kstDateTime(prof.gate_last_fail_at)) : '') + '</p>';
+      } else if (prof.gate_fail_count) {
+        gateNote += '<p class="adm-dim">본인확인 오입력 ' + esc(String(prof.gate_fail_count)) + '회 (5회면 잠김)</p>';
+      }
+      if (prof.gate_locked || prof.gate_fail_count) {
+        gateNote += '<button class="btn btn-soft btn-sm" style="margin-top:6px" type="button" data-admin-action="teacher-profile-unlock" data-id="' + esc(r.m_user_no) + '">본인확인 잠금 해제</button>';
+      }
+    }
     return '<div class="adm-detail card">' +
       '<div class="adm-detail-head">' +
         '<div><span class="adm-detail-kicker">선생님 #' + esc(r.m_user_no) + (inactive ? ' · 비활성' : '') + '</span>' +
@@ -1840,7 +1865,10 @@ window.LNAdmin = (function () {
         ? '<div class="adm-docq-note">서류 사진이 올라온 <b>검토 대기</b> 선생님입니다. 아래 <b>전공 인증 서류 사진</b>을 확인한 뒤 [✓ 인증 승인]을 누르면 공개 목록·추천에 배지가 표시됩니다.</div>'
         : '') +
       '<div class="adm-manage-row">' +
-        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 복사하거나 <b>[문자 보내기]</b>로 바로 보내세요. (자동 발송 없음)</p></div>' +
+        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 복사하거나 <b>[문자 보내기]</b>로 바로 보내세요. (자동 발송 없음)</p>' +
+        '<p class="adm-dim">2026-12-09부터 링크를 열면 <b>성함 + 출생연도</b> 본인확인을 먼저 합니다. 5회 오입력 시 30분 잠금.</p>' +
+        gateNote +
+        '</div>' +
         '<select class="input adm-select" id="adm-t-status" aria-label="선생님 상태">' +
           ['활성', '미확인', '휴식', '비활성', '탈퇴요청'].map((st) => '<option value="' + st + '"' + ((r.m_status || '활성') === st ? ' selected' : '') + '>' + st + '</option>').join('') +
         '</select>' +
@@ -2342,7 +2370,9 @@ window.LNAdmin = (function () {
   }
 
   /* ---------- 프로필 현행화 안내 문구 (2026-12-06 제이 님 요청 · 2종) ----------
-     두 문구 모두 {선생님실명}·{개별 profile-update 링크}를 채워 넣는다. (선생님 본인에게 가는 문구이므로 실명 사용) */
+     두 문구 모두 {선생님성함}·{개별 profile-update 링크}를 채워 넣는다.
+     2026-12-09 제이 님 요청: 문자 오발송 위험 때문에 실명 대신 마스킹(김*수)을 넣는다.
+     문구의 다른 내용(링크·혜택 설명)은 그대로 둔다. */
   const PROFILE_TEXT_BASIC = [
     '안녕하세요, {name} 선생님! 레슨나라입니다 :)',
     '',
@@ -2373,7 +2403,18 @@ window.LNAdmin = (function () {
 
   function profileUpdateText(t, variant) {
     const tpl = variant === 'dec' ? PROFILE_TEXT_DEC : PROFILE_TEXT_BASIC;
-    return tpl.replace('{name}', t.name || t.masked || '선생님').replace('{link}', linkFor('profile-update', t.token));
+    return tpl.replace('{name}', smsMaskName(t.name) || t.masked || '선생님').replace('{link}', linkFor('profile-update', t.token));
+  }
+
+  /* 문자 문구용 성함 마스킹 — 정*진(3자 이상 가운데 *), 김*(2자 뒤 1자), 외자 그대로.
+     문자는 번호가 바뀐 사람에게도 갈 수 있어 실명을 싣지 않는다. */
+  function smsMaskName(raw) {
+    const s = String(raw || '').replace(/선생님/g, '').replace(/\s+/g, '').trim();
+    if (!s) return '';
+    const chars = Array.from(s);
+    if (chars.length <= 1) return chars.join('');
+    if (chars.length === 2) return chars[0] + '*';
+    return chars[0] + '*'.repeat(chars.length - 2) + chars[chars.length - 1];
   }
 
   /* 인증 요청 카톡 문구 — 선생님 실명과 본인 전용 링크가 자동으로 채워진다. (자동 발송 없음, 복사·문자만) */
@@ -3251,6 +3292,20 @@ window.LNAdmin = (function () {
     return (t && t.token) ? t : null;
   }
 
+  /* [본인확인 잠금 해제] — 5회 오입력으로 잠긴 현행화 링크를 바로 풀어 준다 */
+  async function unlockProfileGate(teacherNo, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      await apiRpc('ln_admin_profile_unlock', { p_teacher_no: Number(teacherNo) });
+      delete profileTokenCache[String(teacherNo)];
+      toastAdmin('본인확인 잠금을 해제했습니다. 선생님이 바로 다시 시도할 수 있습니다.');
+      await openTeacher(teacherNo, { scroll: false });
+    } catch (err) {
+      toastAdmin(err.message || '잠금을 해제하지 못했습니다.');
+      if (btn) btn.disabled = false;
+    }
+  }
+
   /* [문구 복사] — 기본 안내형(basic) / 12월 혜택형(dec) */
   async function copyProfileMessage(teacherNo, kind, btn) {
     if (btn) btn.disabled = true;
@@ -4016,6 +4071,9 @@ window.LNAdmin = (function () {
         break;
       case 'teacher-profile-sms':
         smsProfileMessage(el.dataset.id, el.dataset.kind || 'basic', el);
+        break;
+      case 'teacher-profile-unlock':
+        unlockProfileGate(el.dataset.id, el);
         break;
       case 'teacher-verify-copy':
         copyVerifyRequest(el.dataset.id, el);
