@@ -464,7 +464,7 @@ window.LNMatch = (function () {
   }
 
   /* ---------------- profile-update ---------------- */
-  let pf = { token: '', data: null, areas: [], activeSido: '서울', gate: null };
+  let pf = { token: '', data: null, areas: [], activeSido: '서울', gate: null, hasBirthYear: null };
 
   /* ---------- 본인확인 게이트 (2026-12-09) ----------
      현행화 링크는 문자로 보내므로 번호가 바뀐 분에게 갈 수 있다. 토큰만 가진 제3자가
@@ -486,10 +486,12 @@ window.LNMatch = (function () {
           '<p>선생님 개인정보를 보호하기 위해 먼저 본인 확인을 합니다. 확인이 끝나면 프로필을 보고 그 자리에서 바로 수정할 수 있어요.</p></div>' +
         '<form class="pf-gate-form" id="pf-gate-form" novalidate>' +
           '<label class="tk-label" for="pf-gate-name">성함</label>' +
-          '<input class="input" id="pf-gate-name" name="name" type="text" maxlength="20" autocomplete="name" enterkeyhint="next" placeholder="예: 김하늘" />' +
-          '<label class="tk-label" for="pf-gate-year">출생연도 (4자리)</label>' +
-          '<input class="input" id="pf-gate-year" name="birthYear" type="text" inputmode="numeric" maxlength="4" autocomplete="bday-year" enterkeyhint="go" placeholder="예: 1993" />' +
-          '<p class="tk-note">레슨나라에 등록하실 때 적어 주신 성함과 출생연도입니다. 생년월일을 등록하지 않으신 선생님은 성함만 맞으면 확인됩니다.</p>' +
+          '<input class="input" id="pf-gate-name" name="name" type="text" maxlength="20" autocomplete="name" enterkeyhint="' + (pf.hasBirthYear === false ? 'go' : 'next') + '" placeholder="예: 김하늘" />' +
+          (pf.hasBirthYear === false
+            ? '<p class="tk-note">생년월일을 등록하지 않으신 선생님은 <b>성함</b>으로 확인합니다.</p>'
+            : '<label class="tk-label" for="pf-gate-year">출생연도 (4자리)</label>' +
+              '<input class="input" id="pf-gate-year" name="birthYear" type="text" inputmode="numeric" maxlength="4" autocomplete="bday-year" enterkeyhint="go" placeholder="예: 1993" />' +
+              '<p class="tk-note">레슨나라에 등록하실 때 적어 주신 성함과 출생연도입니다. 생년월일을 등록하지 않으신 선생님은 성함만 맞으면 확인됩니다.</p>') +
           '<div class="pf-gate-msg" id="pf-gate-msg" role="alert" hidden></div>' +
           '<button class="btn btn-primary btn-lg btn-block" type="submit" id="pf-gate-submit">본인 확인</button>' +
         '</form>' +
@@ -520,6 +522,19 @@ window.LNMatch = (function () {
     if (form) form.addEventListener('submit', (e) => { e.preventDefault(); submitGate(root); });
     const nameEl = document.getElementById('pf-gate-name');
     if (nameEl) setTimeout(() => { try { nameEl.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 80);
+  }
+
+  /* 링크 유효성·잠금·출생연도 유무를 먼저 확인한 뒤 본인확인 화면을 그린다.
+     성함이 비어 있으면 시도 횟수가 늘지 않으므로 안전하다. */
+  function loadGate(root) {
+    root.innerHTML = loading();
+    API.rpc('ln_profile_get', { p_token: pf.token })
+      .then((res) => {
+        if (res && res.locked) { root.innerHTML = gateLockHtml(res); return; }
+        pf.hasBirthYear = !(res && res.has_birth_year === false);
+        renderGate(root);
+      })
+      .catch((err) => { root.innerHTML = errBox((err && err.message) || '링크를 확인하지 못했습니다.'); });
   }
 
   function gateMsg(html, kind) {
@@ -763,7 +778,7 @@ window.LNMatch = (function () {
 
   function pageProfile(q) {
     const token = tokenFrom(q);
-    pf = { token: token, data: null, areas: [], activeSido: '서울', verifyFocus: !!(q && q.verify), gate: null };
+    pf = { token: token, data: null, areas: [], activeSido: '서울', verifyFocus: !!(q && q.verify), gate: null, hasBirthYear: null };
     return {
       title: '선생님 프로필 현행화 — 레슨나라',
       html: shell('선생님 프로필 현행화', '로그인 없이 이 링크에서 내 프로필을 최신 상태로 고칠 수 있습니다.', '<div id="tk-root">' + loading() + '</div>'),
@@ -772,7 +787,7 @@ window.LNMatch = (function () {
         if (!root) return;
         bindDelegates(root);
         if (!token) { root.innerHTML = errBox('링크에 토큰이 없습니다.'); return; }
-        renderGate(root);
+        loadGate(root);
       },
     };
   }
