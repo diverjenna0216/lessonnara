@@ -2417,7 +2417,8 @@ window.LNAdmin = (function () {
     return chars[0] + '*'.repeat(chars.length - 2) + chars[chars.length - 1];
   }
 
-  /* 인증 요청 카톡 문구 — 선생님 실명과 본인 전용 링크가 자동으로 채워진다. (자동 발송 없음, 복사·문자만) */
+  /* 인증 요청 카톡·문자 문구 — 성함은 smsMaskName()으로 마스킹(김*늘)해 넣고 본인 전용 링크가 자동으로 채워진다.
+     번호가 바뀐 사람에게도 갈 수 있어 실명을 싣지 않는다. (자동 발송 없음, 복사·문자만) */
   const VERIFY_REQUEST_TEXT = [
     '{name} 선생님, 레슨나라에 등록해 주셔서 감사합니다 :)',
     '',
@@ -2427,7 +2428,7 @@ window.LNAdmin = (function () {
   ].join('\n');
 
   function verifyRequestText(t) {
-    return VERIFY_REQUEST_TEXT.replace('{name}', t.name || t.masked || '선생님')
+    return VERIFY_REQUEST_TEXT.replace('{name}', smsMaskName(t.name) || t.masked || '선생님')
       .replace('{link}', linkFor('profile-update', t.token) + '&verify=1');
   }
 
