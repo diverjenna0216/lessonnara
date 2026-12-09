@@ -119,55 +119,156 @@ window.LNApi = (function () {
     return data;
   }
 
-  /* ---------- 선생님 프로필 사진(비공개 버킷 teacher-photos 업로드) ----------
-     - 경로는 uploads/<uuid32>.<ext> 만 허용 (버킷 정책·RPC·DB CHECK 동일)
-     - anon 은 업로드만 가능하고 읽기·목록·덮어쓰기는 불가. 관리자만 서명 URL 로 열람. */
-  const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-  function photoPathFor(type, folder) {
-    const ext = PHOTO_TYPES[type];
-    if (!ext) return null;
-    let id = '';
-    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-      id = window.crypto.randomUUID().replace(/-/g, '');
-    } else {
-      id = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9]/g, '').slice(0, 32);
-    }
-    return (folder || 'uploads') + '/' + id + '.' + ext;
+  /* ---------- 사진 업로드 공통 (비공개 버킷 teacher-photos) ----------
+     - 경로는 uploads/<uuid32>.jpg · verify/<uuid32>.jpg 만 허용 (버킷 정책·RPC·DB CHECK 동일)
+     - anon 은 업로드만 가능하고 읽기·목록·덮어쓰기는 불가. 관리자만 서명 URL 로 열람.
+
+     2026-12-09 (v=20261209f) — 휴대폰 사진 저장 실패 대응
+       예전에는 고른 사진을 그대로 올려서, ①5MB 초과(요즘 폰 사진 3~10MB)
+       ②file.type 이 비어 있거나 기기·앱마다 다른 표기(image/jpg, image/heic, image/heif, 공란)
+       ③세로 사진 회전(EXIF) 같은 이유로 올리기 전에 막혔다.
+       → 올리기 전에 브라우저에서 한 번 디코딩해 긴 변 1600px(서류 2000px)·JPEG로 다시 만들어
+         형식·용량 문제를 없앤다. 디코딩 자체가 안 되는 형식(안드로이드 크롬의 HEIC 등)만
+         무엇을 하면 되는지 안내한다. */
+  const MAX_UPLOAD = 5 * 1024 * 1024;      // 버킷 제한
+  const TARGET_UPLOAD = 4 * 1024 * 1024;   // 압축 목표(여유 있게)
+  const RAW_LIMIT = 40 * 1024 * 1024;      // 원본이 이보다 크면 처리하지 않음
+  const IMG_EXT = /\.(jpe?g|png|webp|bmp|gif|heic|heif|avif)$/i;
+
+  function isImageFile(file) {
+    if (!file) return false;
+    const type = String(file.type || '').toLowerCase();
+    if (type.indexOf('image/') === 0) return true;
+    return IMG_EXT.test(String(file.name || ''));
   }
-  async function uploadTeacherPhoto(file) {
+  function photoId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      try { return window.crypto.randomUUID().replace(/-/g, ''); } catch (e) { /* 아래로 */ }
+    }
+    return (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2))
+      .replace(/[^a-zA-Z0-9]/g, '').slice(0, 32);
+  }
+  function photoPathFor(folder) {
+    return (folder || 'uploads') + '/' + photoId() + '.jpg';
+  }
+
+  /* 사진 파일 → 캔버스에 그릴 수 있는 소스(bitmap 또는 img) */
+  async function decodeImage(file) {
+    if (typeof window.createImageBitmap === 'function') {
+      try {
+        const bmp = await window.createImageBitmap(file, { imageOrientation: 'from-image' });
+        return { src: bmp, w: bmp.width, h: bmp.height, close: function () { try { bmp.close(); } catch (e) { /* noop */ } } };
+      } catch (e) { /* Safari 구버전·HEIC 등 → img 로 재시도 */ }
+      try {
+        const bmp2 = await window.createImageBitmap(file);
+        return { src: bmp2, w: bmp2.width, h: bmp2.height, close: function () { try { bmp2.close(); } catch (e) { /* noop */ } } };
+      } catch (e) { /* 아래 img 시도 */ }
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = url;
+      if (img.decode) {
+        await img.decode();
+      } else {
+        await new Promise(function (resolve, reject) {
+          img.onload = function () { resolve(); };
+          img.onerror = function () { reject(new Error('decode')); };
+        });
+      }
+      if (!img.naturalWidth || !img.naturalHeight) throw new Error('decode');
+      return { src: img, w: img.naturalWidth, h: img.naturalHeight, close: function () { URL.revokeObjectURL(url); } };
+    } catch (e) {
+      URL.revokeObjectURL(url);
+      throw e;
+    }
+  }
+
+  function canvasToJpeg(canvas, quality) {
+    return new Promise(function (resolve) {
+      if (canvas.toBlob) canvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', quality);
+      else resolve(null);
+    });
+  }
+
+  /* 사진을 읽지 못했을 때 — 기기·형식에 맞는 안내 */
+  function photoDecodeError(file) {
+    const type = String((file && file.type) || '').toLowerCase();
+    const name = String((file && file.name) || '');
+    if (type === 'image/heic' || type === 'image/heif' || /\.(heic|heif)$/i.test(name)) {
+      return '아이폰 HEIC 사진은 이 브라우저에서 변환하지 못했습니다. 아이폰 [설정 > 카메라 > 포맷]에서 ‘높은 호환성’으로 바꾼 뒤 다시 찍거나, 사진을 캡처(스크린샷)해서 올려 주세요. 카카오톡으로 한 번 보낸 사진은 JPG로 저장되어 그대로 올라갑니다.';
+    }
+    return '사진을 읽지 못했습니다. JPG·PNG 사진으로 다시 시도해 주세요. (아이폰 HEIC 사진은 [설정 > 카메라 > 포맷 > 높은 호환성]으로 바꾸거나 스크린샷으로 올려 주세요.)';
+  }
+
+  /* 사진 1장 → 전송 가능한 JPEG Blob (긴 변 maxSide, 4MB 이하로 자동 축소) */
+  async function normalizePhoto(file, maxSide, label) {
     if (!file) return null;
-    if (!PHOTO_TYPES[file.type]) throw new Error('프로필 사진은 JPG·PNG·WEBP 파일만 올릴 수 있습니다.');
-    if (file.size > 5 * 1024 * 1024) throw new Error('프로필 사진은 5MB 이하만 올릴 수 있습니다.');
-    const path = photoPathFor(file.type);
+    label = label || '사진';
+    if (file.size > RAW_LIMIT) {
+      throw new Error(label + ' 용량이 너무 큽니다(40MB 초과). 다른 사진으로 다시 시도해 주세요.');
+    }
+    let src;
+    try {
+      src = await decodeImage(file);
+    } catch (e) {
+      throw new Error(photoDecodeError(file));
+    }
+    try {
+      let scale = Math.min(maxSide / Math.max(src.w, src.h), 1);
+      let quality = 0.86;
+      let blob = null;
+      for (let i = 0; i < 6; i++) {
+        const w = Math.max(1, Math.round(src.w * scale));
+        const h = Math.max(1, Math.round(src.h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';           // PNG 투명 영역은 흰색으로
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(src.src, 0, 0, w, h);
+        blob = await canvasToJpeg(canvas, quality);
+        if (!blob) break;
+        if (blob.size <= TARGET_UPLOAD) break;
+        if (quality > 0.7) quality = 0.7;
+        else scale = scale * 0.8;
+      }
+      if (!blob) throw new Error(label + '을(를) 변환하지 못했습니다. 다른 사진으로 다시 시도해 주세요.');
+      if (blob.size > MAX_UPLOAD) throw new Error(label + '을(를) 줄이지 못했습니다. 사진을 캡처(스크린샷)해서 올려 주세요.');
+      return blob;
+    } finally {
+      try { src.close(); } catch (e) { /* noop */ }
+    }
+  }
+
+  async function postPhoto(path, blob, label) {
     const res = await fetch(BASE + '/storage/v1/object/teacher-photos/' + path, {
       method: 'POST',
-      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': file.type, 'x-upsert': 'false' },
-      body: file,
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'image/jpeg', 'x-upsert': 'false' },
+      body: blob,
     });
     if (!res.ok) {
       let msg = '';
       try { const j = await res.json(); msg = j.message || j.error || ''; } catch (e) { /* ignore */ }
-      throw new Error('프로필 사진을 올리지 못했습니다.' + (msg ? ' (' + msg + ')' : '') + ' 사진 없이 다시 시도해 주세요.');
+      throw new Error(label + '을(를) 올리지 못했습니다.' + (msg ? ' (' + msg + ')' : '') + ' 잠시 후 다시 시도해 주세요.');
     }
     return path;
+  }
+
+  async function uploadTeacherPhoto(file) {
+    if (!file) return null;
+    if (!isImageFile(file)) throw new Error('프로필 사진은 JPG·PNG 사진 파일만 올릴 수 있습니다.');
+    const blob = await normalizePhoto(file, 1600, '프로필 사진');
+    return postPhoto(photoPathFor('uploads'), blob, '프로필 사진');
   }
   /* Step 2 전공 인증 서류 사진 — 같은 비공개 버킷의 verify/ 경로(관리자만 서명 URL로 열람) */
   async function uploadVerifyPhoto(file) {
     if (!file) return null;
-    if (!PHOTO_TYPES[file.type]) throw new Error('인증 서류 사진은 JPG·PNG·WEBP 파일만 올릴 수 있습니다.');
-    if (file.size > 5 * 1024 * 1024) throw new Error('인증 서류 사진은 5MB 이하만 올릴 수 있습니다.');
-    const path = photoPathFor(file.type, 'verify');
-    const res = await fetch(BASE + '/storage/v1/object/teacher-photos/' + path, {
-      method: 'POST',
-      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': file.type, 'x-upsert': 'false' },
-      body: file,
-    });
-    if (!res.ok) {
-      let msg = '';
-      try { const j = await res.json(); msg = j.message || j.error || ''; } catch (e) { /* ignore */ }
-      throw new Error('인증 서류 사진을 올리지 못했습니다.' + (msg ? ' (' + msg + ')' : ''));
-    }
-    return path;
+    if (!isImageFile(file)) throw new Error('인증 서류는 JPG·PNG 사진 파일만 올릴 수 있습니다.');
+    const blob = await normalizePhoto(file, 2000, '인증 서류 사진');
+    return postPhoto(photoPathFor('verify'), blob, '인증 서류 사진');
   }
 
   /* ---------- 조회 컬럼 ---------- */
