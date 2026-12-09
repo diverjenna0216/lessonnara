@@ -144,6 +144,94 @@ window.LNAdmin = (function () {
     document.querySelectorAll('.adm-inactive-n').forEach((el) => { el.textContent = inactiveText(); });
   }
 
+  /* ---------- 상세 뒤로가기(히스토리) — 2026-12-09 ----------
+     상세(선생님·레슨 신청·회원)를 열면 지금 주소(#/admin) 그대로 히스토리 항목을 하나 쌓아 둔다.
+     휴대폰·브라우저 뒤로가기가 그 항목을 되돌리면(popstate) 상세만 닫고,
+     목록은 다시 그리지 않은 채 검색·필터·페이지를 그대로 두고 스크롤 위치까지 되돌린다.
+       · 내부 갱신(저장 후 다시 그리기)은 replaceState로 표시만 바꿔 항목을 더 쌓지 않는다.
+       · 상세의 ✕ 버튼은 history.back()으로 쌓아 둔 항목을 소비해, 뒤로가기 한 번에 목록으로 간다.
+       · 해시가 바뀌는 이동(#/home ↔ #/admin)은 app.js의 hashchange가 화면을 다시 그리므로 손대지 않는다. */
+  const DETAIL_FOR_TAB = { teachers: 'teacher', lessons: 'lesson', members: 'member' };
+  const DETAIL_BOX = { teacher: 'adm-teacher-detail', lesson: 'adm-lesson-detail', member: 'adm-member-detail' };
+  const DETAIL_KINDS = ['teacher', 'lesson', 'member'];
+  let detailHist = null;   /* 지금 열려 있는 상세가 쌓아 둔 항목 — { kind, id, scrollY } */
+  let viewHref = location.href;  /* 지금 화면이 그려진 주소 — popstate가 해시 이동인지 구분하는 기준 */
+
+  function pageScrollY() {
+    return window.pageYOffset || window.scrollY || document.documentElement.scrollTop || 0;
+  }
+  function histSupported() {
+    return !!(window.history && window.history.pushState && window.history.replaceState);
+  }
+  function detailState(kind, id, scrollY) {
+    return Object.assign({}, (window.history && window.history.state) || {},
+      { lnAdminDetail: { kind: kind, id: Number(id), scroll: Math.max(0, Math.round(scrollY || 0)) } });
+  }
+  function markDetailOpen(kind, id, opt) {
+    if (!histSupported()) return;
+    const no = Number(id);
+    const internal = !!(opt && opt.history === false);  /* 저장 후 다시 그리기 등 내부 갱신 */
+    if (detailHist) {
+      /* 이미 열린 상세가 있으면 항목을 더 쌓지 않고 표시만 바꾼다(뒤로가기를 두 번 눌러야 하는 일 방지) */
+      detailHist.kind = kind;
+      detailHist.id = no;
+      if (!internal) detailHist.scrollY = pageScrollY();
+      try { window.history.replaceState(detailState(kind, no, detailHist.scrollY), '', location.href); } catch (e) { /* 히스토리를 못 쓰는 환경이면 그대로 둔다 */ }
+      return;
+    }
+    if (internal) return;
+    const scrollY = pageScrollY();  /* 목록에서 상세를 누르기 직전의 스크롤 위치 */
+    try {
+      window.history.pushState(detailState(kind, no, scrollY), '', location.href);
+    } catch (e) { return; }
+    detailHist = { kind: kind, id: no, scrollY: scrollY };
+  }
+  function clearDetailBox(kind) {
+    const box = document.getElementById(DETAIL_BOX[kind] || '');
+    if (box) box.innerHTML = '';
+    if (state[kind]) state[kind].open = null;
+  }
+  function clearAllDetails() {
+    DETAIL_KINDS.forEach(clearDetailBox);
+  }
+  /* 뒤로가기로 상세 항목을 되돌렸을 때 — 상세만 닫고 목록 스크롤을 원래 자리로 */
+  function closeDetailFromHistory() {
+    const scrollY = detailHist ? detailHist.scrollY : null;
+    detailHist = null;
+    clearAllDetails();
+    if (scrollY != null) {
+      /* html에 scroll-behavior:smooth가 걸려 있어 그냥 scrollTo하면 목록까지 천천히 내려간다 — 이 복귀만 즉시(jump) 처리한다 */
+      const html = document.documentElement;
+      const prev = html.style.scrollBehavior;
+      html.style.scrollBehavior = 'auto';
+      window.scrollTo(0, scrollY);
+      html.style.scrollBehavior = prev;
+    }
+  }
+  /* 앞으로가기로 상세 항목에 다시 닿았을 때 — 상세를 다시 연다 */
+  function reopenDetail(kind, id) {
+    if (kind === 'teacher') openTeacher(id, { history: false });
+    else if (kind === 'lesson') openLesson(id, { history: false });
+    else if (kind === 'member') openMember(id, { history: false });
+  }
+  window.addEventListener('popstate', (ev) => {
+    if (!document.getElementById('admin-root')) return;  /* 관리자 화면이 아니면 관여하지 않는다 */
+    if (viewHref !== location.href) { detailHist = null; return; }  /* 해시가 바뀐 이동은 hashchange가 그린다 */
+    const st = ev && ev.state && ev.state.lnAdminDetail;
+    if (st && st.kind && DETAIL_BOX[st.kind]) {
+      detailHist = { kind: st.kind, id: Number(st.id), scrollY: Number(st.scroll) || 0 };
+      reopenDetail(st.kind, st.id);
+      return;
+    }
+    if (detailHist) closeDetailFromHistory();
+  });
+  window.addEventListener('hashchange', () => {
+    viewHref = location.href;
+    /* 해시가 바뀌면 app.js가 #/admin 전체를 다시 그린다 — 그 화면에 없는 상세 히스토리 표시는 버린다 */
+    detailHist = null;
+    DETAIL_KINDS.forEach((k) => { if (state[k]) state[k].open = null; });
+  });
+
   /* ---------- auth fetch ---------- */
   async function tokenFetch(path, opts) {
     opts = opts || {};
@@ -1185,9 +1273,10 @@ window.LNAdmin = (function () {
     '</div>';
   }
 
-  async function openLesson(id) {
+  async function openLesson(id, opt) {
     const box = document.getElementById('adm-lesson-detail');
     if (!box) return;
+    markDetailOpen('lesson', id, opt);
     state.lesson.open = Number(id);
     box.innerHTML = '<div class="list-loading">신청 상세를 불러오는 중…</div>';
     try {
@@ -1457,7 +1546,7 @@ window.LNAdmin = (function () {
       if (i >= 0) s.all[i] = prepareLesson(Object.assign({}, s.all[i], body));
       cancelLessonEdit();
       applyLessonFilters();
-      await openLesson(id);
+      await openLesson(id, { history: false });
       toastAdmin('레슨 신청 #' + id + '의 내용을 수정했습니다.');
     } catch (err) {
       editError(err.message || '저장하지 못했습니다.');
@@ -1797,7 +1886,7 @@ window.LNAdmin = (function () {
       await apiRpc('ln_admin_update_teacher', { p_teacher_no: Number(id), p_payload: payload });
       toastAdmin('선생님 정보를 저장했습니다.');
       await loadTeachers(true);
-      openTeacher(id, { scroll: false });
+      openTeacher(id, { scroll: false, history: false });
     } catch (err) {
       if (errBox) { errBox.hidden = false; errBox.textContent = '저장하지 못했습니다. ' + (err.message || ''); }
       toastAdmin('저장하지 못했습니다. ' + (err.message || ''));
@@ -1960,6 +2049,7 @@ window.LNAdmin = (function () {
   async function openTeacher(id, opt) {
     const box = document.getElementById('adm-teacher-detail');
     if (!box) return;
+    markDetailOpen('teacher', id, opt);
     state.teacher.open = Number(id);
     box.innerHTML = '<div class="list-loading">선생님 상세를 불러오는 중…</div>';
     try {
@@ -1998,7 +2088,7 @@ window.LNAdmin = (function () {
         : '숨김(비공개) 처리했습니다. 공개 목록·매칭 추천에서 빠집니다.');
       paintCounts();
       applyTeacherFilters();
-      await openTeacher(id, { scroll: false });
+      await openTeacher(id, { scroll: false, history: false });
     } catch (err) {
       toastAdmin(err.message || '공개 상태를 저장하지 못했습니다.');
       if (btn) btn.disabled = false;
@@ -2104,7 +2194,7 @@ window.LNAdmin = (function () {
         if (Number(x.m_user_no) === Number(id)) { x.m_verified = true; x.m_verify_status = 'approved'; }
       });
       toastAdmin('✓ 인증 승인 — 공개 목록·추천에 인증 배지가 표시됩니다.');
-      if (state.teacher.open === Number(id)) openTeacher(id, { scroll: false });
+      if (state.teacher.open === Number(id)) openTeacher(id, { scroll: false, history: false });
       applyTeacherFilters();
       paintCounts();
     } catch (err) {
@@ -2166,9 +2256,10 @@ window.LNAdmin = (function () {
     paintPager('member', s, () => loadMembers());
   }
 
-  async function openMember(id) {
+  async function openMember(id, opt) {
     const box = document.getElementById('adm-member-detail');
     if (!box) return;
+    markDetailOpen('member', id, opt);
     box.innerHTML = '<div class="list-loading">회원 정보를 불러오는 중…</div>';
     try {
       const res = await apiGet('t_member', ['select=' + MEMBER_DETAIL_SELECT, 'm_user_no=eq.' + encodeURIComponent(id), 'limit=1']);
@@ -3300,7 +3391,7 @@ window.LNAdmin = (function () {
       await apiRpc('ln_admin_profile_unlock', { p_teacher_no: Number(teacherNo) });
       delete profileTokenCache[String(teacherNo)];
       toastAdmin('본인확인 잠금을 해제했습니다. 선생님이 바로 다시 시도할 수 있습니다.');
-      await openTeacher(teacherNo, { scroll: false });
+      await openTeacher(teacherNo, { scroll: false, history: false });
     } catch (err) {
       toastAdmin(err.message || '잠금을 해제하지 못했습니다.');
       if (btn) btn.disabled = false;
@@ -3363,7 +3454,7 @@ window.LNAdmin = (function () {
       await apiRpc('ln_admin_teacher_status', { p_teacher_no: Number(teacherNo), p_status: val });
       toastAdmin('선생님 상태를 ‘' + val + '’(으)로 저장했습니다.');
       await loadTeachers(true);
-      openTeacher(teacherNo);
+      openTeacher(teacherNo, { history: false });
     } catch (err) {
       toastAdmin(err.message || '상태를 저장하지 못했습니다.');
     } finally { if (btn) btn.disabled = false; }
@@ -3942,7 +4033,7 @@ window.LNAdmin = (function () {
       }
       case 'teacher-open': openTeacher(el.dataset.id); break;
       case 'teacher-edit': startTeacherEdit(el.dataset.id); break;
-      case 'teacher-edit-cancel': openTeacher(el.dataset.id, { scroll: false }); break;
+      case 'teacher-edit-cancel': openTeacher(el.dataset.id, { scroll: false, history: false }); break;
       case 'teacher-edit-save': saveTeacherEdit(el.dataset.id, el); break;
       case 'teacher-edit-day': toggleEditDay(el); break;
       case 'adm-teacher-refresh':
@@ -3960,9 +4051,12 @@ window.LNAdmin = (function () {
       }
       case 'member-open': openMember(el.dataset.id); break;
       case 'detail-close': {
-        const kind = el.dataset.tab;
-        const box = document.getElementById('adm-' + (kind === 'teachers' ? 'teacher' : kind === 'members' ? 'member' : 'lesson') + '-detail');
-        if (box) box.innerHTML = '';
+        const kind = DETAIL_FOR_TAB[el.dataset.tab] || 'lesson';
+        /* 쌓아 둔 히스토리 항목을 되돌려 소비한다 — 뒤로가기를 누를 때 목록으로 한 번에 돌아가도록 */
+        if (detailHist && detailHist.kind === kind) {
+          try { window.history.back(); break; } catch (e) { /* 히스토리를 쓸 수 없으면 아래에서 직접 닫는다 */ }
+        }
+        clearDetailBox(kind);
         break;
       }
       case 'verify-toggle':
