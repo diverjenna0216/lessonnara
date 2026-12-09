@@ -83,8 +83,8 @@ window.LNMatch = (function () {
       '</div>' +
       '<div class="vn-upload" id="tk-vn-upload" hidden>' +
         '<p class="vn-upload-title">서류 사진 1장 선택</p>' +
-        '<p>졸업·재학증명서, 학생증, 졸업장 중 1장이면 충분해요. (JPG·PNG·WEBP, 5MB 이하)</p>' +
-        '<label class="vn-file"><input type="file" id="tk-vn-file" accept="image/jpeg,image/png,image/webp" /><span>주민등록번호 뒷자리·상세주소는 가린 사진으로 올려주세요.</span></label>' +
+        '<p>졸업·재학증명서, 학생증, 졸업장 중 1장이면 충분해요. 휴대폰 사진 그대로 올리면 자동으로 줄여서 저장합니다.</p>' +
+        '<label class="vn-file"><input type="file" id="tk-vn-file" accept="image/*" /><span>주민등록번호 뒷자리·상세주소는 가린 사진으로 올려주세요.</span></label>' +
         '<button class="btn btn-primary" type="button" data-tk-action="vn-upload" data-token="' + esc(t.verify_token) + '">' + SVG.shield + '사진 올리고 인증 신청</button>' +
       '</div>' +
       '<p class="vn-note">' + SVG.shield + '<span>확인 후 원본 서류는 보관하지 않고 즉시 파기하며, 사이트에는 ‘✓ 인증 선생님’ 배지만 남깁니다.</span></p>' +
@@ -719,7 +719,7 @@ window.LNMatch = (function () {
           '<label class="tk-label">방문 레슨 가능 지역</label>' +
           '<div id="pf-area">' + areaHtml() + '</div>' +
           '<label class="tk-label" for="pf-photo">프로필 사진 (선택 · 관리자 확인용)</label>' +
-          '<input class="input" id="pf-photo" type="file" accept="image/jpeg,image/png,image/webp" />' +
+          '<input class="input" id="pf-photo" type="file" accept="image/*" />' +
           '<p class="tk-note">학부모·외부에 공개되지 않으며 매칭 상담 시 담당 매니저 확인용으로만 사용됩니다. 휴대폰 사진 그대로 올리면 자동으로 줄여서 저장합니다.' +
             (p.has_photo ? ' · 현재 사진 등록됨' : '') + '</p>' +
           '<div class="pf-photo-err" id="pf-photo-err" hidden></div>' +
