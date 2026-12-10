@@ -116,6 +116,12 @@ window.LN = (function () {
     음악이론: ['시창청음', '작곡', '재즈화성', '전통화성'],
   };
 
+  /* 레슨 가능한 추가 악기 (선택 · 중복 선택 가능)
+     2026-12-10 제이(@jei338) 요청 — 과목·세부 전공 악기와 별도로 '이 악기도 가르칠 수 있어요'를
+     표시하는 5종. DB t_member.m_extra_instruments / 공개 뷰 extra_instruments 와 같은 목록·순서다.
+     (등록 폼 · 공개 선생님 목록 · 현행화 · 관리자 화면이 모두 이 상수를 쓴다) */
+  const extraInstruments = ['오카리나', '칼림바', '리코더', '단소', '우쿨렐레'];
+
   const sidos = ['강원', '경기', '경남', '경북', '광주', '대구', '대전', '부산', '서울', '세종', '울산', '인천', '전남', '전북', '제주', '충남', '충북'];
 
   /* 선생님 목록의 과목 필터 — 피아노를 클래식/실용으로 나눈 6개 분류 */
@@ -619,6 +625,7 @@ window.LN = (function () {
   return {
     company: company, stats: stats, subjectGroups: subjectGroups, fees: fees, feeNotice: feeNotice,
     instruments: instruments, sidos: sidos, lessons: lessons, teachers: teachers,
+    extraInstruments: extraInstruments,
     teacherSubjects: teacherSubjects, subjectGroupOf: subjectGroupOf,
     pickerSidos: pickerSidos, districts: districts,
     maskName: maskName, parseAreas: parseAreas, districtList: districtList,

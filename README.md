@@ -42,7 +42,7 @@ lessonnara-renewal/
 | 등록/신청 | `submit_lesson_request(...)`, `register_teacher(...)` — SECURITY DEFINER, anon은 EXECUTE만 |
 | 코드→라벨 | `work/lessonnara-db-export/CODE_LABEL_MAP.md` |
 | 보안 | 원본 테이블(t_member, t_bbs_type_formail 등)은 anon 접근 전면 차단(401). 상세주소·연락처·카카오ID·본문은 공개 뷰에서 제외 |
-| 캐시 버스팅 | `?v=20261210d` |
+| 캐시 버스팅 | `?v=20261210e` |
 
 ## 페이지 (해시 라우트)
 
@@ -447,6 +447,31 @@ lessonnara-renewal/
 - **UI 검증**(`_test/verify-alert-ui-20261206.py`, 로컬 Chromium 모의 REST/RPC/Storage, DB 쓰기 0) **83/83**: 서류 카드·필터·패널·목록 원클릭 승인(카드/목록/패널 동시 갱신), 상세 사진·승인, 모바일 390px 레이아웃, 월 매출 카드 4종(440,000/190,000/1건/1건), `[×]` 후 합계 재계산, 제외 건 보기·되살리기, 이전·다음 달(11월 160,000), 월 선택(2025-06 이관 건 사유), 모바일 매출 레이아웃, 콘솔 에러 0.
 - **스크린샷**(모의 데이터): `previews/2026-12-06-verify-alert-queue/` — `01` 대시보드 카드, `02` 검토 대기 패널·목록, `03` 목록 승인 후, `04` 상세 서류 사진, `05` 전부 승인 후, `06` 모바일 대시보드, `07` 모바일 검토 대기, `08` 월 매출, `09` 제외 건 포함·되살리기, `10` 11월, `11` 모바일 월 매출.
 - **라이브 관리자 로그인은 이번에도 검증 못 함**(비밀번호 거부). 관리자 화면은 모의 데이터로만 캡처했고, DB 쪽은 위 트랜잭션 검증으로 확인했습니다.
+
+## 44) 레슨 가능한 추가 악기 5종 — 등록·공개목록·현행화·관리자 연동 (2026-12-10, v=20261210e)
+제이(@jei338) 님 피클 요청 — 과목·세부 전공 악기와 별도로 **‘레슨 가능한 추가 악기(선택 · 중복 선택 가능)’** 5종을 받습니다. 대상은 **오카리나 · 칼림바 · 리코더 · 단소 · 우쿨렐레**입니다(DB·화면 모두 이 순서로 표기).
+
+### 1) DB (`db/migrations/ln_extra_instruments_20261210.sql`)
+- **`t_member.m_extra_instruments text[] not null default '{}'`** 추가. CHECK 제약으로 정해진 5종만 허용하고, 기존 회원 데이터는 건드리지 않습니다(빈 배열 기본값만 채워짐).
+- 값 정규화 도우미 **`ln_extra_instruments_clean(text[])`** — 허용 외 값은 예외, 중복 제거, 표기 순서 고정(오카리나→칼림바→리코더→단소→우쿨렐레).
+- **`public_teachers_view`** 에 `extra_instruments`(text[]) + `extra_instruments_text`(배열을 `', '` 로 이은 글자) 추가. 공개 목록의 검색·악기 필터는 `extra_instruments_text` 를 `ilike` 로 매칭합니다(기존 검색식 재사용, `cs` 연산자 불필요).
+- RPC: **`ln_register_teacher(…, p_extra_instruments text[] default null)`**(기존 호출 호환), **`ln_profile_get`** 반환에 `extra_instruments` 추가, **`ln_profile_update`** `activate` 에서 payload `extra_instruments` 저장, **`ln_admin_update_teacher`** 도 같은 키로 저장(키를 안 보내면 기존 값 유지).
+- 되돌리기: `db/migrations/ln_extra_instruments_20261210_rollback.sql` (RPC 원복 + 뷰 재생성 + 컬럼 제거).
+
+### 2) 화면
+- **`#/teacher-register`** (`app.js`): `세부 전공 악기` 바로 아래에 체크박스 칩 5종(`#tr-extra`). 미선택 가능·다중 선택 가능, 등록 payload `p_extra_instruments` 로 전송하고 완료 화면 요약에도 표시.
+- **`#/teachers`** (`app.js`·`api.js`): 카드에 `추가 악기: 오카리나, 우쿨렐레` 줄(있을 때만). 칩 목록에 단소·우쿨렐레 추가, 악기 셀렉트·검색어가 추가 악기까지 매칭.
+- **`#/profile-update`** (`match.js`): 기존 저장값이 체크된 상태로 열리고, 저장하면 `activate` payload 에 함께 담겨 DB에 반영. 상세 표에 `추가 악기` 줄 추가.
+- **`#/admin`** (`admin.js`): `TEACHER_LIST_SELECT`·`MEMBER_DETAIL_SELECT` 에 컬럼 추가, 목록 전공 칸에 `추가 …`, 상세 머리에 `추가 악기: …`, `[정보 수정]` 폼에 칩 5종(누르면 고르기/풀기) → 저장 payload `extra_instruments`. 이름·통합 검색(`_qNorm`)과 세부 악기 필터(`codeKindHit`)도 추가 악기를 대조.
+
+### 3) 검증 (실DB 쓰기 0 · 메일/문자 발송 0)
+- **DB 드라이런** `_test/apply-extra-20261210.py --dry`: `begin … rollback` 안에서 T0~T6 통과 — 정규화(중복·순서·허용 외 거부), 기존 시그니처 등록 호환, 새 파라미터 등록, 현행화 조회·저장·해제, 공개 뷰 노출, 관리자 RPC 저장(미전송 시 값 유지). 알림 트리거는 `set_config('ln.notify','off')` 로 끔. 실제 적용 후 `m_extra_instruments` 값이 채워진 회원 **0명**, 최대 회원번호 변화 없음 확인.
+- **화면** `_test/extra-instruments-20261210.py` (로컬 서버 + Playwright + Supabase 모의 라우팅) **37/37** — 등록 폼 위치·5종·미선택/다중 선택 payload, 공개 카드 표시·검색·필터 조건, 현행화 기존 선택·저장 payload, 관리자 목록·상세·직접 수정 payload, 모바일 390px 가로 넘침 0, 콘솔 오류 0.
+- 회귀: `_test/admin-back-local-20261209.py` **46/46**, `_test/tr-birth-local-20261210.py` **28/28**.
+- 스크린샷: `previews/2026-12-10-extra-instruments/` — `01` 등록 폼(PC), `02` 칩 선택, `03` 등록 완료 요약, `04` 공개 선생님 목록, `05` 현행화, `06` 관리자 목록, `07` 악기 필터, `08` 관리자 상세, `09` 관리자 정보 수정, `10` 모바일 등록.
+
+### 4) 배포
+- `index.html` 캐시 버전 6곳 `?v=20261210d` → **`?v=20261210e`**, 두 저장소(`lessonnara` · `jenna-office/lessonnara`) `main`·`gh-pages` 동기화.
 
 ## 43) 선생님 등록 이름을 ‘한글 실명’으로 강제 · `활동명` → `이름 (실명)` 표기 통일 (2026-12-10, v=20261210d)
 제이(@jei338) 님 피클 요청 — 선생님 등록(`#/teacher-register`)의 `활동명` 칸을 **`이름 (실명)`** 으로 바꾸고, 닉네임·영문·`쌤` 호칭이 들어오지 않도록 **한글 실명 2~5자 검증**을 넣었습니다. 전공 인증 서류와 실명을 대조해야 하고 방문 상담 때 본명으로 연락해야 해서, 등록 단계에서 본명을 받는 것이 목적입니다.

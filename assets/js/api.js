@@ -32,6 +32,8 @@ window.LNApi = (function () {
   };
 
   const CAREER = { 1: '1년 이하', 2: '2년 이상', 3: '3년 이상', 4: '4년 이상', 5: '5년 이상', 6: '6년 이상', 7: '7년 이상', 8: '8년 이상' };
+  /* 레슨 가능한 추가 악기(선택·중복 선택) 5종 — data.js 의 D.extraInstruments 와 같은 목록·순서 */
+  const EXTRA_INSTRUMENTS = ['오카리나', '칼림바', '리코더', '단소', '우쿨렐레'];
   const TEACHER_TYPE = { 1: '대학교 재학', 2: '대학교 졸업', 3: '대학원 재학', 4: '대학원 졸업', 5: '기타', 6: '휴학(대학교)' };
   const SCHOLARSHIP = { 1: '미취학 아동', 2: '초등학교 저학년', 3: '초등학교 고학년', 4: '중학교 1', 5: '중학교 2', 6: '중학교 3', 7: '고등학교 1학년', 8: '고등학교 2학년', 9: '고등학교 3학년', 10: '재수생', 11: '일반인' };
   const SCHOLARSHIP_SHORT = { 1: '미취학', 2: '초등 저학년', 3: '초등 고학년', 4: '중1', 5: '중2', 6: '중3', 7: '고1', 8: '고2', 9: '고3', 10: '재수생', 11: '성인' };
@@ -273,7 +275,7 @@ window.LNApi = (function () {
 
   /* ---------- 조회 컬럼 ---------- */
   /* 공개 화면은 학교명 미노출 — 뷰도 school/grad_school 을 NULL 로 내려주지만 컬럼 자체는 요청하지 않는다 */
-  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,reg_date,instrument_name,is_verified,school_major,grad_major';
+  const TEACHER_LIST_SELECT = 'teacher_no,name_masked,sex,sido,sigungu,lesson_area,subject_code_1,subject_code_2,subject_kind_code_1,subject_kind_code_2,reg_date,instrument_name,is_verified,school_major,grad_major,extra_instruments';
   const TEACHER_FULL_SELECT = TEACHER_LIST_SELECT;
   const LESSON_LIST_SELECT = 'lesson_no,title,writer_masked,sido,sigungu,subject_code_1,subject_kind_code_1,subject_code_2,subject_kind_code_2,scholarship_code,comment_count,web_apply_count,lesson_cnt,lesson_min,hope_day,reg_date,stage';
   const LESSON_FULL_SELECT = LESSON_LIST_SELECT + ',hope_place,hope_place_etc,lesson_form,start_type,start_hour,end_type,end_hour,study_level,contact_time';
@@ -300,18 +302,27 @@ window.LNApi = (function () {
     return [exOr([eq('subject_code_1', code), eq('subject_code_2', code)])];
   }
 
-  /* 악기 → 필터식 배열 (과목1/과목2 어느 쪽이든) */
+  /* 악기 → 필터식 배열 (과목1/과목2 어느 쪽이든)
+     추가 악기 5종(오카리나·칼림바·리코더·단소·우쿨렐레)은 세부 전공으로 등록되지 않은 경우가 많아
+     공개 뷰의 extra_instruments_text(배열을 ', ' 로 이은 글자)까지 함께 매칭한다. */
+  function extraInstrumentFilter(name) {
+    return EXTRA_INSTRUMENTS.indexOf(name) >= 0 ? ilike('extra_instruments_text', name) : null;
+  }
+
   function instrumentFilters(name) {
     if (!name) return [];
-    if (name === '칼림바') return [ilike('instrument_name', '칼림바')];
+    const extra = extraInstrumentFilter(name);
+    if (name === '칼림바') return [exOr(extra ? [ilike('instrument_name', '칼림바'), extra] : [ilike('instrument_name', '칼림바')])];
     if (name === '실용음악피아노') return subjectFilters('실용음악피아노');
     if (name === '클래식피아노' || name === '피아노') return subjectFilters('클래식피아노');
     const c = codesFor(name);
-    if (!c) return [ilike('instrument_name', name)];
-    return [exOr([
+    if (!c) return [exOr(extra ? [ilike('instrument_name', name), extra] : [ilike('instrument_name', name)])];
+    const items = [
       exAnd([eq('subject_code_1', c.s), eq('subject_kind_code_1', c.k)]),
       exAnd([eq('subject_code_2', c.s), eq('subject_kind_code_2', c.k)]),
-    ])];
+    ];
+    if (extra) items.push(extra);
+    return [exOr(items)];
   }
 
   /* ---------- 응답 → 화면 모델 ---------- */
@@ -350,6 +361,7 @@ window.LNApi = (function () {
       sido: r.sido || '',
       gu: r.sigungu || '',
       verified: r.is_verified === true,
+      extraInstruments: Array.isArray(r.extra_instruments) ? r.extra_instruments.slice() : [],
       school: '',          /* 공개 화면에서는 학교명을 받지 않는다 */
       major: r.school_major || '',
       gradSchool: '',      /* 공개 화면에서는 학교명을 받지 않는다 */
@@ -393,7 +405,7 @@ window.LNApi = (function () {
     TEACHER_LIST_SELECT: TEACHER_LIST_SELECT, TEACHER_FULL_SELECT: TEACHER_FULL_SELECT,
     LESSON_LIST_SELECT: LESSON_LIST_SELECT, LESSON_FULL_SELECT: LESSON_FULL_SELECT,
     clean: clean, ilike: ilike, eq: eq, inList: inList, topAnd: topAnd, exOr: exOr, exAnd: exAnd,
-    subjectFilters: subjectFilters, instrumentFilters: instrumentFilters,
+    subjectFilters: subjectFilters, instrumentFilters: instrumentFilters, EXTRA_INSTRUMENTS: EXTRA_INSTRUMENTS,
     teacherFromRow: teacherFromRow, lessonFromRow: lessonFromRow, fmtDate: fmtDate, parseNames: parseNames, eduClean: eduClean,
     uploadTeacherPhoto: uploadTeacherPhoto,
     uploadVerifyPhoto: uploadVerifyPhoto,

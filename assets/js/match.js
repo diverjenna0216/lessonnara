@@ -667,6 +667,11 @@ window.LNMatch = (function () {
 
   function profileBody(p) {
     const verified = p.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '';
+    const extras = Array.isArray(p.extra_instruments) ? p.extra_instruments : [];
+    const extraChips = '<div class="chip-row" id="pf-extra">' + (D.extraInstruments || []).map((n) => {
+      const on = extras.indexOf(n) >= 0;
+      return '<label class="chip' + (on ? ' active' : '') + '"><input type="checkbox" name="pf-extra" value="' + esc(n) + '"' + (on ? ' checked' : '') + ' style="display:none" />' + esc(n) + '</label>';
+    }).join('') + '</div>';
     const verifyLine = p.verify_status === 'requested'
       ? '<p class="tk-note">인증 신청이 접수되었습니다. 매니저 확인 후 배지가 표시됩니다. (' + esc(p.verify_at ? String(p.verify_at).slice(0, 10) : '') + ')</p>'
       : p.verified ? '<p class="tk-note">전공 인증이 완료된 선생님입니다.</p>' : '';
@@ -678,6 +683,7 @@ window.LNMatch = (function () {
           '<div><dt>현재 상태</dt><dd><b>' + esc(statusLabel(p.status)) + '</b></dd></div>' +
           '<div><dt>레슨 가능 요일</dt><dd>' + esc(dash(p.days)) + '</dd></div>' +
           '<div><dt>경력</dt><dd>' + esc(API.label(API.CAREER, p.career) || '-') + '</dd></div>' +
+          '<div><dt>추가 악기</dt><dd>' + esc(extras.length ? extras.join(', ') : '-') + '</dd></div>'+
           '<div><dt>생년월일</dt><dd>' + esc(birthText(p) || '-') + '</dd></div>' +
           '<div><dt>학력 구분</dt><dd>' + esc(API.label(API.TEACHER_TYPE, p.teacher_type) || '-') +
             (p.grade ? ' · ' + esc(p.grade) + '학년' + (p.grade_year ? ' (' + esc(p.grade_year) + '년 기준)' : '') : '') + '</dd></div>' +
@@ -718,6 +724,9 @@ window.LNMatch = (function () {
             '</select></div>' +
             '<div><label class="tk-label">레슨 가능 요일</label><div class="chip-row" id="pf-days">' + dayChipsHtml(p.days) + '</div></div>' +
           '</div>' +
+          '<label class="tk-label">레슨 가능한 추가 악기 <span class="tk-dim">(선택 · 중복 선택 가능)</span></label>' +
+          extraChips +
+          '<p class="tk-note">세부 전공 외에 더 가르칠 수 있는 악기입니다. 고르지 않아도 되고, 여러 개를 고를 수 있어요. 공개 프로필에 ‘추가 악기’로 표시됩니다.</p>' +
           birthSelects(p) +
           '<label class="tk-label">방문 레슨 가능 지역</label>' +
           '<div id="pf-area">' + areaHtml() + '</div>' +
@@ -817,6 +826,12 @@ window.LNMatch = (function () {
     });
     root.addEventListener('change', (e) => {
       if (!e.target) return;
+      /* 추가 악기 칩 — 체크 상태를 칩 모양에 반영 */
+      if (e.target.matches && e.target.matches('input[name="pf-extra"]')) {
+        const lab = e.target.closest('.chip');
+        if (lab) lab.classList.toggle('active', e.target.checked);
+        return;
+      }
       if (e.target.id === 'pf-byear' || e.target.id === 'pf-bmonth') {
         const dEl = document.getElementById('pf-bday');
         if (dEl) {
@@ -1034,6 +1049,7 @@ window.LNMatch = (function () {
         birth_year: (document.getElementById('pf-byear') || {}).value || '',
         birth_month: (document.getElementById('pf-bmonth') || {}).value || '',
         birth_day: (document.getElementById('pf-bday') || {}).value || '',
+        extra_instruments: Array.from(document.querySelectorAll('input[name="pf-extra"]:checked')).map((c) => c.value),
       };
       btn.disabled = true;
       btn.textContent = (photoFile || vFile) ? '사진 올리는 중…' : '저장 중…';
