@@ -1268,10 +1268,11 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .adm-card{padding:14px 15px}
   .adm-card-value{font-size:23px}
   .adm-filter-card{padding:12px 12px 10px}
-  .adm-filter-card .adm-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .adm-filter-card .adm-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .adm-filter-card .adm-search{grid-column:1/-1}
   .adm-filter-card .adm-toolbar .adm-select{grid-column:1/-1;max-width:100%;width:100%}
-  .adm-filter-card .adm-toolbar .btn{width:100%;margin:0}
+  /* 긴 버튼 이름(‘미확인 선생님 현행화 링크 CSV’ 등)이 화면 밖으로 넘치지 않게 줄바꿈 (2026-12-10) */
+  .adm-filter-card .adm-toolbar .btn{width:100%;margin:0;min-width:0;white-space:normal;line-height:1.25;padding:8px 10px;height:auto;min-height:40px}
   .adm-fgrid,.adm-fgrid-5{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin-top:10px}
   .adm-finput{height:38px;font-size:12.5px}
   .adm-f>span{font-size:11px}
