@@ -1850,7 +1850,7 @@ window.LNAdmin = (function () {
         '<button class="adm-close" type="button" data-admin-action="teacher-edit-cancel" data-id="' + esc(r.m_user_no) + '" aria-label="수정 취소">✕</button>' +
       '</div>' +
       '<div class="adm-fgrid">' +
-        ef('이름(활동명)', '<input class="input" id="adm-te-name" type="text" maxlength="20" value="' + esc(r.m_name || '') + '" />') +
+        ef('이름 (실명)', '<input class="input" id="adm-te-name" type="text" maxlength="20" value="' + esc(r.m_name || '') + '" />') +
         ef('성별', selectHtml('adm-te-sex', [['1', '남자'], ['2', '여자']], r.m_sex, 'adm-finput')) +
         ef('생년월일', '<div class="adm-birth-edit">' +
           selectHtml('adm-te-byear', [['', '연도']].concat(birthYearOptions().map((y) => [String(y), y + '년'])), birthNum(r.m_birth_year) || '', 'adm-finput') +

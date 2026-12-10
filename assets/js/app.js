@@ -795,7 +795,7 @@
             '<a class="btn btn-ghost" href="#/lessons">새로 들어온 레슨' + ICON.arrow + '</a>' +
           '</div>' +
           '<div class="prose" style="margin-top:26px"><h3 style="font-size:16px;font-weight:800;margin-bottom:8px">등록 전 확인해주세요</h3>' +
-            '<p>· 등록은 활동명·휴대폰 번호·카카오톡 아이디·과목·가능 지역·자기소개만으로 1분 만에 끝납니다. 주민등록번호·상세주소·증명서는 처음부터 요구하지 않습니다.</p>' +
+            '<p>· 등록은 이름(실명)·휴대폰 번호·카카오톡 아이디·과목·가능 지역·자기소개만으로 1분 만에 끝납니다. 이름은 전공 인증 서류 확인과 방문 상담을 위해 본명(한글 실명)으로 적어 주세요. 주민등록번호·상세주소·증명서는 처음부터 요구하지 않습니다.</p>' +
             '<p>· 프로필에 ‘전공 인증’ 배지를 받고 싶을 때만, 졸업·재학증명서 사진 / 대학교 웹메일(.ac.kr) / 연주·레슨 영상 링크 / 카카오톡 채널 중 한 가지로 선택 인증하세요. 서류 사진은 주민등록번호 뒷자리·상세주소를 가려서 올려주세요.</p>' +
             '<p>· 첫 달 레슨비는 선생님이 레슨생에게 직접 받은 뒤 수수료를 레슨나라로 입금하며, 두 번째 달부터는 수수료가 없습니다.</p>' +
             '<p>· 방문상담은 무료(약 15분)이고 레슨 횟수에 포함되지 않습니다.</p>' +
@@ -2101,7 +2101,7 @@
       '<div class="reg-copy">' +
         '<span class="reg-eyebrow">' + ICON.spark + '선생님 등록</span>' +
         '<h2>1분 만에 <em>간편 등록</em>하고,<br>전공 인증은 <em>나중에 선택</em>하세요</h2>' +
-        '<p>활동명·연락처·과목·지역만 입력하면 바로 프로필이 등록됩니다. 주민등록번호·상세주소·증명서는 처음부터 요구하지 않아요.</p>' +
+        '<p>이름(실명)·연락처·과목·지역만 입력하면 바로 프로필이 등록됩니다. 주민등록번호·상세주소·증명서는 처음부터 요구하지 않아요.</p>' +
       '</div>' +
       '<ol class="reg-steps">' + s1 + s2 + '</ol>' +
     '</div>';
@@ -2140,11 +2140,11 @@
         '<p class="hint">아래 항목만 채우면 끝나요. 나머지 확인은 레슨 매니저가 연결 과정에서 도와드립니다.</p>' +
       '</div>' +
       '<div class="privacy-box" style="margin-top:0;margin-bottom:18px"><b>' + ICON.shield + '이름과 지역은 이렇게 보호해요</b><ul>' +
-        '<li>이름은 <strong>‘최OO’</strong>으로 마스킹되고, 상세 거주 지역(집 주소)은 공개되지 않아요.</li>' +
+        '<li>이름은 <strong>‘김OO’</strong>처럼 마스킹되고, 상세 거주 지역(집 주소)은 공개되지 않아요.</li>' +
         '<li>주소 대신 <strong>방문 레슨이 가능한 구·군</strong>만 선택해 주세요. 공개 프로필에는 이 지역만 표시되고, 조건에 맞는 레슨을 찾는 데 쓰입니다.</li>' +
       '</ul></div>' +
       '<div class="grid-2">' +
-        '<div class="field"><label for="tr-name">활동명 (또는 이름)' + req() + '</label><input class="input" id="tr-name" name="name" data-label="활동명" required placeholder="예: 김하늘" /><span class="err">활동명을 입력해주세요.</span><p class="field-help" data-role="name-mask">공개 프로필에는 ‘최OO’ 선생님처럼 마스킹되어 표시됩니다.</p></div>' +
+        '<div class="field"><label for="tr-name">이름 (실명)' + req() + '</label><input class="input" id="tr-name" name="name" data-label="이름 (실명)" required maxlength="10" autocomplete="name" placeholder="예: 김하늘" /><span class="err">한글 실명 2~5자(예: 김하늘)를 입력해 주세요. 닉네임·영문·‘쌤’ 호칭은 사용할 수 없습니다.</span><p class="field-help"><span>전공 인증 서류 확인과 방문 상담을 위해 <strong>반드시 본명(한글 실명)</strong>을 입력해 주세요. 영문·닉네임·‘쌤’ 같은 호칭은 쓸 수 없어요.</span><br /><span data-role="name-mask">공개 프로필에는 ‘김OO’처럼 마스킹되어 표시됩니다.</span></p></div>' +
         '<div class="field"><label for="tr-subject">과목' + req() + '</label><select class="input" id="tr-subject" name="subjectGroup" data-label="과목" required>' + subjectGroupOptions('') + '</select><span class="err">과목을 선택해주세요.</span></div>' +
       '</div>' +
       '<div class="field"><label for="tr-kind">세부 전공 악기' + req() + '</label><select class="input" id="tr-kind" name="instrument" data-label="세부 전공 악기" required>' + kindOptionsByGroup('', '') + '</select><span class="err">세부 전공 악기를 선택해주세요.</span><p class="field-help"><strong>바이올린·첼로·플루트·리코더·칼림바·오카리나</strong>처럼 실제 레슨 악기를 골라주세요. 관리자 검색과 레슨 매칭이 이 악기로 바로 이루어집니다.</p></div>' +
@@ -2195,7 +2195,7 @@
       '</div>' +
       '<div class="field" id="reg-area-field">' +
         '<label>방문 레슨 가능 지역' + req() + '</label>' +
-        '<p class="field-help" style="margin:-2px 0 10px">거주지 주소가 아닌 <strong>방문 레슨이 가능한 구·군</strong>만 선택해 주세요. 이름도 ‘최OO’으로 마스킹되어 노출됩니다.</p>' +
+        '<p class="field-help" style="margin:-2px 0 10px">거주지 주소가 아닌 <strong>방문 레슨이 가능한 구·군</strong>만 선택해 주세요. 이름도 ‘김OO’처럼 마스킹되어 노출됩니다.</p>' +
         '<div id="reg-area-picker">' + regAreaHtml() + '</div>' +
         '<input type="hidden" name="areas" id="tr-areas" value="" />' +
         '<span class="err">방문 레슨 가능 지역을 하나 이상 선택해주세요.</span>' +
@@ -2209,7 +2209,7 @@
         '<input class="input" id="tr-photo" name="photo" type="file" accept="image/*" />' +
         '<p class="field-help">' + ICON.shield + ' 학부모·외부에 <b>공개되지 않으며</b>, 매칭 상담 시 담당 매니저 확인용으로만 사용됩니다. 휴대폰 사진 그대로 올리면 자동으로 줄여서 저장합니다.</p>' +
         '<div id="tr-photo-preview" hidden style="margin-top:10px"><img alt="프로필 사진 미리보기" style="max-width:132px;max-height:132px;border-radius:14px;border:1px solid var(--line)" /></div></div>' +
-      '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="최소 정보 수집 동의" required />프로필 등록을 위한 최소 정보(활동명·연락처·과목·지역·소개·프로필 사진) 수집에 동의합니다.</label><span class="err">최소 정보 수집에 동의해주세요.</span><p class="field-help" style="margin:8px 0 0 27px">수집한 정보는 레슨 연결 목적으로만 사용하며, 레슨나라 데이터베이스에 안전하게 저장됩니다. 연락처는 공개되지 않습니다.</p></div>' +
+      '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="최소 정보 수집 동의" required />프로필 등록을 위한 최소 정보(이름·연락처·과목·지역·소개·프로필 사진) 수집에 동의합니다.</label><span class="err">최소 정보 수집에 동의해주세요.</span><p class="field-help" style="margin:8px 0 0 27px">수집한 정보는 레슨 연결 목적으로만 사용하며, 레슨나라 데이터베이스에 안전하게 저장됩니다. 연락처는 공개되지 않습니다.</p></div>' +
       '<div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">' + ICON.check + '간편 등록 완료하기</button><a class="btn btn-ghost btn-lg" href="#/guide/teacher">선생님안내 보기</a></div>' +
       '<p class="reg-note">' + ICON.shield + '<span>주민등록번호·상세주소·증명서는 이 단계에서 받지 않습니다. 전공 인증을 신청할 때만, 그것도 민감정보를 가린 사진으로 받아요.</span></p>' +
     '</form>';
@@ -2365,6 +2365,15 @@
       if (err && msg) err.textContent = msg;
     }
     if (control.classList.contains('input')) control.classList.toggle('invalid', on);
+  }
+
+  /* 한글 실명 검증 — 앞뒤 공백을 빼고 완전한 한글 2~5자만, 닉네임·영문·자모·‘쌤/선생님’ 호칭 불가 */
+  const REAL_NAME_MSG = '한글 실명 2~5자(예: 김하늘)를 입력해 주세요. 닉네임·영문·‘쌤’ 호칭은 사용할 수 없습니다.';
+  function realNameError(raw) {
+    const v = String(raw || '').trim();
+    if (!/^[가-힣]{2,5}$/.test(v)) return REAL_NAME_MSG;
+    if (/쌤|선생님/.test(v)) return REAL_NAME_MSG;
+    return '';
   }
 
   function validateForm(form) {
@@ -2732,6 +2741,19 @@
       }
       toast('레슨 신청이 접수되었습니다. 접수번호 ' + lessonNo);
     } else if (kind === 'teacher-quick') {
+      /* 이름은 본명(한글 실명)만 — 앞뒤 공백을 빼고 2~5자, 닉네임·영문·‘쌤’ 호칭은 차단 */
+      const nameEl = form.querySelector('#tr-name');
+      const nameErr = realNameError(data.name);
+      if (nameErr) {
+        if (nameEl) {
+          setFieldError(nameEl, true, nameErr);
+          nameEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          nameEl.focus({ preventScroll: true });
+        }
+        toast(nameErr);
+        return;
+      }
+      data.name = String(data.name || '').trim();
       const phone = String(data.phone || '').trim();
       const kakaoId = String(data.kakaoId || '').trim();
       const kInput = form.querySelector('#tr-kakao');
@@ -3009,16 +3031,18 @@
     handleSubmit(form);
   });
 
-  /* 활동명을 입력하면 공개 표시명(마스킹)을 바로 보여줌 */
+  /* 이름(실명)을 입력하면 공개 표시명(마스킹)을 바로 보여줌 + 형식에 맞으면 오류 표시를 지움 */
   document.addEventListener('input', (e) => {
     const el = e.target;
     if (!el || el.id !== 'tr-name') return;
+    const field = el.closest('.field');
+    if (field && field.classList.contains('has-error') && !realNameError(el.value)) setFieldError(el, false);
     const hint = document.querySelector('[data-role="name-mask"]');
     if (!hint) return;
     const v = String(el.value || '').trim();
     hint.textContent = v
-      ? '공개 프로필에는 ‘' + D.maskName(v) + '’ 선생님으로 표시됩니다.'
-      : '공개 프로필에는 ‘최OO’ 선생님처럼 마스킹되어 표시됩니다.';
+      ? '공개 프로필에는 ‘' + D.maskName(v) + '’처럼 마스킹되어 표시됩니다.'
+      : '공개 프로필에는 ‘김OO’처럼 마스킹되어 표시됩니다.';
   });
 
   /* chip day toggling + 선생님 등록 위저드 */
