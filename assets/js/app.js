@@ -381,6 +381,7 @@
 
   function teacherCard(t, i) {
     const name = D.maskName(t.name);
+    const extra = (t && t.extraInstruments) || [];
     return '<article class="teacher-card teacher-card-static">' +
       '<span class="teacher-top">' +
         '<span class="avatar-lg">' + esc(name.slice(0, 1)) + '</span>' +
@@ -388,6 +389,7 @@
         '<span class="teacher-meta">' + esc(t.subject) + '</span></span>' +
       '</span>' +
       (teacherEduLine(t) ? '<span class="teacher-edu">' + ICON.doc + '<span>' + esc(teacherEduLine(t)) + '</span></span>' : '') +
+      (extra.length ? '<span class="teacher-edu teacher-extra">' + ICON.note + '<span>추가 악기: ' + esc(extra.join(', ')) + '</span></span>' : '') +
       '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(areaLabel(t)) + '</span>' +
     '</article>';
   }
@@ -1295,7 +1297,7 @@
   /* 공개 화면은 성별 구분 없이 전체 선생님을 통합 목록으로 보여 줍니다.
      (관리자 페이지 #/admin 과 등록 폼 #/teacher-register 의 성별 입력·필터는 매칭 관리용으로 유지) */
   const teacherState = { subject: '', q: '', sido: '', gu: '', instrument: '', shown: 12 };
-  const TEACHER_CHIPS = ['클래식피아노', '실용음악피아노', '클래식악기', '국악', '실용음악', '음악이론', '리코더', '오카리나', '칼림바'];
+  const TEACHER_CHIPS = ['클래식피아노', '실용음악피아노', '클래식악기', '국악', '실용음악', '음악이론', '리코더', '오카리나', '칼림바', '단소', '우쿨렐레'];
   const teacherLive = { rows: [], total: 0, loading: false, reqId: 0, fallback: false };
   const guCache = {};
 
@@ -1308,7 +1310,7 @@
     if (teacherState.q) {
       const q = API.clean(teacherState.q);
       if (q) {
-        const items = [API.ilike('lesson_area', q), API.ilike('sido', q), API.ilike('sigungu', q), API.ilike('instrument_name', q)];
+        const items = [API.ilike('lesson_area', q), API.ilike('sido', q), API.ilike('sigungu', q), API.ilike('instrument_name', q), API.ilike('extra_instruments_text', q)];
         const c = API.codesFor(q);
         if (c) {
           items.push(API.exAnd([API.eq('subject_code_1', c.s), API.eq('subject_kind_code_1', c.k)]));
@@ -1407,7 +1409,7 @@
       }
       if (teacherState.q) {
         const kw = teacherState.q.replace(/\s/g, '');
-        const hay = [D.maskName(t.name), t.subject, t.subjectGroup, t.area, areaChips(t).join(' '), (t.instruments || []).join(' ')].join(' ').replace(/\s/g, '');
+        const hay = [D.maskName(t.name), t.subject, t.subjectGroup, t.area, areaChips(t).join(' '), (t.instruments || []).join(' '), (t.extraInstruments || []).join(' ')].join(' ').replace(/\s/g, '');
         if (hay.indexOf(kw) < 0) return false;
       }
       return true;
@@ -2148,6 +2150,11 @@
         '<div class="field"><label for="tr-subject">과목' + req() + '</label><select class="input" id="tr-subject" name="subjectGroup" data-label="과목" required>' + subjectGroupOptions('') + '</select><span class="err">과목을 선택해주세요.</span></div>' +
       '</div>' +
       '<div class="field"><label for="tr-kind">세부 전공 악기' + req() + '</label><select class="input" id="tr-kind" name="instrument" data-label="세부 전공 악기" required>' + kindOptionsByGroup('', '') + '</select><span class="err">세부 전공 악기를 선택해주세요.</span><p class="field-help"><strong>바이올린·첼로·플루트·리코더·칼림바·오카리나</strong>처럼 실제 레슨 악기를 골라주세요. 관리자 검색과 레슨 매칭이 이 악기로 바로 이루어집니다.</p></div>' +
+      '<div class="field"><label>레슨 가능한 추가 악기 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택 · 중복 선택 가능)</span></label>' +
+        '<div class="chip-row" id="tr-extra" data-role="tr-extra">' +
+          D.extraInstruments.map((n) => '<label class="chip"><input type="checkbox" name="extraInstruments" value="' + esc(n) + '" style="display:none" />' + esc(n) + '</label>').join('') +
+        '</div>' +
+        '<p class="field-help">세부 전공 악기 외에 <strong>더 가르칠 수 있는 악기</strong>가 있으면 골라 주세요. 여러 개를 고를 수 있고, 고르지 않아도 됩니다. 고른 악기는 공개 프로필에 ‘추가 악기’로 표시되고 학부모 검색에도 잡힙니다.</p></div>' +
       '<div class="grid-2">' +
         '<div class="field"><label>성별' + req() + '</label><div class="check-row" data-required-group="tr-gender">' +
           '<label class="check"><input type="radio" name="gender" value="남자" required />남자</label>' +
@@ -2263,6 +2270,7 @@
           '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (state === 'pending' ? regBadge('인증 심사 중', 'sm') : '') + '</span>' +
           '<span class="teacher-meta">' + esc(app.subject) + ' 레슨 · ' + esc(groupsLabel(groups, { full: true })) + '</span></span>' +
         '</span>' +
+        ((app.extraInstruments && app.extraInstruments.length) ? '<span class="teacher-edu teacher-extra">' + ICON.note + '<span>추가 악기: ' + esc(app.extraInstruments.join(', ')) + '</span></span>' : '') +
         '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(groupsLabel(groups, { full: true })) + '</span>' +
         (app.intro ? '<span class="teacher-intro">' + esc(app.intro) + '</span>' : '') +
         (state === 'pending' ? '' : '<span class="reg-badge-slot">' + ICON.badge + '전공 인증을 신청하면 이 자리에 배지가 표시됩니다</span>') +
@@ -2293,6 +2301,7 @@
             '<span><b>레슨 가능</b>' + esc(groupsLabel(appAreaGroups(app))) + '</span>' +
             '<span><b>휴대폰 번호</b>' + esc(app.phone || app.contact || '') + '</span>' +
             '<span><b>카카오톡 아이디</b>' + esc(app.kakaoId || '') + '</span>' +
+            (app.extraInstruments && app.extraInstruments.length ? '<span><b>추가 악기</b>' + esc(app.extraInstruments.join(', ')) + '</span>' : '') +
             (app.referrerName ? '<span><b>추천인</b>' + esc(app.referrerName + (app.referrerMajor ? ' · ' + app.referrerMajor : '')) + '</span>' : '') +
           '</div>' +
         '</div>' +
@@ -2788,6 +2797,8 @@
       const kindNo = Number(data.instrument);
       const kindName = kindLabelByCode(subj, kindNo);
       if (!subj || !kindName) { toast('과목과 세부 전공 악기를 선택해주세요.'); return; }
+      /* 레슨 가능한 추가 악기(선택 · 중복 선택) — 고른 것만, 보기 순서대로 보낸다 */
+      const extraSel = Array.from(form.querySelectorAll('input[name="extraInstruments"]:checked')).map((c) => c.value);
       const refName = String(data.referrerName || '').trim();
       const refMajor = String(data.referrerMajor || '').trim();
       const refPhone = String(data.referrerPhone || '').trim();
@@ -2896,6 +2907,7 @@
           p_referrer_name: refName || null,
           p_referrer_major: refName ? (refMajor || null) : null,
           p_referrer_phone: refName ? (refPhone || null) : null,
+          p_extra_instruments: extraSel.length ? extraSel : null,
         });
         teacherNo = reg && reg.teacher_no;
         profileToken = (reg && reg.token) || '';
@@ -2925,6 +2937,7 @@
         areaGroups: areaSel.map((a) => ({ sido: a.sido, gus: a.gu ? [a.gu] : [] })),
         sido: areaSel[0].sido,
         area: areaSel.map((a) => a.sido + ' ' + (a.gu || '전체')).join(', '),
+        extraInstruments: extraSel,
       });
       S.teacherApps.push(rec);
       save();
@@ -3174,7 +3187,7 @@
         break;
       case 'teacher-subject': {
         const v = el.dataset.value;
-        const isInstrumentChip = ['리코더', '오카리나', '칼림바'].indexOf(v) >= 0;
+        const isInstrumentChip = D.extraInstruments.indexOf(v) >= 0;
         teacherState.subject = isInstrumentChip ? '' : v;
         teacherState.instrument = isInstrumentChip ? v : '';
         teacherState.shown = 12;

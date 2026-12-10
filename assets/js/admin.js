@@ -22,7 +22,7 @@ window.LNAdmin = (function () {
      (매칭 자동 전환의 ‘다음 단계’는 STAGES 순서만 쓰므로 취소가 끼어들지 않는다) */
   const CANCEL = '취소';
   const STATUS = STAGES.concat([CANCEL]);
-  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_school_grade,m_grade_base_year,m_photo_path,m_legacy_school_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo';
+  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_school_grade,m_grade_base_year,m_photo_path,m_legacy_school_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo,m_extra_instruments';
   const STATUS_CLASS = {
     '신규문의': 'wait', '상담완료': 'ing', '선생님 응답대기': 'ing', '학부모 선택대기': 'ing',
     '방문상담 예정': 'hold', '첫수업/정산대기': 'done', '완료': 'done',
@@ -393,7 +393,7 @@ window.LNAdmin = (function () {
   }
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
-  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_verify_photo_path,m_legacy_school_path,m_birth_year,m_birth_month,m_birth_day,m_birth_op';
+  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_verify_photo_path,m_legacy_school_path,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_extra_instruments';
   const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note,bd_admin_memo';
 
   /* ---------- 레슨별 선생님 지원(댓글·홈페이지 직접 지원) 집계 ----------
@@ -468,8 +468,13 @@ window.LNAdmin = (function () {
   function prepareTeacher(x) {
     x._areaRaw = teacherAreaText(x);
     x._areaNorm = nz(x._areaRaw);
-    x._qNorm = nz([x.m_name, x.m_user_id, x.m_kakao_id, x.m_email, x.m_cell_digits, x.m_addr_1, x.m_addr_2, x.m_sido_1, x.m_sigungu_1, x.m_instrument_name, x.m_major_1, x.m_major_2, x.m_major_3, x.m_school_1, x.m_school_2, x.m_school_3, teacherSubject(x)].filter(Boolean).join(' '));
+    x._qNorm = nz([x.m_name, x.m_user_id, x.m_kakao_id, x.m_email, x.m_cell_digits, x.m_addr_1, x.m_addr_2, x.m_sido_1, x.m_sigungu_1, x.m_instrument_name, x.m_major_1, x.m_major_2, x.m_major_3, x.m_school_1, x.m_school_2, x.m_school_3, teacherSubject(x), extraInstrumentsOf(x).join(' ')].filter(Boolean).join(' '));
     return x;
+  }
+  /* 레슨 가능한 추가 악기(선택·중복 선택) — t_member.m_extra_instruments(text[]) */
+  function extraInstrumentsOf(x) {
+    const v = x && x.m_extra_instruments;
+    return Array.isArray(v) ? v.filter(Boolean) : [];
   }
   /* 최근 24시간 내 새로 등록한 선생님 (가입일 m_access_date 기준) */
   function isNewTeacher(x) {
@@ -534,7 +539,7 @@ window.LNAdmin = (function () {
     const names = API.parseNames(x.bd_etc_data);
     const text = fromLesson
       ? [names.subject_name1, names.subject_name2].filter(Boolean).join(' ')
-      : [x.m_instrument_name, /^(리코더|오카리나|칼림바)$/.test(lbl) ? [x.m_major_2, x.m_major_3, x.m_major_1, x.m_introduction, x.m_etc].filter(Boolean).join(' ') : ''].filter(Boolean).join(' ');
+      : [x.m_instrument_name, /^(리코더|오카리나|칼림바|단소|우쿨렐레)$/.test(lbl) ? [x.m_major_2, x.m_major_3, x.m_major_1, x.m_introduction, x.m_etc].filter(Boolean).join(' ') : '', extraInstrumentsOf(x).join(' ')].filter(Boolean).join(' ');
     return nz(text).indexOf(nz(lbl)) >= 0;
   }
   function eduHit(x, v) {
@@ -1679,6 +1684,8 @@ window.LNAdmin = (function () {
         const majorSubParts = [];
         if (major.grad) majorSubParts.push('대학원 ' + major.grad);
         if (major.major && major.instrument && major.instrument !== major.major) majorSubParts.push(major.instrument);
+        const extraList = extraInstrumentsOf(r);
+        if (extraList.length) majorSubParts.push('추가 ' + extraList.join('·'));
         const majorSub = majorSubParts.join(' · ') || (major.major || major.grad ? '' : '전공 미기재');
         const queued = verifyQueueRow(r);
         const prof = hasProfileUpdate(r) ? profShort(r.m_profile_updated_at) : '';
@@ -1863,6 +1870,9 @@ window.LNAdmin = (function () {
         ef('과목', selectHtml('adm-te-subject', Object.keys(API.SUBJECT).map((k) => [k, API.SUBJECT[k]]), r.m_subject_1, 'adm-finput')) +
         ef('세부 전공 악기', '<select class="input adm-finput" id="adm-te-kind">' + editKindOptions(r.m_subject_1, r.m_subject_kind_1) + '</select>') +
         ef('악기 표시명', '<input class="input" id="adm-te-instrument" type="text" maxlength="40" value="' + esc(r.m_instrument_name || '') + '" placeholder="예: 실용음악피아노 (재즈)" />') +
+        ef('추가 악기 (선택 · 중복 선택)', '<div class="chip-row" id="adm-te-extra">' +
+          (API.EXTRA_INSTRUMENTS || []).map((n) => '<button type="button" class="chip' + (extraInstrumentsOf(r).indexOf(n) >= 0 ? ' active' : '') + '" data-admin-action="teacher-edit-extra" data-name="' + esc(n) + '">' + esc(n) + '</button>').join('') +
+          '</div><input type="hidden" id="adm-te-extras" value="' + esc(extraInstrumentsOf(r).join(', ')) + '" /><p class="adm-dim" style="margin:4px 0 0;font-size:11.5px">공개 선생님 목록·현행화 링크에 ‘추가 악기’로 표시됩니다.</p>', true) +
         ef('학력 구분', selectHtml('adm-te-type', Object.keys(API.TEACHER_TYPE).map((k) => [k, API.TEACHER_TYPE[k]]), r.m_teacher_type, 'adm-finput')) +
         ef('학년', selectHtml('adm-te-grade', [['', '해당 없음'], ['1', '1학년'], ['2', '2학년'], ['3', '3학년'], ['4', '4학년']], r.m_school_grade, 'adm-finput')) +
         ef('학년 기준연도', '<input class="input" id="adm-te-year" type="number" min="2000" max="2100" value="' + esc(r.m_grade_base_year || '') + '" placeholder="예: 2026" />') +
@@ -1941,6 +1951,7 @@ window.LNAdmin = (function () {
       birth_year: val('adm-te-byear'),
       birth_month: val('adm-te-bmonth'),
       birth_day: val('adm-te-bday'),
+      extra_instruments: String((document.getElementById('adm-te-extras') || {}).value || '').split(/\s*,\s*/).filter(Boolean),
     };
     if (kindVal) {
       const parts = String(kindVal).split(':');
@@ -1979,6 +1990,20 @@ window.LNAdmin = (function () {
     btn.classList.toggle('active', i < 0);
   }
 
+  /* 추가 악기 칩 — 누를 때마다 고르기/풀기, 정해진 보기 순서대로 hidden 값에 적는다 */
+  function toggleEditExtra(btn) {
+    const name = btn.dataset.name;
+    const hidden = document.getElementById('adm-te-extras');
+    if (!hidden) return;
+    const cur = String(hidden.value || '').split(/\s*,\s*/).filter(Boolean);
+    const i = cur.indexOf(name);
+    if (i >= 0) cur.splice(i, 1); else cur.push(name);
+    const order = API.EXTRA_INSTRUMENTS || [];
+    cur.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    hidden.value = cur.join(', ');
+    btn.classList.toggle('active', i < 0);
+  }
+
   function teacherDetailHtml(r, prof) {
     const phone = phoneOf(r, ['m_cell_1', 'm_cell_2', 'm_cell_3']);
     const addr = [r.m_addr_1, r.m_addr_2].filter(Boolean).join(' ');
@@ -2005,7 +2030,8 @@ window.LNAdmin = (function () {
         '<div><span class="adm-detail-kicker">선생님 #' + esc(r.m_user_no) + (inactive ? ' · 비활성' : '') + '</span>' +
           '<h2>' + esc(dash(r.m_name)) + ' 선생님' +
             ' <span id="adm-t-vis-state">' + (inactive ? '<span class="adm-st adm-hold">비활성</span>' : '<span class="adm-st adm-done">공개 중</span>') + '</span></h2>' +
-          '<p>' + esc(teacherSubject(r)) + ' · ' + esc(area || '지역 미기재') + '</p></div>' +
+          '<p>' + esc(teacherSubject(r)) + ' · ' + esc(area || '지역 미기재') + '</p>' +
+          (extraInstrumentsOf(r).length ? '<p class="adm-dim" style="margin:2px 0 0">추가 악기: <b>' + esc(extraInstrumentsOf(r).join(', ')) + '</b></p>' : '') + '</div>' +
         '<button class="adm-close" type="button" data-admin-action="detail-close" data-tab="teachers" aria-label="상세 닫기">✕</button>' +
       '</div>' +      '<div class="adm-manage-row">' +
         '<div><b>선생님 관리</b><p>[정보 수정]으로 이름·연락처·전공·학력·지역·요일·소개·추천인·메모를 직접 고칠 수 있습니다. [숨김 처리]하면 공개 선생님 목록·매칭 추천 후보에서 바로 빠지고, [공개 전환]하면 다시 나옵니다. [삭제]는 되돌릴 수 없습니다.</p></div>' +
@@ -4143,6 +4169,7 @@ window.LNAdmin = (function () {
       case 'teacher-edit-cancel': openTeacher(el.dataset.id, { scroll: false, history: false }); break;
       case 'teacher-edit-save': saveTeacherEdit(el.dataset.id, el); break;
       case 'teacher-edit-day': toggleEditDay(el); break;
+      case 'teacher-edit-extra': toggleEditExtra(el); break;
       case 'adm-teacher-refresh':
         loadTeachers(true);
         paintCounts();
