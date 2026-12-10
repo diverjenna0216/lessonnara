@@ -462,17 +462,9 @@
             '</div>' +
             '<a href="#/lessons" style="display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-size:13.5px;font-weight:700;color:var(--violet-700)">새로 들어온 레슨 보러가기 ' + ICON.arrow + '</a>' +
           '</div>' +
-          /* 2026-12-11 제이(@jei338) 요청 — ‘레슨 신청서’ 예시 카드와 ‘무료 방문상담 신청 가능’ 배지는 홈에서 감춘다.
-             ‘새로 들어온 레슨’ 건수 카드만 남기고 배치·여백은 style.css의 .hero-visual/.match-side에서 잡는다. */
-          '<div class="hero-visual" aria-hidden="true">' +
-            '<div class="match-card match-side">' +
-              '<h4>새로 들어온 레슨</h4>' +
-              '<div class="big"><span id="home-lesson-big">' + num(D.stats.lessons) + '</span><span>건</span></div>' +
-              '<div class="bars">' +
-                [38, 52, 44, 66, 58, 78, 70, 92].map((h) => '<i style="height:' + h + '%"></i>').join('') +
-              '</div>' +
-            '</div>' +
-          '</div>' +
+          /* 2026-12-11 제이(@jei338) 요청 — 홈 히어로 오른쪽의 ‘새로 들어온 레슨’ 건수 카드(.hero-visual/.match-side)도 감춘다.
+             레슨 총 건수를 공개 화면에 두지 않는다. 히어로는 한 열 가운데 정렬로 두고 여백은 style.css의 .hero-grid가 잡는다.
+             다시 보이게 할 때는 이 자리에 카드 마크업을 넣고 .hero-grid의 max-width·text-align을 되돌리면 된다. */
         '</div>' +
       '</div></div></section>';
 
@@ -571,11 +563,6 @@
     return { title: '레슨나라 — 전국 음악 방문레슨 매칭', html: hero + eventBanner() + quick + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
   }
 
-  function setText(id, text) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  }
-
   /* 공개 화면은 성별 구분 없이 전체 선생님을 하나의 목록으로 보여 줍니다. */
   function loadHomeTeachers() {
     const wrap = document.getElementById('home-teachers');
@@ -599,17 +586,12 @@
 
   function initHome() {
     if (!API || !API.select) return;
+    /* 레슨 총 건수는 공개 화면에 쓰지 않으므로 count 도 더 받지 않는다(2026-12-11). */
     API.select('public_lessons_view', {
       select: API.LESSON_LIST_SELECT,
       order: 'reg_date.desc.nullslast,lesson_no.desc',
       limit: 5,
-      count: true,
     }).then((res) => {
-      const total = res.total == null ? null : res.total;
-      if (total != null) {
-        setText('home-stat-lessons', num(total));
-        setText('home-lesson-big', num(total));
-      }
       const box = document.getElementById('home-lesson-list');
       if (box && box.isConnected) {
         box.innerHTML = '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
@@ -930,7 +912,7 @@
   }
 
   const LESSON_CHIPS = ['피아노', '바이올린', '첼로', '플룻', '클라리넷', '리코더', '오카리나', '성악', '통기타', '드럼', '보컬', '색소폰', '우쿨렐레', '가야금'];
-  const lessonLive = { rows: [], total: 0, allTotal: 0, fallback: false, loading: false, reqId: 0 };
+  const lessonLive = { rows: [], total: 0, fallback: false, loading: false, reqId: 0 };
 
   function lessonFilter() {
     const f = [];
@@ -964,11 +946,6 @@
     const statusChips = [['', '전체' ], ['active', '진행 중'], ['done', '매칭완료']];
     const html = pageHead('새로 들어온 레슨', '학생·학부모님이 신청한 레슨입니다. 마음에 맞는 레슨을 열어 [지원하기]로 바로 지원할 수 있습니다.', [['레슨신청'], ['새로 들어온 레슨']]) +
       '<div class="page-body"><div class="container">' +
-        '<div class="stat-strip lesson-stats" id="lesson-stats" aria-label="레슨 진행 현황">' +
-          '<div class="stat"><b id="lesson-stat-all">·</b><span>접수된 레슨</span></div>' +
-          '<div class="stat"><b id="lesson-stat-done">·</b><span>매칭 완료</span></div>' +
-          '<div class="stat"><b id="lesson-stat-support">·</b><span>선생님 지원 받은 레슨</span></div>' +
-        '</div>' +
         '<div class="filter-bar" style="margin:20px 0 18px">' +
           '<div class="field-inline grow">' + ICON.search + '<input class="input" id="lesson-q" type="search" placeholder="지역 또는 악기로 검색" value="' + esc(lessonState.q) + '" aria-label="레슨 검색" /></div>' +
           '<select class="input" id="lesson-sido" style="width:auto;min-width:132px" aria-label="시·도 선택">' +
@@ -983,32 +960,19 @@
           '<div class="chip-row" id="lesson-status">' +
             statusChips.map(([v, label]) => '<button class="chip' + (lessonState.status === v ? ' active' : '') + '" data-action="lesson-status" data-value="' + v + '">' + esc(label) + '</button>').join('') +
           '</div>' +
-          '<label class="lesson-sort"><select class="input" id="lesson-sort" aria-label="레슨 정렬">' +
-            '<option value="new"' + (lessonState.sort === 'new' ? ' selected' : '') + '>최신 등록순</option>' +
-            '<option value="support"' + (lessonState.sort === 'support' ? ' selected' : '') + '>지원 많은 순</option>' +
-          '</select></label>' +
-        '</div>' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">' +
-          '<p id="lesson-count" style="font-size:13px;color:var(--muted)">레슨 목록을 불러오는 중…</p>' +
-          '<a class="btn btn-primary btn-sm" href="#/request">레슨 신청하기</a>' +
+          '<div class="lesson-tool-end">' +
+            '<label class="lesson-sort"><select class="input" id="lesson-sort" aria-label="레슨 정렬">' +
+              '<option value="new"' + (lessonState.sort === 'new' ? ' selected' : '') + '>최신 등록순</option>' +
+              '<option value="support"' + (lessonState.sort === 'support' ? ' selected' : '') + '>지원 많은 순</option>' +
+            '</select></label>' +
+            '<a class="btn btn-primary btn-sm" href="#/request">레슨 신청하기</a>' +
+          '</div>' +
         '</div>' +
         '<div id="lesson-list"><div class="list-card"><div class="list-loading">레슨 목록을 불러오는 중…</div></div></div>' +
         '<div class="callout" style="margin-top:18px">지원할 때는 이름·휴대폰 번호·가능한 요일과 시간만 남겨주세요. 연락처는 레슨나라 매니저만 확인하며 사이트에는 공개되지 않습니다.</div>' +
       '</div></div>';
 
     return { title: '새로 들어온 레슨 — 레슨나라', html: html, after: initLessons };
-  }
-
-  /* 누적 현황 — 실제 공개 뷰 집계(전체·매칭완료·지원이 달린 레슨)만 보여 준다. */
-  const lessonStats = { loaded: false };
-  function loadLessonStats() {
-    if (!API || !API.count || lessonStats.loaded) return;
-    lessonStats.loaded = true;
-    const put = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = num(n); };
-    API.count('public_lessons_view', '', 'lesson_no').then((n) => put('lesson-stat-all', n)).catch(() => {});
-    /* 최상위 필터는 'col=op.값' 형식이어야 한다('col.op.값'은 무시되어 전체 건수가 온다). */
-    API.count('public_lessons_view', 'stage=eq.' + encodeURIComponent('완료'), 'lesson_no').then((n) => put('lesson-stat-done', n)).catch(() => {});
-    API.count('public_lessons_view', 'comment_count=gt.0', 'lesson_no').then((n) => put('lesson-stat-support', n)).catch(() => {});
   }
 
   function renderLessonList() {
@@ -1032,7 +996,6 @@
       lessonLive.fallback = false;
       lessonLive.total = res.total == null ? res.rows.length : res.total;
       lessonLive.rows = res.rows.map((r) => API.lessonFromRow(r, D));
-      if (!lessonLive.allTotal && !lessonState.sido && !lessonState.instrument && !lessonState.q && !lessonState.status) lessonLive.allTotal = lessonLive.total;
       paintLessonList(wrap);
     }).catch(() => {
       if (rid !== lessonLive.reqId) return;
@@ -1050,7 +1013,6 @@
     const start = (lessonState.page - 1) * lessonState.per;
     lessonLive.rows = all.slice(start, start + lessonState.per);
     lessonLive.total = all.length;
-    lessonLive.allTotal = D.lessons.length;
     paintLessonList(wrap);
   }
 
@@ -1065,14 +1027,8 @@
           (lessonLive.fallback ? '<p style="font-size:12px;color:var(--muted);margin-top:10px">실시간 목록을 불러오지 못해 예시 데이터를 보여드리고 있습니다.</p>' : '');
       }
     }
-    const filtered = !!(lessonState.sido || lessonState.instrument || lessonState.q || lessonState.status);
-    const cntEl = document.getElementById('lesson-count');
-    if (cntEl) {
-      const all = lessonLive.allTotal || lessonLive.total;
-      cntEl.innerHTML = filtered
-        ? '조건에 맞는 레슨 <b id="lesson-total" style="color:var(--violet-700)">' + num(lessonLive.total) + '</b>건 · 전체 <b id="lesson-total-all" style="color:var(--ink-2)">' + num(all) + '</b>건'
-        : '전체 레슨 <b id="lesson-total-all" style="color:var(--ink-2)">' + num(all) + '</b>건 · ' + (lessonState.sort === 'support' ? '지원 많은 순' : '최신 등록순');
-    }
+    /* 2026-12-11 제이(@jei338) 요청 — 레슨 건수(N건)·진행/매칭 현황은 공개 화면에 표시하지 않는다.
+       정렬 상태는 바로 위 셀렉트에 그대로 보이므로 건수 자리 문구는 두지 않는다. */
 
     const pages = Math.max(1, Math.ceil(lessonLive.total / lessonState.per));
     let pager = document.getElementById('lesson-pager');
@@ -1095,7 +1051,6 @@
 
   function initLessons() {
     renderLessonList();
-    loadLessonStats();
     const q = document.getElementById('lesson-q');
     const sido = document.getElementById('lesson-sido');
     const sort = document.getElementById('lesson-sort');
