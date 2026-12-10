@@ -194,6 +194,8 @@ window.LNAdmin = (function () {
     const box = document.getElementById(DETAIL_BOX[kind] || '');
     if (box) box.innerHTML = '';
     if (state[kind]) state[kind].open = null;
+    /* 선생님 상세를 닫으면 감춰 두었던 목록 영역을 그대로 다시 보여 준다(다시 그리지 않으므로 검색·필터·페이지 유지) */
+    if (kind === 'teacher') setTeacherDetailMode(false);
   }
   function clearAllDetails() {
     DETAIL_KINDS.forEach(clearDetailBox);
@@ -218,6 +220,16 @@ window.LNAdmin = (function () {
     else if (kind === 'lesson') openLesson(id, { history: false });
     else if (kind === 'member') openMember(id, { history: false });
   }
+  /* ---------- 선생님 상세 전용 화면 — 2026-12-11 ----------
+     ‘선생님 관리’에서 선생님을 누르면 목록 영역(검색·크기·필터·요약·목록·페이저)을 감추고 상세만 보여 준다.
+     감추기는 hidden 속성만 바꾸므로 목록 DOM은 그대로 살아 있고, 닫으면 그대로 다시 나온다.
+     닫는 길은 상세 상단 ✕(detail-close)와 브라우저 Ө로가기(popstate → clearDetailBox) 두 가지다. */
+  function setTeacherDetailMode(on) {
+    const wrap = document.getElementById('adm-teacher-listwrap');
+    if (wrap) wrap.hidden = !!on;
+    const root = document.getElementById('admin-root');
+    if (root) root.classList.toggle('adm-teacher-detail-mode', !!on);
+  }
   window.addEventListener('popstate', (ev) => {
     if (!document.getElementById('admin-root')) return;  /* 관리자 화면이 아니면 관여하지 않는다 */
     if (viewHref !== location.href) { detailHist = null; return; }  /* 해시가 바뀐 이동은 hashchange가 그린다 */
@@ -235,6 +247,22 @@ window.LNAdmin = (function () {
     detailHist = null;
     DETAIL_KINDS.forEach((k) => { if (state[k]) state[k].open = null; });
   });
+
+  /* 탭을 옮기거나 상세의 항목을 지우면 열려 있던 상세는 화면에서 사라진다 —
+     쌓아 둔 히스토리 표시와 감춘 목록도 함께 정리해, 다른 탭에서 뒤로가기를 눌렀을 때
+     없는 상세가 되살아나거나 엉뚱한 자리로 스크롤되지 않게 한다. */
+  function dropDetailHistory() {
+    setTeacherDetailMode(false);
+    state.teacher.open = null;
+    if (detailHist) {
+      try {
+        const st = Object.assign({}, (window.history && window.history.state) || {});
+        delete st.lnAdminDetail;
+        window.history.replaceState(st, '', location.href);
+      } catch (e) { /* 히스토리를 못 쓰는 환경이면 그대로 둔다 */ }
+    }
+    detailHist = null;
+  }
 
   /* ---------- auth fetch ---------- */
   async function tokenFetch(path, opts) {
@@ -902,6 +930,7 @@ window.LNAdmin = (function () {
 
   /* ---------- tabs & panels ---------- */
   function switchTab(tab, force) {
+    if (tab !== state.tab) dropDetailHistory();
     state.tab = tab;
     document.querySelectorAll('[data-admin-action="tab"]').forEach((b) => {
       const on = b.dataset.tab === tab;
@@ -1034,7 +1063,9 @@ window.LNAdmin = (function () {
 
   function teachersPanel() {
     const s = state.teacher;
-    return '<div class="adm-filter-card">' +
+    /* 2026-12-11 — 선생님 상세를 열면 이 감싸개만 숨기고 상세만 보여 준다(목록은 그대로 살아 있어 검색·필터·페이지가 남는다) */
+    return '<div class="adm-listwrap" id="adm-teacher-listwrap">' +
+      '<div class="adm-filter-card">' +
       '<div class="adm-toolbar">' +
         '<div class="field-inline grow adm-search"><input class="input" id="adm-teacher-q" type="search" value="' + esc(s.q) + '" placeholder="실명·연락처·카톡·전공·과목·지역 검색" aria-label="선생님 검색" /></div>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="adm-teacher-search">검색</button>' +
@@ -1068,6 +1099,7 @@ window.LNAdmin = (function () {
       '<div class="adm-list" id="adm-teacher-list"><div class="list-loading">불러오는 중…</div></div>' +
       '<div class="adm-pager" id="adm-teacher-pager"></div>' +
       '<div id="adm-verify-req"></div>' +
+      '</div>' +
       '<div id="adm-teacher-detail"></div>';
   }
 
@@ -2027,7 +2059,8 @@ window.LNAdmin = (function () {
     }
     return '<div class="adm-detail card">' +
       '<div class="adm-detail-head">' +
-        '<div><span class="adm-detail-kicker">선생님 #' + esc(r.m_user_no) + (inactive ? ' · 비활성' : '') + '</span>' +
+        '<div><button class="adm-back-link" type="button" data-admin-action="detail-close" data-tab="teachers">← 선생님 목록</button>' +
+          '<span class="adm-detail-kicker">선생님 #' + esc(r.m_user_no) + (inactive ? ' · 비활성' : '') + '</span>' +
           '<h2>' + esc(dash(r.m_name)) + ' 선생님' +
             ' <span id="adm-t-vis-state">' + (inactive ? '<span class="adm-st adm-hold">비활성</span>' : '<span class="adm-st adm-done">공개 중</span>') + '</span></h2>' +
           '<p>' + esc(teacherSubject(r)) + ' · ' + esc(area || '지역 미기재') + '</p>' +
@@ -2161,7 +2194,9 @@ window.LNAdmin = (function () {
     if (!box) return;
     markDetailOpen('teacher', id, opt);
     state.teacher.open = Number(id);
-    box.innerHTML = '<div class="list-loading">선생님 상세를 불러오는 중…</div>';
+    setTeacherDetailMode(true);
+    box.innerHTML = '<div class="list-loading">선생님 상세를 불러오는 중…</div>' +
+      '<div class="adm-detail-loading-bar"><button class="btn btn-ghost btn-sm" type="button" data-admin-action="detail-close" data-tab="teachers">← 선생님 목록</button></div>';
     try {
       const got = await Promise.all([
         apiGet('t_member', ['select=' + MEMBER_DETAIL_SELECT, 'm_user_no=eq.' + encodeURIComponent(id), 'limit=1']),
@@ -2190,7 +2225,8 @@ window.LNAdmin = (function () {
       }
       if (!opt || opt.scroll !== false) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      box.innerHTML = '<div class="adm-empty">' + esc(err.message || '상세를 불러오지 못했습니다.') + '</div>';
+      box.innerHTML = '<div class="adm-empty">' + esc(err.message || '상세를 불러오지 못했습니다.') + '</div>' +
+        '<div class="adm-detail-loading-bar"><button class="btn btn-ghost btn-sm" type="button" data-admin-action="detail-close" data-tab="teachers">← 선생님 목록</button></div>';
     }
   }
 
@@ -2239,7 +2275,7 @@ window.LNAdmin = (function () {
       if (r && r.ok) {
         const box = document.getElementById('adm-teacher-detail');
         if (box) box.innerHTML = '';
-        state.teacher.open = null;
+        dropDetailHistory();
         const s = state.teacher;
         s.all = (s.all || []).filter((x) => Number(x.m_user_no) !== Number(id));
         applyTeacherFilters();

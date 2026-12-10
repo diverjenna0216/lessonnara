@@ -217,15 +217,6 @@
               '<a href="mailto:' + esc(c.email) + '">' + ICON.mail + esc(c.email) + '</a>' +
             '</div>' +
           '</div>' +
-          '<div class="footer-col"><h4>레슨안내</h4>' +
-            '<a href="#/fees">과목안내 및 레슨비</a><a href="#/areas">레슨가능지역</a><a href="#/process">연결절차</a>' +
-          '</div>' +
-          '<div class="footer-col"><h4>레슨신청</h4>' +
-            '<a href="#/request">레슨신청</a><a href="#/teacher-register">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">레슨나라선생님</a>' +
-          '</div>' +
-          '<div class="footer-col"><h4>고객지원</h4>' +
-            '<a href="#/notices">공지사항</a><a href="#/qna">질문과답변</a><a href="#/reviews">이용후기</a><a href="#/contact">광고 및 제휴문의</a><a href="#/governor">지사개설안내</a><a href="#/sitemap">사이트맵</a>' +
-          '</div>' +
         '</div>' +
         '<div class="footer-bottom">' +
           '<div class="biz"><span>상호 <b>' + esc(c.name) + '</b></span><span>대표자 <b>' + esc(c.ceo) + '</b></span>' +
@@ -471,17 +462,9 @@
             '</div>' +
             '<a href="#/lessons" style="display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-size:13.5px;font-weight:700;color:var(--violet-700)">새로 들어온 레슨 보러가기 ' + ICON.arrow + '</a>' +
           '</div>' +
+          /* 2026-12-11 제이(@jei338) 요청 — ‘레슨 신청서’ 예시 카드와 ‘무료 방문상담 신청 가능’ 배지는 홈에서 감춘다.
+             ‘새로 들어온 레슨’ 건수 카드만 남기고 배치·여백은 style.css의 .hero-visual/.match-side에서 잡는다. */
           '<div class="hero-visual" aria-hidden="true">' +
-            '<div class="match-card match-main">' +
-              '<div class="match-top">' +
-                '<span class="match-avatar">' + ICON.piano + '</span>' +
-                '<span><span class="match-name">레슨 신청서</span><span class="match-sub">인천 연수구 · 피아노</span></span>' +
-              '</div>' +
-              '<div class="match-row"><span class="pill pill-violet">주 2회</span><span class="pill pill-mint">50분 수업</span><span class="pill pill-gray">초등 2학년</span></div>' +
-              '<div class="match-line w70"></div><div class="match-line w45"></div>' +
-              '<div class="match-foot"><span>선생님 배정 진행 중</span><b>1 / 3 단계</b></div>' +
-            '</div>' +
-            '<div class="match-pill"><span class="dot"></span>무료 방문상담 신청 가능</div>' +
             '<div class="match-card match-side">' +
               '<h4>새로 들어온 레슨</h4>' +
               '<div class="big"><span id="home-lesson-big">' + num(D.stats.lessons) + '</span><span>건</span></div>' +
@@ -526,8 +509,9 @@
     const teacherSection =
       '<section class="section" style="background:linear-gradient(180deg,#fff,#f8f5ff)"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">레슨나라선생님</span>' +
-          /* 2026-12-06 제이(@jei338) 요청 — 공개 화면에는 전체 선생님 인원수를 표시하지 않는다. */
-          '<h2>과목과 지역으로 선생님을 찾아보세요</h2><p>레슨나라에 등록된 음악 선생님 프로필입니다.</p></div>' +
+          /* 2026-12-06 제이(@jei338) 요청 — 공개 화면에는 전체 선생님 인원수를 표시하지 않는다.
+             2026-12-11 제이 요청 — 큰 제목(h2)만 감추고 위 eyebrow·아래 설명은 그대로 둔다. */
+          '<p>레슨나라에 등록된 음악 선생님 프로필입니다.</p></div>' +
           '<a class="link-more" href="#/teachers">전체 선생님' + ICON.arrow + '</a></div>' +
         '<div style="display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">' +
           '<span class="pill pill-verified">' + ICON.badge + '전공 인증 배지 운영</span>' +
