@@ -22,7 +22,7 @@ window.LNAdmin = (function () {
      (매칭 자동 전환의 ‘다음 단계’는 STAGES 순서만 쓰므로 취소가 끼어들지 않는다) */
   const CANCEL = '취소';
   const STATUS = STAGES.concat([CANCEL]);
-  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_school_grade,m_grade_base_year,m_photo_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo';
+  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_school_grade,m_grade_base_year,m_photo_path,m_legacy_school_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo';
   const STATUS_CLASS = {
     '신규문의': 'wait', '상담완료': 'ing', '선생님 응답대기': 'ing', '학부모 선택대기': 'ing',
     '방문상담 예정': 'hold', '첫수업/정산대기': 'done', '완료': 'done',
@@ -2042,6 +2042,11 @@ window.LNAdmin = (function () {
         '</div>' +
         (r.m_verify_status === 'requested' ? '<p class="adm-dim" style="margin:8px 0 0;font-size:12px">제출 내용: ' + esc(r.m_verify_note || '없음') + ' · ' + esc(dateOf(r.m_verify_at)) + '</p>' : '') +
       '</div>' +
+      '<div class="adm-block"><h3>구 홈페이지 학력·경력 서류 <span class="adm-dim" style="font-weight:600">(관리자 전용 · 비공개)</span></h3>' +
+        '<p class="adm-dim" style="margin:0 0 8px;font-size:12px">2026년 12월 기존 홈페이지 백업에서 옮겨 온 학력·경력 증빙서류입니다. 공개 화면에는 나오지 않고 관리자만 서명 URL(10분)로 열람합니다.</p>' +
+        '<div id="adm-legacy-school" data-path="' + esc(r.m_legacy_school_path || '') + '">' +
+          (r.m_legacy_school_path ? '<span class="adm-dim">서류를 불러오는 중…</span>' : '<span class="adm-dim">기존 홈페이지에서 넘어온 학력·경력 서류가 없습니다.</span>') +
+        '</div></div>' +
       '<div class="adm-block"><h3>관리자 메모 <span class="adm-dim" style="font-weight:600">(외부 비공개)</span></h3><p class="adm-content">' +
         (r.m_admin_memo ? esc(r.m_admin_memo) : '<span class="adm-dim">메모가 없습니다. [정보 수정]에서 남길 수 있습니다.</span>') +
       '</p></div>' +
@@ -2068,6 +2073,7 @@ window.LNAdmin = (function () {
       box.innerHTML = teacherDetailHtml(row, prof);
       loadTeacherPhoto(row.m_photo_path);
       loadTeacherPhoto(row.m_verify_photo_path, 'adm-verify-photo', '인증 서류 사진 (관리자 전용)');
+      loadTeacherPhoto(row.m_legacy_school_path, 'adm-legacy-school', '구 홈페이지 학력·경력 서류 (관리자 전용)');
       if (!opt || opt.scroll !== false) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       box.innerHTML = '<div class="adm-empty">' + esc(err.message || '상세를 불러오지 못했습니다.') + '</div>';
