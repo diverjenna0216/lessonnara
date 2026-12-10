@@ -125,7 +125,7 @@ window.LNAdmin = (function () {
   }
 
   const blankLesson = () => ({ q: '', status: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', page: 1, all: null, rows: [], total: 0, open: null, row: null, comments: null, loading: false });
-  const blankTeacher = (all) => ({ q: '', status: '', verified: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', dong: '', includeBroad: false, career: '', edu: '', target: '', page: 1, all: all || null, rows: [], total: 0, open: null, loading: false });
+  const blankTeacher = (all) => ({ q: '', status: '', verified: '', prof: '', sex: '', subject: '', kind: '', sido: '', sigungu: '', dong: '', includeBroad: false, career: '', edu: '', target: '', page: 1, all: all || null, rows: [], total: 0, open: null, loading: false });
 
   const state = {
     tab: 'lessons',
@@ -393,7 +393,7 @@ window.LNAdmin = (function () {
   }
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
-  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_verify_photo_path,m_birth_year,m_birth_month,m_birth_day,m_birth_op';
+  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_verify_photo_path,m_legacy_school_path,m_birth_year,m_birth_month,m_birth_day,m_birth_op';
   const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note,bd_admin_memo';
 
   /* ---------- 레슨별 선생님 지원(댓글·홈페이지 직접 지원) 집계 ----------
@@ -562,6 +562,50 @@ window.LNAdmin = (function () {
     return st === '탈퇴' || st === '탈퇴요청';
   }
   function verifyQueueRow(x) { return hasVerifyDoc(x) && x.m_verified !== true && !isWithdrawn(x); }
+  /* ── 프로필 현행화 (2026-12-10) ──
+     m_profile_updated_at: 선생님이 현행화 링크에서 저장했거나 관리자가 공개 전환한 시각.
+     값이 있으면 ‘현행화 완료’, 그중 인증 배지가 없으면 ‘현행화 완료 · 미인증’. */
+  function hasProfileUpdate(x) { return !!String((x && x.m_profile_updated_at) || '').trim(); }
+  /* timestamptz 문자열(예: 2026-12-10T09:20:00+00:00)을 Date로 — 오프셋이 '+00'·'+0000'·'Z' 어느 표기여도
+     같은 순간으로 읽도록 직접 풀어 센다(브라우저마다 처리하는 표기가 달라 Date.parse만 믿지 않는다). */
+  function profDate(v) {
+    const s = String(v || '').trim();
+    if (!s) return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(s);
+    if (!m) {
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    let ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+    const tz = m[7] || '';
+    if (tz && tz !== 'Z') {
+      const body = tz.slice(1).replace(':', '');
+      const off = Number(body.slice(0, 2)) * 60 + Number(body.slice(2, 4) || 0);
+      ms -= (tz[0] === '-' ? -1 : 1) * off * 60000;
+    }
+    return new Date(ms);
+  }
+  function profileTime(x) {
+    const d = profDate(x && x.m_profile_updated_at);
+    return d ? d.getTime() : 0;
+  }
+  /* 배지·상세용 한국 날짜 표기 — 2026-12-10 */
+  function profDay(v) {
+    const d = profDate(v);
+    if (!d) return '-';
+    const k = new Date(d.getTime() + 9 * 3600 * 1000);
+    return k.getUTCFullYear() + '-' + ('0' + (k.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + k.getUTCDate()).slice(-2);
+  }
+  /* 배지용 짧은 표기 — 올해면 2026-12-10 → 12.10, 해가 다르면 25.12.30 처럼 연도까지 */
+  function profShort(v) {
+    const day = profDay(v);
+    if (day === '-') return '';
+    const now = kstToday();
+    if (Number(day.slice(0, 4)) === now.y) return day.slice(5).replace('-', '.');
+    return day.slice(2).replace(/-/g, '.');
+  }
+  /* 구 홈페이지 학력·경력 서류 (m_legacy_school_path) — Step 2 인증 서류(m_verify_photo_path)와 별개 */
+  function hasLegacyDoc(x) { return !!String((x && x.m_legacy_school_path) || '').trim(); }
   function teacherMatches(x) {
     const s = state.teacher;
     if (s.status === 'active' && isInactive(x)) return false;
@@ -573,6 +617,8 @@ window.LNAdmin = (function () {
     if (s.verified === 'y' && x.m_verified !== true) return false;
     if (s.verified === 'n' && x.m_verified === true) return false;
     if (s.verified === 'queue' && !verifyQueueRow(x)) return false;
+    if (s.prof === 'done' && !hasProfileUpdate(x)) return false;
+    if (s.prof === 'done_unverified' && !(hasProfileUpdate(x) && x.m_verified !== true)) return false;
     if (s.career && Number(x.m_career || 0) < Number(s.career)) return false;
     if (s.edu && !eduHit(x, s.edu)) return false;
     if (s.target && !targetHit(x, s.target)) return false;
@@ -607,7 +653,7 @@ window.LNAdmin = (function () {
   }
   function teacherFilterActive() {
     const s = state.teacher;
-    return !!(s.q || s.status || s.verified || s.sex || s.subject || s.kind || s.sido || s.sigungu || s.dong || s.career || s.edu || s.target);
+    return !!(s.q || s.status || s.verified || s.prof || s.sex || s.subject || s.kind || s.sido || s.sigungu || s.dong || s.career || s.edu || s.target);
   }
   function lessonFilterActive() {
     const s = state.lesson;
@@ -1001,6 +1047,7 @@ window.LNAdmin = (function () {
         fcell('구·군', sigunguSelectHtml('adm-t-sigungu', 'teacher')) +
         fcell('동·지역명', '<input class="input adm-finput" id="adm-t-dong" type="search" value="' + esc(s.dong) + '" placeholder="예: 송도, 판교, 잠실" aria-label="동·지역명" />') +
         fcell('전공 인증', selectHtml('adm-t-verified', [['', '전체'], ['queue', '검토 대기'], ['y', '인증'], ['n', '미인증']], s.verified, 'adm-finput')) +
+        fcell('현행화 여부', selectHtml('adm-t-prof', [['', '전체'], ['done', '현행화 완료'], ['done_unverified', '현행화 완료 · 미인증']], s.prof, 'adm-finput')) +
         fcell('경력', selectHtml('adm-t-career', [['', '전체'], ['3', '3년 이상'], ['5', '5년 이상']], s.career, 'adm-finput')) +
         fcell('학력·구분', selectHtml('adm-t-edu', [['', '전체'], ['college', '대졸 이상'], ['grad', '대학원']], s.edu, 'adm-finput')) +
         fcell('레슨 대상', selectHtml('adm-t-target', [['', '전체'], ['kid', '유아·초등'], ['teen', '중·고등'], ['adult', '성인·취미'], ['exam', '입시·전공']], s.target, 'adm-finput')) +
@@ -1592,6 +1639,15 @@ window.LNAdmin = (function () {
     const s = state.teacher;
     if (resetPage) s.page = 1;
     const rows = (s.all || []).filter(teacherMatches);
+    /* 현행화 필터를 걸면 현행화 날짜 최신순 — ‘전체’일 때는 기존 기본 정렬(최근 접속 순) 유지 */
+    if (s.prof) {
+      rows.sort((a, b) => {
+        const ta = profileTime(a);
+        const tb = profileTime(b);
+        if (ta !== tb) return tb - ta;
+        return Number(b.m_user_no) - Number(a.m_user_no);
+      });
+    }
     s.total = rows.length;
     const pages = Math.max(1, Math.ceil(rows.length / PAGE));
     if (s.page > pages) s.page = pages;
@@ -1625,10 +1681,13 @@ window.LNAdmin = (function () {
         if (major.major && major.instrument && major.instrument !== major.major) majorSubParts.push(major.instrument);
         const majorSub = majorSubParts.join(' · ') || (major.major || major.grad ? '' : '전공 미기재');
         const queued = verifyQueueRow(r);
-        return '<div class="adm-row adm-row-teacher" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
+        const prof = hasProfileUpdate(r) ? profShort(r.m_profile_updated_at) : '';
+        const legacyDoc = hasLegacyDoc(r);
+        return '<div class="adm-row adm-row-teacher" data-prof="' + (prof ? '1' : '0') + '" data-legacy-doc="' + (legacyDoc ? '1' : '0') + '" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
           '<span class="adm-name"><button class="adm-name-btn" type="button" data-admin-action="teacher-open" data-id="' + r.m_user_no + '" aria-label="' + esc(dash(r.m_name)) + ' 선생님 상세 열기">' + esc(dash(r.m_name)) + '</button>' +
             (isNewTeacher(r) ? ' <span class="adm-st adm-new">NEW</span>' : '') +
             (r.m_verified ? ' <span class="adm-st adm-done">✓ 인증</span>' : '') +
+            (prof ? ' <span class="adm-st adm-prof" title="프로필 현행화 ' + esc(profDay(r.m_profile_updated_at)) + '">현행화 ' + esc(prof) + '</span>' : '') +
             (queued ? ' <span class="adm-st adm-ing">서류 검토</span>' : '') +
             (r.m_referrer_name ? ' <span class="adm-st adm-ref" title="추천인: ' + esc(r.m_referrer_name + (r.m_referrer_major ? ' · ' + r.m_referrer_major : '')) + '">추천인</span>' : '') +
             (isInactive(r) ? ' <span class="adm-st adm-hold">비활성</span>' : '') +
@@ -1640,6 +1699,9 @@ window.LNAdmin = (function () {
           cell2(majorMain, majorSub, majorMain + (majorSub ? ' · ' + majorSub : '')) +
           cell2(dateOf(r.m_access_date), '최근 ' + dateOf(r.m_visit_date), '가입일 ' + dateOf(r.m_access_date) + ' · 최근 접속일 ' + dateOf(r.m_visit_date)) +
           '<span class="adm-rowselcell adm-doccell">' +
+            (legacyDoc
+              ? '<button class="adm-st adm-legacy-doc" type="button" data-admin-action="teacher-doc-open" data-focus="legacy" data-id="' + r.m_user_no + '" title="구 홈페이지 학력·경력 서류 있음 · 눌러서 상세에서 확인" aria-label="' + esc(dash(r.m_name)) + ' 선생님 구 홈페이지 학력·경력 서류 열기">구서류</button>'
+              : '') +
             (queued
               ? '<button class="btn btn-primary adm-approve" type="button" data-admin-action="verify-approve" data-id="' + r.m_user_no + '" aria-label="' + esc(dash(r.m_name)) + ' 선생님 인증 승인">✓ 인증 승인</button>'
               : (r.m_verified === true ? '<span class="adm-st adm-done">✓ 인증</span>' : '<span class="adm-dim">-</span>')) +
@@ -1653,16 +1715,24 @@ window.LNAdmin = (function () {
     paintVerifyReq();
   }
 
-  /* 전공 인증 필터 안내 — ‘검토 대기’만 보고 있을 때 한 줄로 알리고 바로 빠져나오게 한다. */
+  /* 필터 안내 — ‘검토 대기’·‘현행화’만 보고 있을 때 한 줄로 알리고 바로 빠져나오게 한다. */
   function paintTeacherActiveBar() {
     const box = document.getElementById('adm-teacher-activebar');
     if (!box) return;
     const s = state.teacher;
-    if (s.verified !== 'queue') { box.innerHTML = ''; box.hidden = true; return; }
-    box.hidden = false;
-    box.innerHTML = '<span class="adm-activebar-chip">전공 인증 ‘검토 대기’만 보는 중</span>' +
-      '<span class="adm-dim">서류 사진이 올라온 미인증 선생님 · 전체 ' + num((s.all || []).length) + '명 중 ' + num(s.total) + '명</span>' +
-      '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearbar">전체 보기</button>';
+    let html = '';
+    if (s.verified === 'queue') {
+      html += '<span class="adm-activebar-chip">전공 인증 ‘검토 대기’만 보는 중</span>' +
+        '<span class="adm-dim">서류 사진이 올라온 미인증 선생님 · 전체 ' + num((s.all || []).length) + '명 중 ' + num(s.total) + '명</span>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearbar">전체 보기</button>';
+    }
+    if (s.prof) {
+      html += '<span class="adm-activebar-chip">' + (s.prof === 'done_unverified' ? '현행화 완료 · 미인증' : '현행화 완료') + ' 최신순</span>' +
+        '<span class="adm-dim">프로필을 현행화한 선생님 ' + num(s.total) + '명 · 날짜 최신순으로 보는 중</span>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearprof">현행화 필터 해제</button>';
+    }
+    box.hidden = !html;
+    box.innerHTML = html;
   }
 
   /* 서류 검토 대기 — 사진을 바로 보고 [✓ 인증 승인] 한 번으로 배지를 켠다. */
@@ -2015,7 +2085,7 @@ window.LNAdmin = (function () {
         field('활동 상태', esc(r.m_status || '활성')) +
         field('공개 상태', isInactive(r) ? '<span class="adm-st adm-hold">비활성 (미공개)</span>' : '<span class="adm-st adm-done">활성 (공개)</span>') +
         field('레슨 가능 요일', esc(dash(r.m_lesson_days))) +
-        field('최근 현행화', esc(dateOf(r.m_profile_updated_at))) +
+        field('최근 현행화', esc(profDay(r.m_profile_updated_at)) + (hasProfileUpdate(r) ? ' <span class="adm-dim">(한국 시간 기준)</span>' : '')) +
         field('가입일', esc(dateOf(r.m_access_date))) +
         field('최근 접속일', esc(dateOf(r.m_visit_date))) +
       '</dl>' +
@@ -2074,6 +2144,19 @@ window.LNAdmin = (function () {
       loadTeacherPhoto(row.m_photo_path);
       loadTeacherPhoto(row.m_verify_photo_path, 'adm-verify-photo', '인증 서류 사진 (관리자 전용)');
       loadTeacherPhoto(row.m_legacy_school_path, 'adm-legacy-school', '구 홈페이지 학력·경력 서류 (관리자 전용)');
+      /* 목록의 [구서류] 배지로 열었으면 그 서류 블록까지 바로 내려 준다 */
+      if (opt && opt.focus === 'legacy') {
+        const doc = document.getElementById('adm-legacy-school');
+        const blk = doc && doc.closest ? doc.closest('.adm-block') : null;
+        if (blk) {
+          blk.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          blk.classList.add('adm-flash');
+          setTimeout(() => blk.classList.remove('adm-flash'), 1800);
+        } else {
+          box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
       if (!opt || opt.scroll !== false) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       box.innerHTML = '<div class="adm-empty">' + esc(err.message || '상세를 불러오지 못했습니다.') + '</div>';
@@ -3752,7 +3835,7 @@ window.LNAdmin = (function () {
   const T_FILTER_IDS = {
     'adm-t-statusf': 'status',
     'adm-t-sex': 'sex', 'adm-t-subject': 'subject', 'adm-t-kind': 'kind', 'adm-t-sido': 'sido',
-    'adm-t-sigungu': 'sigungu', 'adm-t-verified': 'verified', 'adm-t-career': 'career',
+    'adm-t-sigungu': 'sigungu', 'adm-t-verified': 'verified', 'adm-t-prof': 'prof', 'adm-t-career': 'career',
     'adm-t-edu': 'edu', 'adm-t-target': 'target',
   };
   const L_FILTER_IDS = {
@@ -3971,6 +4054,14 @@ window.LNAdmin = (function () {
         applyTeacherFilters(true);
         break;
       }
+      /* 현행화 안내바의 해제 → 현행화 필터만 해제(정렬도 기본으로 돌아간다) */
+      case 'adm-teacher-clearprof': {
+        state.teacher.prof = '';
+        const sel = document.getElementById('adm-t-prof');
+        if (sel) sel.value = '';
+        applyTeacherFilters(true);
+        break;
+      }
       case 'verify-approve': approveVerifyDoc(el.dataset.id, el); break;
       /* ── 월 매출 ── */
       case 'sales-prev': {
@@ -4042,6 +4133,7 @@ window.LNAdmin = (function () {
         break;
       }
       case 'teacher-open': openTeacher(el.dataset.id); break;
+      case 'teacher-doc-open': openTeacher(el.dataset.id, { focus: el.dataset.focus || '' }); break;
       case 'teacher-edit': startTeacherEdit(el.dataset.id); break;
       case 'teacher-edit-cancel': openTeacher(el.dataset.id, { scroll: false, history: false }); break;
       case 'teacher-edit-save': saveTeacherEdit(el.dataset.id, el); break;
