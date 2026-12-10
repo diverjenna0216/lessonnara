@@ -1115,6 +1115,8 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-legacy-doc:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(91,59,196,.35)}
 /* [구서류] 배지로 상세를 열었을 때 그 서류 블록을 잠깐 표시 */
 .adm-flash{box-shadow:0 0 0 3px rgba(91,59,196,.22);border-radius:14px;transition:box-shadow .25s ease}
+.adm-legacy-approve{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line-2,#e4e1ee);font-size:12px}
+.adm-legacy-approve .adm-approve{margin-left:auto}
 /* 월 매출 표 안 정산 상태 토글 (2026-12-06) */
 .adm-settle-toggle{cursor:pointer;font-family:inherit;line-height:1.4;border:1px solid transparent;transition:box-shadow .15s ease,transform .15s ease}
 .adm-settle-toggle:hover{box-shadow:0 0 0 2px rgba(88,68,168,.28);transform:translateY(-1px)}

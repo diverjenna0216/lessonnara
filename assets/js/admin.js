@@ -2116,6 +2116,11 @@ window.LNAdmin = (function () {
         '<p class="adm-dim" style="margin:0 0 8px;font-size:12px">2026년 12월 기존 홈페이지 백업에서 옮겨 온 학력·경력 증빙서류입니다. 공개 화면에는 나오지 않고 관리자만 서명 URL(10분)로 열람합니다.</p>' +
         '<div id="adm-legacy-school" data-path="' + esc(r.m_legacy_school_path || '') + '">' +
           (r.m_legacy_school_path ? '<span class="adm-dim">서류를 불러오는 중…</span>' : '<span class="adm-dim">기존 홈페이지에서 넘어온 학력·경력 서류가 없습니다.</span>') +
+        '</div>' +
+        (r.m_legacy_school_path && r.m_verified !== true
+          ? '<div class="adm-legacy-approve"><span class="adm-dim">이 서류로 학력을 확인했다면 아래 [✓ 인증 승인] 한 번으로 인증 배지를 켤 수 있습니다.</span>' +
+            '<button class="btn btn-primary adm-approve btn-sm" type="button" data-admin-action="verify-approve" data-id="' + esc(r.m_user_no) + '" aria-label="' + esc(dash(r.m_name)) + ' 선생님 인증 승인">✓ 인증 승인</button></div>'
+          : '') +
         '</div></div>' +
       '<div class="adm-block"><h3>관리자 메모 <span class="adm-dim" style="font-weight:600">(외부 비공개)</span></h3><p class="adm-content">' +
         (r.m_admin_memo ? esc(r.m_admin_memo) : '<span class="adm-dim">메모가 없습니다. [정보 수정]에서 남길 수 있습니다.</span>') +
