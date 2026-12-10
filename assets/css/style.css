@@ -260,7 +260,10 @@ svg{width:1.1em;height:1.1em;flex:none}
   border:1px solid #ebe3ff;
   padding:clamp(28px,4vw,64px);
 }
-.hero-grid{display:grid;grid-template-columns:1.06fr .94fr;gap:40px;align-items:center;position:relative;z-index:2}
+.hero-grid{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:center;position:relative;z-index:2;
+  max-width:760px;margin:0 auto;text-align:center;
+}
 .hero-badge{
   display:inline-flex;align-items:center;gap:8px;padding:7px 14px 7px 8px;border-radius:999px;
   background:rgba(255,255,255,.8);border:1px solid #e4dbff;font-size:13px;font-weight:700;color:var(--violet-700);
@@ -277,33 +280,18 @@ svg{width:1.1em;height:1.1em;flex:none}
   content:"";position:absolute;left:0;right:0;bottom:-5px;height:8px;border-radius:5px;
   background:linear-gradient(90deg,#ffd6c8,#ffe9e0);z-index:-1;
 }
-.hero-lead{margin-top:18px;font-size:clamp(15px,1.5vw,17px);color:var(--ink-2);max-width:520px;line-height:1.7}
+.hero-lead{margin-top:18px;font-size:clamp(15px,1.5vw,17px);color:var(--ink-2);max-width:620px;line-height:1.7;margin-left:auto;margin-right:auto;text-wrap:balance}
 .hero-lead b{color:var(--violet-800)}
-.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
-.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;justify-content:center}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px;justify-content:center}
 .hero-meta span{
   display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ink-2);
   background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.9);padding:7px 12px;border-radius:999px;
 }
 .hero-meta svg{width:15px;height:15px;color:var(--violet-600)}
 
-/* hero visual — 2026-12-11 제이(@jei338) 요청으로 ‘레슨 신청서’ 카드(.match-main)·‘무료 방문상담 신청 가능’ 배지(.match-pill)를 없애고
-   ‘새로 들어온 레슨’ 건수 카드(.match-side)만 남겼다. 남은 카드는 겹치지 않게 흐름 배치(position:static)로 두고 가운데 세로 정렬한다. */
-.hero-visual{position:relative;min-height:380px;display:flex;align-items:center;justify-content:center}
-.match-card{
-  position:relative;background:#fff;border-radius:24px;box-shadow:var(--shadow-lg);
-  border:1px solid #efe9fb;
-}
-.match-side{
-  width:min(300px,100%);padding:22px 24px;
-}
-.match-side h4{font-size:12.5px;color:var(--muted);font-weight:700}
-.match-side .big{font-size:32px;font-weight:800;letter-spacing:-.04em;margin-top:4px}
-.match-side .big span{font-size:13px;color:var(--muted);font-weight:600;margin-left:2px}
-.match-side .big #home-lesson-big{font-size:inherit;font-weight:inherit;color:inherit;margin:0}
-.bars{display:flex;align-items:flex-end;gap:5px;height:52px;margin-top:12px}
-.bars i{flex:1;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,var(--violet-300,#b9a6f4),var(--violet-500))}
-
+/* hero visual — 2026-12-11 제이(@jei338) 요청으로 오른쪽 ‘새로 들어온 레슨’ 건수 카드(.hero-visual·.match-side·.bars)도 없앴다.
+   히어로는 한 열 가운데 정렬이고, 카드를 다시 넣을 때는 .hero-grid 의 max-width·text-align 을 되돌린다. */
 /* quick menu */
 .quick-wrap{margin-top:22px;position:relative;z-index:3}
 .quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -346,9 +334,9 @@ svg{width:1.1em;height:1.1em;flex:none}
 .lesson-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .lesson-tools .chip-row{margin:0;flex-wrap:wrap}
 .lesson-sort .input{height:36px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--ink-2);width:auto}
-.lesson-stats{grid-template-columns:repeat(3,1fr)}
-.lesson-stats .stat{padding:16px 12px}
-.lesson-stats .stat b{font-size:23px}
+/* 도구줄 오른쪽 묶음(정렬 + [레슨 신청하기]) — 2026-12-11 레슨 건수 표기를 없애고 버튼을 이 줄로 옮겼다. */
+.lesson-tool-end{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.lesson-tool-end .btn{flex:none}
 .list-loading{padding:26px 20px;font-size:13.5px;color:var(--muted);text-align:center}
 
 /* ================= teachers ================= */
@@ -687,9 +675,7 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .teacher-grid{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width:980px){
-  .hero-grid{grid-template-columns:1fr;gap:8px}
-  .hero-visual{min-height:0;margin-top:18px;display:flex;flex-direction:column;align-items:stretch}
-  .match-side{width:100%}
+  .hero-grid{gap:0}
   .layout-side{grid-template-columns:1fr}
   .side-nav{position:static;display:flex;overflow-x:auto;gap:4px;padding:8px}
   .side-nav .side-title{display:none}
@@ -712,10 +698,6 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .lesson-date{font-size:12.5px}
   .lesson-reply{grid-area:reply;justify-self:end;align-self:center}
   .lesson-reply.none{display:none}
-  .lesson-stats{grid-template-columns:repeat(3,1fr);gap:8px}
-  .lesson-stats .stat{padding:13px 6px}
-  .lesson-stats .stat b{font-size:18px}
-  .lesson-stats .stat span{font-size:11px;line-height:1.35;margin-top:3px}
 }
 @media (max-width:720px){
   .container{padding:0 18px}
@@ -731,13 +713,10 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .hero-cta .btn{flex:1 1 140px;height:50px;font-size:14.5px;padding:0 16px}
   .hero-meta{gap:6px;margin-top:20px}
   .hero-meta span{font-size:11.5px;padding:6px 10px}
-  .hero-visual{min-height:0;margin-top:16px;display:flex;flex-direction:column;align-items:stretch}
   .stepper{gap:8px;margin-bottom:18px}
   .stepper .step{font-size:11.5px;gap:5px}
   .stepper .step .n{width:20px;height:20px;font-size:10.5px}
   .stepper .step-line{display:none}
-  .match-side{width:100%;padding:18px 20px}
-  .match-side .big{font-size:28px}
   .quick-wrap{margin-top:14px}
   .quick-card{padding:16px}
   .section-head{flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:22px}

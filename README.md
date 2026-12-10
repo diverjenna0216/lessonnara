@@ -42,7 +42,7 @@ lessonnara-renewal/
 | 등록/신청 | `submit_lesson_request(...)`, `register_teacher(...)` — SECURITY DEFINER, anon은 EXECUTE만 |
 | 코드→라벨 | `work/lessonnara-db-export/CODE_LABEL_MAP.md` |
 | 보안 | 원본 테이블(t_member, t_bbs_type_formail 등)은 anon 접근 전면 차단(401). 상세주소·연락처·카카오ID·본문은 공개 뷰에서 제외 |
-| 캐시 버스팅 | `?v=20261211a` |
+| 캐시 버스팅 | `?v=20261211b` |
 
 ## 페이지 (해시 라우트)
 
@@ -447,6 +447,37 @@ lessonnara-renewal/
 - **UI 검증**(`_test/verify-alert-ui-20261206.py`, 로컬 Chromium 모의 REST/RPC/Storage, DB 쓰기 0) **83/83**: 서류 카드·필터·패널·목록 원클릭 승인(카드/목록/패널 동시 갱신), 상세 사진·승인, 모바일 390px 레이아웃, 월 매출 카드 4종(440,000/190,000/1건/1건), `[×]` 후 합계 재계산, 제외 건 보기·되살리기, 이전·다음 달(11월 160,000), 월 선택(2025-06 이관 건 사유), 모바일 매출 레이아웃, 콘솔 에러 0.
 - **스크린샷**(모의 데이터): `previews/2026-12-06-verify-alert-queue/` — `01` 대시보드 카드, `02` 검토 대기 패널·목록, `03` 목록 승인 후, `04` 상세 서류 사진, `05` 전부 승인 후, `06` 모바일 대시보드, `07` 모바일 검토 대기, `08` 월 매출, `09` 제외 건 포함·되살리기, `10` 11월, `11` 모바일 월 매출.
 - **라이브 관리자 로그인은 이번에도 검증 못 함**(비밀번호 거부). 관리자 화면은 모의 데이터로만 캡처했고, DB 쪽은 위 트랜잭션 검증으로 확인했습니다.
+
+## 46) 공개 화면에서 레슨 총 건수·진행/매칭 현황 숫자 전부 숨김 (2026-12-11, v=20261211b)
+제이(@jei338) 님 피클 요청 — 공개 화면에 보이던 **레슨 총 건수와 진행·매칭 현황 숫자를 모두 감췄습니다.** 홈 히어로의 ‘새로 들어온 레슨 N건’ 카드, `#/lessons` 상단 3칸 집계(접수된 레슨·매칭 완료·선생님 지원 받은 레슨), 목록 위 `전체 레슨 N건 · 최신 등록순` 문구가 대상입니다. 선생님 인원수·레슨 지역(17개 시·도)·연혁(12년째) 표기는 그대로입니다.
+
+### 1) 홈(`#/home`) — 건수 카드 제거 (`app.js` · `style.css`)
+- 히어로 오른쪽 `div.hero-visual > div.match-card.match-side`(‘새로 들어온 레슨’ · `#home-lesson-big` · 막대그래프)를 삭제했습니다. 문구·버튼은 그대로이고 `새로 들어온 레슨 보러가기 →` 링크도 유지합니다.
+- 카드가 빠져 히어로가 왼쪽으로 쏠리지 않게 `.hero-grid`를 **한 열(760px) 가운데 정렬**로 바꿨습니다(`text-align:center`, `.hero-lead` 좌우 `auto`·`text-wrap:balance`, `.hero-cta`·`.hero-meta` 가운데 정렬). 980px 이하에서는 폭을 그대로 쓰고, 720px 이하 기존 배치(버튼 2개 나란히·`.hero-meta` 3번째 칩 숨김)는 그대로입니다.
+- `initHome()`의 레슨 목록 조회에서 `count: true`와 `setText('home-lesson-big' …)`·`setText('home-stat-lessons' …)`를 없앴습니다(쓰지 않게 된 `setText()` 함수도 삭제).
+- CSS에서 쓰지 않게 된 `.hero-visual`·`.match-card`·`.match-side`·`.bars` 규칙과 980/720px 미디어쿼리 대응, `data.js`의 `stats.lessons`(770) 값을 지웠습니다(주석으로 복원 지점 표시).
+
+### 2) `#/lessons` — 3칸 집계·건수 문구 제거 (`app.js` · `style.css`)
+- 상단 `div.stat-strip.lesson-stats#lesson-stats`(`#lesson-stat-all` 접수된 레슨 · `#lesson-stat-done` 매칭 완료 · `#lesson-stat-support` 선생님 지원 받은 레슨)를 삭제하고, `loadLessonStats()` 함수와 `initLessons()`의 호출을 없앴습니다(`public_lessons_view` count 요청 3건도 함께 사라짐).
+- `paintLessonList()`가 `#lesson-count`에 쓰던 `조건에 맞는 레슨 N건 · 전체 N건` / `전체 레슨 N건 · 최신 등록순` 문구를 삭제했습니다. 건수 대신 **정렬 셀렉트와 `[레슨 신청하기]` 버튼을 상태 필터와 같은 도구줄 오른쪽(`.lesson-tool-end`)에 묶어** 빈 줄이 생기지 않게 했습니다(PC는 같은 줄 오른쪽, 모바일은 필터 줄 아래 오른쪽). `lessonLive.allTotal` 추적도 삭제.
+- 상태 필터(`전체/진행 중/매칭완료`)·정렬·페이지 이동은 그대로 동작합니다. 페이지 번호는 남아 있지만 건수 텍스트는 없습니다.
+
+### 3) 공개 화면 전수 점검 (`app.js`·`data.js`·`api.js`·`index.html`)
+- `#/home`·`#/lessons`·`#/lesson/:id`·`#/teachers`·`#/fees`·`#/areas`·`#/guide/teacher`·`#/guide/student`·`#/process`·`#/about`·`#/promise`·`#/notices`·`#/qna`·`#/reviews`·`#/faq`·`#/contact`·`#/instruments`·`#/musicchef`·`#/governor`·`#/terms`·`#/sitemap`·`#/request`·`#/teacher-register`에서 `\d[\d,]*\s*건` 형태의 표기와 `#lesson-stats`·`#home-lesson-big` 잔존이 **0건**임을 확인했습니다.
+- 남겨 둔 숫자: `#/areas`의 `17개 시·도 방문`·`1:1`·`15분`·`0원` 카드, 홈 배지 `12년째`, 레슨비 표·계산기의 금액. 모두 레슨 건수·진행/매칭 현황이 아니라 지역·연혁·요금 표기입니다.
+- **개별 레슨 화면의 `지원 N명`**(목록 행 배지·`#/lesson/:id`의 `선생님 지원 N명`·`#lesson-support-count`)은 그 레슨 한 건의 지원자 수라 그대로 두었습니다(전체 누적·진행/매칭 건수 아님).
+- `#/admin` 관리자 통계(방문자·레슨 목록 건수·월 매출 등)는 요청대로 유지합니다.
+
+### 4) 검증 (실DB 쓰기 0 · 알림 메일 0 · 외부 요청 0)
+- **신규** `_test/count-hide-local-20261211.py` — 로컬 HTTP 서버 + Playwright(1280·390) + Supabase GET만 허용·쓰기 차단 **85/85 통과**: 홈에 `.hero-visual`·`#home-lesson-big` 없음, 히어로에 ‘건’ 없음, 히어로 블록 좌우 여백 균형, `#lesson-stats`·`#lesson-count`·`#lesson-total*` 없음, 화면 내 `N건` 0, 상태 필터·정렬·지역 필터 후에도 `N건` 0, `[레슨 신청하기]` 버튼 유지, 레슨 상세 `N건` 0, 라우트 22개 전수 `N건`·통계 카드 0, 가로 넘침 0, 콘솔 오류 0. Supabase 쓰기 요청 0건.
+- **회귀**: `_test/footer-admin-detail-20261211.py` **231/231**(홈 히어로 항목 9개를 이번 사양—카드 없음·한 열 가운데 정렬·건수 없음—으로 바꿔 재검증), `_test/admin-back-local-20261209.py` **47/47**, `_test/tr-birth-local-20261210.py` **28/28**, `_test/extra-instruments-20261210.py` **37/37**.
+- 폭 1440·1024·768·390·360px 홈·`#/lessons` 가로 넘침 0, 홈 히어로 한 열 유지: `_test/count-hide-widths-20261211.py` **15/15**.
+- **스크린샷**: `previews/2026-12-11-hide-lesson-count/` — `home-pc`·`home-mo`·`home-1024`·`home-360`(히어로), `lessons-pc`·`lessons-mo`(도구줄·목록), `lessons-filtered-*`, `lesson-detail-*`.
+
+### 5) 배포
+- `index.html` 캐시 버스팅 6곳 `?v=20261211a` → **`?v=20261211b`**.
+- `diverjenna0216/lessonnara`(`main`·`gh-pages`, `CNAME` = `lessonnara.com` 유지)와 `diverjenna0216/jenna-office`의 `lessonnara/`(`main`·`gh-pages`) 네 곳 동기화.
+- 되돌리기: `app.js`·`data.js`·`style.css`·`index.html` 네 파일만 직전 커밋으로 되돌리면 됩니다(DB 변경 없음).
 
 ## 45) 하단 푸터 3단 링크 메뉴 정리 · 관리자 선생님 상세 전용 화면 · 홈 히어로/선생님 섹션 정리 (2026-12-11, v=20261211a)
 제이(@jei338) 님 피클 요청 3건을 함께 반영했습니다. ① 하단 푸터의 3단 링크 메뉴(레슨안내·레슨신청·고객지원)를 없애 브랜드 블록만 남기고, ② `#/admin` > 선생님 관리에서 선생님을 열면 목록을 숨긴 **상세 전용 화면**으로 보여 주며, ③ 홈(`#/home`) 히어로의 ‘레슨 신청서’ 예시 카드·‘무료 방문상담 신청 가능’ 배지와 선생님 섹션의 큰 제목(h2)을 감췄습니다. 공개 데이터·DB·RPC는 바뀐 것이 없습니다.
