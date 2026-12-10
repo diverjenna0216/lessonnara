@@ -1009,7 +1009,7 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-row-5{grid-template-columns:1fr 1.05fr 1.4fr .8fr .7fr}
 .adm-row-6{grid-template-columns:1fr .95fr 1.5fr 1.35fr 1.05fr .8fr}
 .adm-row-teacher{grid-template-columns:1fr .92fr 1.4fr 1.25fr 1fr .78fr .78fr}
-.adm-doccell{justify-content:flex-end}
+.adm-doccell{justify-content:flex-end;gap:6px;flex-wrap:wrap}
 .adm-approve{height:34px;min-height:34px;padding:0 10px;font-size:12px;font-weight:800;border-radius:9px;white-space:nowrap}
 .adm-docq{margin:0 0 12px;padding:13px 16px;border:1px solid var(--line-2);border-radius:14px;background:var(--bg)}
 .adm-docq-head{display:flex;flex-wrap:wrap;gap:7px 10px;align-items:center;margin-bottom:6px}
@@ -1107,6 +1107,14 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-web{background:#ede9fe;color:#5b3bc4}
 .adm-ref{background:#fdeaf5;color:#a1166b}
 .adm-new{background:#ede9fe;color:#4c1d95;box-shadow:0 0 0 1px #c4b5fd inset}
+/* 프로필 현행화 배지 (2026-12-10) — 이름 옆 ‘현행화 12.10’ */
+.adm-prof{background:#e8eefc;color:#1e3a8a;box-shadow:0 0 0 1px #c7d5f7 inset;font-variant-numeric:tabular-nums}
+/* 구 홈페이지 학력·경력 서류 표시 — Step 2 인증 서류(‘서류 검토’)와 헷갈리지 않게 점선 테두리 */
+.adm-legacy-doc{cursor:pointer;font-family:inherit;line-height:1.35;background:#f6f7fb;color:#475569;border:1px dashed #94a3b8;transition:background .15s ease,color .15s ease,box-shadow .15s ease}
+.adm-legacy-doc:hover{background:#eef1f8;color:#334155;box-shadow:0 0 0 2px rgba(100,116,139,.18)}
+.adm-legacy-doc:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(91,59,196,.35)}
+/* [구서류] 배지로 상세를 열었을 때 그 서류 블록을 잠깐 표시 */
+.adm-flash{box-shadow:0 0 0 3px rgba(91,59,196,.22);border-radius:14px;transition:box-shadow .25s ease}
 /* 월 매출 표 안 정산 상태 토글 (2026-12-06) */
 .adm-settle-toggle{cursor:pointer;font-family:inherit;line-height:1.4;border:1px solid transparent;transition:box-shadow .15s ease,transform .15s ease}
 .adm-settle-toggle:hover{box-shadow:0 0 0 2px rgba(88,68,168,.28);transform:translateY(-1px)}
