@@ -1657,6 +1657,21 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .apply-verify-hint .ic svg{width:13px;height:13px}
 .apply-verify-hint p{font-size:12.5px;color:var(--ink-2);line-height:1.65}
 .apply-verify-hint b{color:var(--violet-800)}
+/* 레슨 지원 선생님 로그인 (이름 + 휴대폰) — 2026-12-11 */
+.apply-login-head{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.apply-login-head .pill{align-self:flex-start}
+.apply-login-head p{font-size:13px;color:var(--muted);line-height:1.65}
+.apply-user{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:var(--violet-50);border:1px solid #e3d8ff;border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.apply-user .ic{flex:none;width:24px;height:24px;border-radius:8px;background:#fff;border:1px solid #e3d8ff;color:var(--violet-600);display:grid;place-items:center}
+.apply-user .ic svg{width:14px;height:14px}
+.apply-user span:not(.ic):not(.pill){font-size:13px;color:var(--ink-2)}
+.apply-user b{color:var(--ink);font-weight:800}
+.apply-user .btn{margin-left:auto}
+.login-alt{margin-top:14px;font-size:12.5px;color:var(--muted);line-height:1.8;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.login-alt a{color:var(--violet-700);font-weight:700;text-decoration:underline}
+.login-alt .dot{color:var(--line-3,#cfc9de)}
+@media (max-width:640px){.login-alt .dot{display:none}}
+.link-btn{background:none;border:0;padding:0;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--violet-700);text-decoration:underline;cursor:pointer}
 /* 응답 링크(토큰 화면) 넛지 */
 .verify-nudge.tk-nudge{margin:0 0 14px;padding:18px 18px 16px;border-radius:16px}
 .verify-nudge.tk-nudge h3{font-size:16.5px;margin-top:8px}
