@@ -572,7 +572,9 @@
 
     /* 2026-12-11 제이(@jei338) 님 피클 요청 — 홈 하단 보라색 배너에 레슨 신청 5단계 중 1단계를 그대로 배치.
        [다음]을 누르면 1단계 입력값(이름·성별·출생연도)을 이어받아 #/request 2단계(연락처·주소)로 넘어간다.
-       [선생님 등록]·[카톡 상담]은 배너 안에 그대로 유지. 배치: style.css 의 .cta-banner / .cta-fields / .cta-btns */
+       2026-12-11 (2차) — 보라색 배너 안에는 신청 1단계(이름·성별·출생연도·[다음])만 남기고,
+       [선생님 등록]·[카톡 상담]은 배너 아래 별도 카드(.cta-split)로 분리했다.
+       배치: style.css 의 .cta-banner / .cta-fields / .cta-btns / .cta-split */
     const cta =
       '<section class="cta-band" style="padding:0 0 76px"><div class="container">' +
         '<div class="cta-banner">' +
@@ -595,11 +597,21 @@
             '</div>' +
             '<div class="cta-btns">' +
               '<button class="btn btn-lg cta-btn-primary cta-next" type="submit">다음 →</button>' +
-              '<a class="btn btn-lg cta-btn-teacher" href="#/teacher-register">선생님 등록</a>' +
-              '<button class="btn btn-lg cta-btn-kakao" type="button" data-action="kakao">카톡 상담</button>' +
             '</div>' +
             '<p class="cta-note">입력한 내용은 신청서 2단계로 그대로 이어지고, 사이트에는 공개되지 않습니다.</p>' +
           '</form>' +
+        '</div>' +
+        '<div class="cta-split">' +
+          '<div class="cta-split-item">' +
+            '<span class="cta-split-icon">' + ICON.users + '</span>' +
+            '<div class="cta-split-text"><h3>음악 선생님이신가요?</h3><p>1분 간편 등록으로 우리 동네 학생과 연결해 드립니다.</p></div>' +
+            '<a class="btn btn-soft cta-split-btn" href="#/teacher-register">선생님 등록' + ICON.arrow + '</a>' +
+          '</div>' +
+          '<div class="cta-split-item">' +
+            '<span class="cta-split-icon">' + ICON.chat + '</span>' +
+            '<div class="cta-split-text"><h3>궁금한 점이 있으신가요?</h3><p>카카오톡 채널에서 매니저가 바로 답해 드립니다.</p></div>' +
+            '<button class="btn btn-ghost cta-split-btn" type="button" data-action="kakao">카톡 상담</button>' +
+          '</div>' +
         '</div>' +
       '</div></section>';
 
