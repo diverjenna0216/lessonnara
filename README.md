@@ -486,6 +486,7 @@ lessonnara-renewal/
   - 2단계 우편번호 모달 → 3/3, 3단계 라벨 6개·희망사항 `required` 없음, `[← 이전]` 왕복 값 유지, 동의 없이 제출 차단(RPC 0회) → **희망사항 비운 채 제출 성공**(payload 제거 항목 null/false), `[다시 쓰기]` 초기화, `#/request` 1/3→2/3 요약.
   - `#/notices` 5건/2페이지·페이지 버튼·중복 없음, 상단·전체 메뉴·사이트맵·사이드 메뉴에서 3개 게시판 없음, 해시 직접 접근 → `#/home`.
   - `#/admin` 신규(NULL) 상세 + 기존 풀 데이터 상세 모두 `undefined`/`null` 없음·값 유지.
+  - 공개 화면도 함께 확인: `#/lessons` 목록의 3단계 신청 1건은 `학년 미기재`, `#/lesson/:id` 상세의 빈 항목은 `협의`로 표시되고 `undefined`/`null` 문자열이 없습니다.
   - 가로 넘침 0, 콘솔 오류 0, Supabase 기타 쓰기 0.
 - **회귀**: `cta-split-local-20261211.py` **50/50**(1단계 연락처 필수·2/3 로 갱신), `trust-cards-local-20261211.py` **218/218**(레슨 링크 제거로 갱신), `count-hide-local-20261211.py` **85/85**(같은 항목 갱신).
   - `_test/home-inline-5steps-20261211.py`·`_test/request-5steps-local-20261211.py`·`_test/_widths-inline-5steps-20261211.py` 는 5단계 시절 사양이라 **이번 버전에서 대체**(새 테스트가 같은 항목을 3단계로 검증).
@@ -493,8 +494,9 @@ lessonnara-renewal/
 
 ### 6) 배포
 - `index.html` 캐시 버스팅 6곳 `?v=20261211g` → **`?v=20261211h`**.
-- 네 곳(`diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `lessonnara/` `main`·`gh-pages`) 동기화, `CNAME` = `lessonnara.com` 유지.
-- 되돌리기: `app.js`·`style.css`·`index.html` + `db/migrations/ln_request_3steps_20261211_rollback.sql`.
+- 네 곳 동기화: `diverjenna0216/lessonnara` `main` `f312275` · `gh-pages` `5c1fab1`(`CNAME` = `lessonnara.com` 유지 확인), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `bd4d83c` · `gh-pages` `088cc83`.
+- **라이브 읽기 전용 스모크** `_test/request-3steps-live-readonly-20261211h.py` **53/53** — `https://lessonnara.com/`·`https://diverjenna0216.github.io/jenna-office/lessonnara/` 두 곳 × PC/모바일: `?v=20261211h` 자산 6개, 배너 4칸·아이브로우 `3단계`, 홈 공지 섹션 없음, 히어로 레슨 링크 없음, `[다음]` → `#/home` 유지·인라인 2/3·요약 4값·카카오 안내, `#/notices` 5건+`[‹ 1 2 ›]`, `#/qna` → `#/home`, 콘솔 오류 0, **Supabase 쓰기 0건**(접수는 하지 않음). 결과 `previews/2026-12-11-request-3steps/results-live.json`, 스크린샷 `live-*`.
+- 되돌리기: `app.js`·`style.css`·`index.html` + `db/migrations/ln_request_3steps_20261211_rollback.sql`(RPC 원복).
 
 ## 51) 홈 보라 배너 안에서 레슨 신청 5단계 인라인 전환 — 페이지 이동·해시 변경·스크롤 점프 없이 (2026-12-11, v=20261211g)
 제이(@jei338) 님 피클 요청 — 홈(`#/home`) 하단 보라색 `.cta-banner`에서 1단계(이름·성별·출생연도)를 넣고 `[다음 →]`을 누르면 **그 배너 자리 안에서** 2단계 → 3단계 → 4단계 → 5단계 → 접수 완료 → `[다시 쓰기]`까지 이어집니다. 예전처럼 `#/request`로 넘어가 화면이 맨 위로 튀지 않고, URL 해시도 `#/home` 그대로입니다. `#/request` 메뉴로 직접 들어가면 기존 5단계 폼이 그대로 동작합니다. DB·알림 스키마 변경 없음(같은 `ln_submit_lesson_request`).
