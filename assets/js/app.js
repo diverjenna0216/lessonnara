@@ -450,15 +450,16 @@
           '<div>' +
             '<span class="hero-badge"><span class="dot">' + ICON.spark + '</span>' + (new Date().getFullYear() - D.stats.since) + '년째 전국 방문레슨 매칭</span>' +
             '<h1>우리 집에서 만나는<br><em>음악 선생님</em></h1>' +
-            '<p class="hero-lead">피아노부터 국악까지, 전국 어디나 선생님이 찾아갑니다. 레슨 정보를 남겨주시면 매니저가 가장 잘 맞는 선생님을 연결해 드려요. <b>학부모 수수료 0원</b>, 무료 방문상담 15분.</p>' +
+            /* 2026-12-11 제이(@jei338) 요청 — 히어로 문구를 ‘전담 매니저 직접 배정 + 15분 무료 방문상담 후 결정’ 중심으로 보완. */
+            '<p class="hero-lead">피아노부터 국악까지, 전국 어디나 전공 선생님이 찾아갑니다. 신청 후 <b>전담 매니저가 성향·목표에 맞는 선생님을 직접 배정</b>해 드리고, <b>15분 무료 방문상담 후 만족하실 때</b> 수업을 시작합니다.</p>' +
             '<div class="hero-cta">' +
               '<a class="btn btn-primary btn-lg" href="#/request">' + ICON.note + '레슨 신청하기</a>' +
               '<a class="btn btn-ghost btn-lg" href="#/teacher-register">' + ICON.user + '선생님 등록</a>' +
             '</div>' +
             '<div class="hero-meta">' +
-              '<span>' + ICON.checkCircle + '무료 방문상담 15분</span>' +
+              '<span>' + ICON.checkCircle + '전담 매니저 책임 배정</span>' +
+              '<span>' + ICON.checkCircle + '방문상담 후 만족 시 결정</span>' +
               '<span>' + ICON.checkCircle + '학부모 수수료 0원</span>' +
-              '<span>' + ICON.checkCircle + '전국 ' + D.stats.regions + '개 시도 방문</span>' +
             '</div>' +
             '<a href="#/lessons" style="display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-size:13.5px;font-weight:700;color:var(--violet-700)">새로 들어온 레슨 보러가기 ' + ICON.arrow + '</a>' +
           '</div>' +
@@ -484,6 +485,32 @@
           '<span class="quick-icon" style="background:var(--mint-100);color:var(--mint-600)">' + ICON.map + '</span>' +
           '<span class="quick-body"><span class="quick-title">레슨가능지역</span><span class="quick-sub">전국 어디나 방문 레슨</span></span>' +
           '<span class="quick-arrow">' + ICON.chevron + '</span>' +
+        '</a>' +
+      '</div></div>';
+
+    /* 2026-12-11 제이(@jei338) 요청 — 히어로 아래 3단 신뢰 카드.
+       quick 카드와 같은 폭·간격으로 붙여 PC 3열 / 모바일 1열로 보여 준다.
+       인원수·건수 같은 숫자는 넣지 않는다(공개 화면 숫자 비노출 원칙).
+       카드 1은 선생님 목록(#/teachers), 카드 2는 레슨비(#/fees), 카드 3은 레슨 신청(#/request)으로 연결. */
+    const trust =
+      '<div class="container trust-wrap"><div class="trust-grid">' +
+        '<a class="trust-card" href="#/teachers">' +
+          '<span class="trust-icon" style="background:var(--violet-100);color:var(--violet-700)">' + ICON.badge + '</span>' +
+          '<span class="trust-title">선생님이 다릅니다</span>' +
+          '<span class="trust-text">음악 전공 확인을 거친 선생님을 전담 매니저가 성향·지역에 맞게 직접 배정합니다.</span>' +
+          '<span class="trust-more">선생님 보기' + ICON.arrow + '</span>' +
+        '</a>' +
+        '<a class="trust-card" href="#/fees">' +
+          '<span class="trust-icon" style="background:var(--mint-100);color:var(--mint-600)">' + ICON.piano + '</span>' +
+          '<span class="trust-title">원하는 악기 모두</span>' +
+          '<span class="trust-text">피아노·바이올린·성악부터 칼림바·국악까지, 유아·초등·성인 취미·입시 맞춤 레슨</span>' +
+          '<span class="trust-more">레슨비 보기' + ICON.arrow + '</span>' +
+        '</a>' +
+        '<a class="trust-card" href="#/request">' +
+          '<span class="trust-icon" style="background:var(--coral-100);color:var(--coral-600)">' + ICON.clock + '</span>' +
+          '<span class="trust-title">부담 없는 15분 무료 방문상담</span>' +
+          '<span class="trust-text">집으로 선생님이 직접 방문해 무료 상담 후, 만족하실 때만 레슨이 시작됩니다.</span>' +
+          '<span class="trust-more">레슨 신청하기' + ICON.arrow + '</span>' +
         '</a>' +
       '</div></div>';
 
@@ -560,7 +587,7 @@
         '</div>' +
       '</div></section>';
 
-    return { title: '레슨나라 — 전국 음악 방문레슨 매칭', html: hero + eventBanner() + quick + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
+    return { title: '레슨나라 — 전국 음악 방문레슨 매칭', html: hero + eventBanner() + quick + trust + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
   }
 
   /* 공개 화면은 성별 구분 없이 전체 선생님을 하나의 목록으로 보여 줍니다. */
