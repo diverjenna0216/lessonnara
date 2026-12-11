@@ -479,12 +479,12 @@ lessonnara-renewal/
   - 가로 넘침 0, 콘솔 오류 0(차단된 카카오 CDN 로드 실패 제외), Supabase 기타 쓰기 0.
 - **폭 점검** `_test/_widths-inline-5steps-20261211.py`(읽기 전용): 1680·1440·1280·1024·900·820·768·430·390·360px에서 1단계·2단계·5단계 모두 가로 넘침 0, 카드가 배너 안에 들어옴.
 - **회귀**: `_test/request-5steps-local-20261211.py` **110/110**(홈→`#/request` 이동 항목을 인라인 전환으로 갱신), `_test/cta-split-local-20261211.py` **50/50**, `_test/trust-cards-local-20261211.py` **218/218**, `_test/count-hide-local-20261211.py` **85/85**.
-- **라이브 읽기 전용** `_test/home-inline-live-readonly-20261211.py`: 두 배포처 모두 `?v=20261211g` 자산 6개·배너 1단계·`[다음]` 후 해시 `#/home`·인라인 2/5·1단계 요약·가로 넘침 0·콘솔 오류 0, **Supabase 쓰기 0건**(접수는 하지 않음). 결과 `__LIVE_RESULT__`.
+- **라이브 읽기 전용** `_test/home-inline-live-readonly-20261211.py`: 두 배포처 모두 `?v=20261211g` 자산 6개·배너 1단계·`[다음]` 후 해시 `#/home`·인라인 2/5·1단계 요약·가로 넘침 0·콘솔 오류 0, **Supabase 쓰기 0건**(접수는 하지 않음). 결과 `29/29`(두 배포처 × PC/모바일).
 - **결과 파일**: `previews/2026-12-11-home-inline-5steps/results.json`·`results-live.json`, 스크린샷 `pc/mo-01-banner-step1`·`02-inline-step2`·`03-inline-step2-filled`·`04-inline-step4`·`05-inline-step5`·`06-inline-done`·`07-request-page-step2`, 라이브 `live-lessonnara.com-pc/mo-banner`·`live-lessonnara.com-pc/mo-inline2`·`live-gh-jenna-office-*`, 제이 님 피클 전달용 JPEG `jpeg/` 폴더(폭 1200px 이하).
 
 ### 4) 배포
 - `index.html` 캐시 버스팅 6곳 `?v=20261211f` → **`?v=20261211g`**.
-- `diverjenna0216/lessonnara`(`main` `__MAIN_SHA__`·`gh-pages` `__GH_SHA__`, `CNAME` = `lessonnara.com` 유지)와 `diverjenna0216/jenna-office` 의 `lessonnara/`(`main` `__JO_MAIN_SHA__`·`gh-pages` `__JO_GH_SHA__`) 네 곳 동기화.
+- `diverjenna0216/lessonnara`(`main` `a85b317`·`gh-pages` `966b60a`, `CNAME` = `lessonnara.com` 유지)와 `diverjenna0216/jenna-office` 의 `lessonnara/`(`main` `a9179ba`·`gh-pages` `7900070`) 네 곳 동기화.
 - 되돌리기: `app.js`·`style.css`·`index.html` 세 파일만 직전 커밋으로 되돌리면 됩니다(DB 변경 없음).
 
 ## 50) 홈 하단 CTA 배너 분리 — 1단계 신청만 배너에, 선생님 등록·카톡 상담은 아래 별도 카드로 (2026-12-11, v=20261211f)
