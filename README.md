@@ -42,7 +42,7 @@ lessonnara-renewal/
 | 등록/신청 | `submit_lesson_request(...)`, `register_teacher(...)` — SECURITY DEFINER, anon은 EXECUTE만 |
 | 코드→라벨 | `work/lessonnara-db-export/CODE_LABEL_MAP.md` |
 | 보안 | 원본 테이블(t_member, t_bbs_type_formail 등)은 anon 접근 전면 차단(401). 상세주소·연락처·카카오ID·본문은 공개 뷰에서 제외 |
-| 캐시 버스팅 | `?v=20261211c` |
+| 캐시 버스팅 | `?v=20261211d` |
 
 ## 페이지 (해시 라우트)
 
@@ -447,6 +447,39 @@ lessonnara-renewal/
 - **UI 검증**(`_test/verify-alert-ui-20261206.py`, 로컬 Chromium 모의 REST/RPC/Storage, DB 쓰기 0) **83/83**: 서류 카드·필터·패널·목록 원클릭 승인(카드/목록/패널 동시 갱신), 상세 사진·승인, 모바일 390px 레이아웃, 월 매출 카드 4종(440,000/190,000/1건/1건), `[×]` 후 합계 재계산, 제외 건 보기·되살리기, 이전·다음 달(11월 160,000), 월 선택(2025-06 이관 건 사유), 모바일 매출 레이아웃, 콘솔 에러 0.
 - **스크린샷**(모의 데이터): `previews/2026-12-06-verify-alert-queue/` — `01` 대시보드 카드, `02` 검토 대기 패널·목록, `03` 목록 승인 후, `04` 상세 서류 사진, `05` 전부 승인 후, `06` 모바일 대시보드, `07` 모바일 검토 대기, `08` 월 매출, `09` 제외 건 포함·되살리기, `10` 11월, `11` 모바일 월 매출.
 - **라이브 관리자 로그인은 이번에도 검증 못 함**(비밀번호 거부). 관리자 화면은 모의 데이터로만 캡처했고, DB 쪽은 위 트랜잭션 검증으로 확인했습니다.
+
+## 48) 홈 3단 신뢰 카드 1·2번 링크 제거(일반 카드로 변경) — 3번만 레슨 신청 링크 (2026-12-11, v=20261211d)
+제이(@jei338) 님 피클 요청 — 홈(`#/home`) 3단 신뢰 카드에서 **1번(선생님이 다릅니다)·2번(원하는 악기 모두) 카드의 링크를 없애** 일반 카드로 만들고, **3번(부담 없는 15분 무료 방문상담) 카드만** `#/request` 링크로 남겼습니다. 카드 문구·아이콘·배치·순서는 그대로입니다.
+
+### 1) 화면 (`app.js` `trust`)
+- 1·2번: `<a class="trust-card" href="#/teachers">`·`<a class="trust-card" href="#/fees">` → **`<div class="trust-card">`** 로 바꾸고, 하단 `더보기` 링크(`선생님 보기 →`·`레슨비 보기 →`)를 지웠습니다.
+- 3번: `<a class="trust-card" href="#/request">` 와 하단 `레슨 신청하기 →` 를 **그대로 유지**했습니다.
+- 카드별 구성은 아래와 같습니다.
+  | 카드 | 제목 | 태그 | 링크 | 하단 링크 문구 |
+  | --- | --- | --- | --- | --- |
+  | 1 | 선생님이 다릅니다 | `div` | 없음 | 없음 |
+  | 2 | 원하는 악기 모두 | `div` | 없음 | 없음 |
+  | 3 | 부담 없는 15분 무료 방문상담 | `a` | `#/request` | 레슨 신청하기 → |
+
+### 2) 클릭·hover 반응 (`style.css`)
+- 누를 수 없는 카드에 hover 이동·테두리 강조가 뜨지 않도록 hover 규칙을 **`a.trust-card:hover`** 로 좁혔습니다(기존 `.trust-card:hover`). 일반 카드는 `cursor: default` 로 두어 손가락/화살표가 손가락 모양으로 바뀌지 않습니다.
+- 3번 카드에는 `a.trust-card{cursor:pointer;transition:…}` 와 같은 hover(떠오름 `translateY(-3px)`·테두리 보라 강조·그림자)를 유지하고, 키보드용 `a.trust-card:focus-visible` 테두리도 넣었습니다.
+- 정렬: `.trust-grid{align-items:stretch}` + `.trust-card{height:100%}` 로 세 카드 높이를 맞추고, 하단 링크는 `.trust-more{margin-top:auto;padding-top:12px}` 로 **카드 맨 아래에 붙였습니다**(720px 이하에서는 `padding-top:10px`). 카드 1·2는 내용이 위에서부터 채워지고 남는 공간이 아래로 가므로 PC에서도 제목·본문 줄이 나란히 맞습니다.
+
+### 3) 검증 (실DB 쓰기 0 · 외부 요청 0 · 알림 메일 0)
+- **갱신** `_test/trust-cards-local-20261211.py` (로컬 HTTP + Playwright, Supabase GET만 허용·쓰기 차단, 외부 호스트 차단) **218/218 통과**. 이번 사양으로 바꾼 항목:
+  - 카드1·2 태그 `div`·`href` 없음·`.trust-more` 0개·커서 `pointer` 아님·기본 `transform: none`, 카드3 태그 `a`·`href=#/request`·하단 문구 `레슨 신청하기`·커서 `pointer`.
+  - `선생님 보기`·`레슨비 보기` 문구를 가진 카드/링크 0개.
+  - hover: 카드1·2는 hover 전후 `transform`·`border-top-color`·`box-shadow` **완전 동일**, 카드3은 `matrix(…,-3)`·테두리 색 변화.
+  - 클릭: 카드1·2 클릭 후 해시가 `#/home` 그대로(화면 이동 없음), 카드3 클릭 → `#/request`.
+  - 레이아웃: PC 3열·같은 줄·겹침 없음·**세 카드 높이 동일**·카드3 링크 하단 여백 15~26px, 모바일 1열·세로 배치·화면 폭 안. 폭 1440·1280·1024·860·768·430·390·360px 가로 넘침 0, 공개 22개 라우트 `N건`·`N명` 0, 콘솔 오류 0.
+- **회귀**: `_test/footer-admin-detail-20261211.py` 231/231, `_test/count-hide-local-20261211.py` 85/85, `_test/count-hide-widths-20261211.py` 15/15, `_test/admin-back-local-20261209.py` 47/47, `_test/tr-birth-local-20261210.py` 28/28, `_test/extra-instruments-20261210.py` 37/37.
+- **스크린샷**: `previews/2026-12-11-trust-cards-v2/` — `trust-pc`·`trust-mo`(카드 묶음), `hero-pc`·`hero-mo`, `home-pc`·`home-mo`, `home-1440px`·`home-1024px`·`home-768px`·`home-390px`·`home-360px`, `hover-card1~3-pc/mo`, `card1-click`·`card2-click`(이동 없음)·`card3-target`(레슨 신청 화면).
+
+### 4) 배포
+- `index.html` 캐시 버스팅 6곳 `?v=20261211c` → **`?v=20261211d`**.
+- `diverjenna0216/lessonnara`(`main`·`gh-pages`, `CNAME` = `lessonnara.com` 유지)와 `diverjenna0216/jenna-office`의 `lessonnara/`(`main`·`gh-pages`) 네 곳 동기화.
+- 되돌리기: `app.js`·`style.css`·`index.html` 세 파일만 직전 커밋(`902bc7b`)으로 되돌리면 됩니다(DB 변경 없음).
 
 ## 47) 홈 히어로 문구 보완 · 히어로 아래 3단 신뢰 카드 추가 (2026-12-11, v=20261211c)
 제이(@jei338) 님 피클 요청 — 홈(`#/home`) 첫 화면의 히어로 문구를 **‘전담 매니저 직접 배정 → 15분 무료 방문상담 후 결정’** 흐름으로 다듬고, 히어로 아래(빠른 메뉴 3개 카드 바로 아래)에 **인원수·건수 숫자가 없는 3단 신뢰 카드**를 넣었습니다. ‘왜 레슨나라인가요’ 통계 스트립을 감춘 상태와 공개 화면 숫자 비노출 원칙은 그대로입니다.
