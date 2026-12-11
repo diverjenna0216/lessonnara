@@ -491,21 +491,20 @@
     /* 2026-12-11 제이(@jei338) 요청 — 히어로 아래 3단 신뢰 카드.
        quick 카드와 같은 폭·간격으로 붙여 PC 3열 / 모바일 1열로 보여 준다.
        인원수·건수 같은 숫자는 넣지 않는다(공개 화면 숫자 비노출 원칙).
-       카드 1은 선생님 목록(#/teachers), 카드 2는 레슨비(#/fees), 카드 3은 레슨 신청(#/request)으로 연결. */
+       2026-12-11 2차 요청 — 카드 1·2는 누를 곳이 없는 일반 카드(<div>)로 바꾸고 하단 링크 문구를 없앴다.
+       카드 3(레슨 신청, #/request)만 링크로 남긴다. */
     const trust =
       '<div class="container trust-wrap"><div class="trust-grid">' +
-        '<a class="trust-card" href="#/teachers">' +
+        '<div class="trust-card">' +
           '<span class="trust-icon" style="background:var(--violet-100);color:var(--violet-700)">' + ICON.badge + '</span>' +
           '<span class="trust-title">선생님이 다릅니다</span>' +
           '<span class="trust-text">음악 전공 확인을 거친 선생님을 전담 매니저가 성향·지역에 맞게 직접 배정합니다.</span>' +
-          '<span class="trust-more">선생님 보기' + ICON.arrow + '</span>' +
-        '</a>' +
-        '<a class="trust-card" href="#/fees">' +
+        '</div>' +
+        '<div class="trust-card">' +
           '<span class="trust-icon" style="background:var(--mint-100);color:var(--mint-600)">' + ICON.piano + '</span>' +
           '<span class="trust-title">원하는 악기 모두</span>' +
           '<span class="trust-text">피아노·바이올린·성악부터 칼림바·국악까지, 유아·초등·성인 취미·입시 맞춤 레슨</span>' +
-          '<span class="trust-more">레슨비 보기' + ICON.arrow + '</span>' +
-        '</a>' +
+        '</div>' +
         '<a class="trust-card" href="#/request">' +
           '<span class="trust-icon" style="background:var(--coral-100);color:var(--coral-600)">' + ICON.clock + '</span>' +
           '<span class="trust-title">부담 없는 15분 무료 방문상담</span>' +
