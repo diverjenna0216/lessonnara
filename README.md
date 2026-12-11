@@ -470,7 +470,7 @@ lessonnara-renewal/
 - **폭 점검** `_test/_widths-cta-split-20261211.py`(읽기만): 1680·1280·1024·900·820·768·430·360px 전부 가로 넘침 0. 900px 이하에서는 카드 두 장을 한 줄에 두면 버튼이 아래로 떨어져 어색해 한 열로 쌓습니다(`@media (max-width:900px)`).
 - **회귀**: `_test/request-5steps-local-20261211.py` **108/108**(배너 확인 항목을 분리 구조로 갱신), `_test/trust-cards-local-20261211.py` **218/218**, `_test/count-hide-local-20261211.py` **85/85**.
 - **라이브 읽기 전용 스모크** `_test/cta-split-live-readonly-20261211.py` **29/29** — `https://lessonnara.com/`·`https://diverjenna0216.github.io/jenna-office/lessonnara/` 두 곳 모두 `#/home` 이 `?v=20261211f` 자산 6개를 읽고, 배너 1단계·별도 카드 2장·가로 넘침 0·콘솔 오류 0 이며 Supabase 쓰기 0건.
-- **결과 파일**: `previews/2026-12-11-cta-split/results.json`·`results-live.json`, 스크린샷 `pc-home-cta-split`·`mo-home-cta-split`(배너+카드), `pc-cta-band`·`mo-cta-band`(배너+카드 요소 캡처), `pc-cta-split-card`·`mo-cta-split-card`, 라이브 `live-lessonnara.com-pc/mo`·`live-gh-jenna-office-pc/mo`(+`-band`), 제이 님 피클 전달용 JPEG `jpeg/` (폭 1200px 이하, 9장).
+- **결과 파일**: `previews/2026-12-11-cta-split/results.json`·`results-live.json`, 스크린샷 `pc-home-cta-split`·`mo-home-cta-split`(배너+카드), `pc-cta-band`·`mo-cta-band`(배너+카드 요소 캡처), `pc-cta-split-card`·`mo-cta-split-card`, 라이브 `live-lessonnara.com-pc/mo`·`live-gh-jenna-office-pc/mo`(+`-band`), 제이 님 피클 전달용 JPEG `jpeg/` 10장(폭 1200px 이하) — `pc-home-cta-split`·`mo-home-cta-split`·`pc-cta-band`·`mo-cta-band`·`pc-cta-split-card`·`mo-cta-split-card`·`live-lessonnara.com-pc-band`·`live-lessonnara.com-mo-band`·`live-gh-jenna-office-pc-band`·`live-gh-jenna-office-mo-band`.
 
 ### 3) 배포
 - `index.html` 캐시 버스팅 6곳 `?v=20261211e` → **`?v=20261211f`**.
