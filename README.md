@@ -1289,3 +1289,7 @@ lessonnara-renewal/
 ### 8) 송지애 테스트 레슨 신청 삭제 (2026-12-11)
 - 고아 댓글 번호 충돌을 고친 뒤, 오늘(16:02) 테스트로 등록된 `bd_idx 3198`(`bd_writer='송지애'`, `bd_reg_date='2026-12-11 16:02:41.754897'`) **1건만** 삭제했습니다. 삭제 전 행은 `db/backup-20261211i/lesson_3198_deleted.json` 에 백업했습니다.
 - 삭제 후 확인: 레슨 신청 1,522건·최대 `bd_idx` 1,654, `t_bbs_comment` 7,249건 그대로(1655번 과거 댓글 2건 포함), 다음 레슨 번호 3,198(모든 댓글 번호 3,197 보다 큼).
+
+### 9) anon 실행 권한 메모 (2026-12-11)
+- 공개 뷰 `public_teachers_view`·`public_lessons_view` 는 조회자(anon) 권한으로 `ln_mask_name` 을 평가합니다. 그래서 `ln_mask_name` 의 **`anon`·`authenticated` 실행 권한을 회수하면 공개 목록 API 가 `42501 permission denied for function ln_mask_name` (HTTP 401)** 로 실패하고, 화면은 예시 데이터로 대체됩니다.
+- 마이그레이션에 `grant execute on function public.ln_mask_name(text) to anon, authenticated;` 를 명시해 두었습니다. 이후 마스킹 함수를 고칠 때도 이 권한을 꼭 유지하세요. (적용 직후 이 권한이 빠져 약 30분간 공개 목록이 예시 데이터로 떴고, 바로 권한을 복구해 정상화했습니다.)

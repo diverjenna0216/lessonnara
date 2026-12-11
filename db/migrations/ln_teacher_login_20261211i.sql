@@ -49,7 +49,10 @@ as $function$
                      then right(btrim(p_name), 1) else '' end
          end
 $function$;
+/* 공개 뷰(public_teachers_view·public_lessons_view)가 anon 권한으로 이 함수를 평가하므로
+   실행 권한을 anon·authenticated 에게 반드시 남긴다. (회수하면 공개 목록이 401) */
 revoke all on function public.ln_mask_name(text) from public;
+grant execute on function public.ln_mask_name(text) to anon, authenticated;
 
 -- 공개 선생님 뷰 — 이름 마스킹만 새 규칙으로 (컬럼·순서·타입 동일)
 create or replace view public.public_teachers_view as
