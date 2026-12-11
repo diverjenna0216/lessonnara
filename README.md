@@ -479,6 +479,7 @@ lessonnara-renewal/
 - **게시판 3개 숨김**(`HIDDEN_PAGES = ['#/qna','#/reviews','#/musicchef']`): 상단 메뉴·모바일 전체 메뉴·사이드 메뉴·사이트맵에서 제외, `#/contact` 문의 유형에서 ‘뮤직쉐프 지원’ 삭제. 페이지 함수와 `data.js` 데이터는 **지우지 않음** — 배열에서 빼면 메뉴·사이트맵·라우트가 함께 되살아납니다. 해시 직접 접근은 `history.replaceState` 로 `#/home` 으로 돌립니다(히스토리 추가 없음). `#/admin` 영향 없음.
 - **히어로 ‘새로 들어온 레슨 보러가기’ 링크 삭제**(`.hero-meta` 아래).
 
+
 ### 5) 검증 (실DB 쓰기 0 · 메일/문자 0)
 - **DB 드라이런** `_test/db-3steps-dryrun-20261211.py --dry` — `begin … rollback` + `set_config('ln.notify','off')` 안에서: 새 3단계 payload(제거 항목 null) 저장·필드 확인, 공백 희망사항 → NULL, 옛 5단계 payload 호환, 성별/출생연도/요일/학력범위/장소 오류 차단, 기존 행 체크섬 동일 → **전부 통과 후 롤백**(함수 해시·행 수 변화 0 확인).
 - **신규** `_test/request-3steps-20261211h.py` — 로컬 HTTP + Playwright, Supabase 는 `ln_submit_lesson_request` 만 모의(102999), 나머지 쓰기·외부 호스트 차단. **112/112**(PC 1440×900 · 모바일 390×844 · 관리자 모의).
@@ -1276,3 +1277,7 @@ lessonnara-renewal/
 - DB(`ln.notify=off` + 트랜잭션 롤백): 로그인·세션·지원·수정·삭제·로그아웃·오류 코드 전부 정상, 테스트 메일 0통.
 - 스크린샷(JPEG): `previews/2026-12-11-login-mask/` (PC 1440×900 · 모바일 390×844).
 - 마이그레이션: `db/migrations/ln_teacher_login_20261211i.sql`, 되돌리기 `..._rollback.sql`.
+
+### 6) 대표 이미지(og:image) · 메타태그 (2026-12-11 추가 요청)
+- 제이 님 비서가 보낸 대표 이미지(1200×630 PNG)를 `assets/img/og-image.png` 로 저장했습니다.
+- `index.html` `<head>` 에 `og:image`(`https://lessonnara.com/assets/img/og-image.png`)·`og:url`(`https://lessonnara.com/`)·`canonical`(`https://lessonnara.com/`) 3줄을 추가했습니다. 카톡·SNS 공유 미리보기에 이 이미지가 뜹니다.
