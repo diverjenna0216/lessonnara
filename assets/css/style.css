@@ -223,9 +223,9 @@ select.cta-input{
 .cta-choice:hover span{background:rgba(255,255,255,.24)}
 .cta-choice input:checked + span{background:#fff;border-color:#fff;color:var(--violet-700);box-shadow:0 6px 16px rgba(24,10,64,.18)}
 .cta-choice input:focus-visible + span{outline:3px solid rgba(255,255,255,.75);outline-offset:2px}
-.cta-btns{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.cta-btns{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;justify-content:flex-end}
 .cta-btns .btn{height:52px;border-radius:14px}
-.cta-btns .cta-next{flex:1 1 140px;min-width:0;font-size:15.5px}
+.cta-btns .cta-next{flex:0 0 auto;min-width:150px;font-size:15.5px}
 .cta-btn-primary{background:#fff;color:var(--violet-700);border-color:#fff;box-shadow:0 8px 20px rgba(24,10,64,.22)}
 .cta-btn-primary:hover{background:#f4f0ff}
 .cta-btn-teacher{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.55);color:#fff}
