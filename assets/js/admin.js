@@ -196,6 +196,7 @@ window.LNAdmin = (function () {
     if (state[kind]) state[kind].open = null;
     /* 선생님 상세를 닫으면 감춰 두었던 목록 영역을 그대로 다시 보여 준다(다시 그리지 않으므로 검색·필터·페이지 유지) */
     if (kind === 'teacher') setTeacherDetailMode(false);
+    if (kind === 'lesson') setLessonDetailMode(false);
   }
   function clearAllDetails() {
     DETAIL_KINDS.forEach(clearDetailBox);
@@ -230,6 +231,13 @@ window.LNAdmin = (function () {
     const root = document.getElementById('admin-root');
     if (root) root.classList.toggle('adm-teacher-detail-mode', !!on);
   }
+  /* 레슨 신청 탭도 같은 방식 — 상세를 열면 검색·필터·요약·목록·페이저를 감추고 상세만 */
+  function setLessonDetailMode(on) {
+    const wrap = document.getElementById('adm-lesson-listwrap');
+    if (wrap) wrap.hidden = !!on;
+    const root = document.getElementById('admin-root');
+    if (root) root.classList.toggle('adm-lesson-detail-mode', !!on);
+  }
   window.addEventListener('popstate', (ev) => {
     if (!document.getElementById('admin-root')) return;  /* 관리자 화면이 아니면 관여하지 않는다 */
     if (viewHref !== location.href) { detailHist = null; return; }  /* 해시가 바뀐 이동은 hashchange가 그린다 */
@@ -253,6 +261,7 @@ window.LNAdmin = (function () {
      없는 상세가 되살아나거나 엉뚱한 자리로 스크롤되지 않게 한다. */
   function dropDetailHistory() {
     setTeacherDetailMode(false);
+    setLessonDetailMode(false);
     state.teacher.open = null;
     if (detailHist) {
       try {
@@ -1039,7 +1048,10 @@ window.LNAdmin = (function () {
 
   function lessonsPanel() {
     const s = state.lesson;
-    return '<div class="adm-filter-card">' +
+    /* 2026-12-11 — 선생님 관리 탭과 같은 방식: 상세를 열면 이 감싸개만 숨기고 상세만 보여 준다.
+       (목록 DOM 은 그대로 살아 있어 닫으면 검색·필터·페이지·스크롤이 그대로 돌아온다) */
+    return '<div class="adm-listwrap" id="adm-lesson-listwrap">' +
+      '<div class="adm-filter-card">' +
       '<div class="adm-toolbar">' +
         '<div class="field-inline grow adm-search"><input class="input" id="adm-lesson-q" type="search" value="' + esc(s.q) + '" placeholder="이름·연락처·지역·악기 검색" aria-label="레슨 신청 검색" /></div>' +
         '<select class="input adm-select" id="adm-lesson-status" aria-label="진행 상태 필터">' + statusOptions(s.status) + '</select>' +
@@ -1058,6 +1070,7 @@ window.LNAdmin = (function () {
       '<div class="adm-activebar" id="adm-lesson-activebar"></div>' +
       '<div class="adm-list" id="adm-lesson-list"><div class="list-loading">불러오는 중…</div></div>' +
       '<div class="adm-pager" id="adm-lesson-pager"></div>' +
+      '</div>' +
       '<div id="adm-lesson-detail"></div>';
   }
 
@@ -1308,7 +1321,8 @@ window.LNAdmin = (function () {
     const names = API.parseNames(r.bd_etc_data);
     const phone = String(r.bd_cell || '').trim();
     const addr = [r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ');
-    return '<div class="adm-detail card">' +
+    return '<button class="adm-back-link" type="button" data-admin-action="detail-close" data-tab="lessons">← 레슨 신청 목록</button>' +
+    '<div class="adm-detail card">' +
       '<div class="adm-detail-head">' +
         '<div><span class="adm-detail-kicker">레슨 신청 #' + esc(r.bd_idx) + '</span>' +
           '<h2>' + esc(dash(r.bd_writer)) + ' 님 <span id="adm-hidden-state">' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span>' : '<span class="adm-st adm-done">공개</span>') + '</span>' +
@@ -1366,6 +1380,7 @@ window.LNAdmin = (function () {
     if (!box) return;
     markDetailOpen('lesson', id, opt);
     state.lesson.open = Number(id);
+    setLessonDetailMode(true);
     box.innerHTML = '<div class="list-loading">신청 상세를 불러오는 중…</div>';
     try {
       const res = await apiGet('t_bbs_type_formail', ['select=*', 'bd_idx=eq.' + encodeURIComponent(id), 'limit=1']);

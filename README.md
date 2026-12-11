@@ -1281,3 +1281,11 @@ lessonnara-renewal/
 ### 6) 대표 이미지(og:image) · 메타태그 (2026-12-11 추가 요청)
 - 제이 님 비서가 보낸 대표 이미지(1200×630 PNG)를 `assets/img/og-image.png` 로 저장했습니다.
 - `index.html` `<head>` 에 `og:image`(`https://lessonnara.com/assets/img/og-image.png`)·`og:url`(`https://lessonnara.com/`)·`canonical`(`https://lessonnara.com/`) 3줄을 추가했습니다. 카톡·SNS 공유 미리보기에 이 이미지가 뜹니다.
+
+### 7) `#/admin` 레슨 신청 탭 상세 전용 화면 (2026-12-11 추가 요청)
+- 선생님 관리 탭(`setTeacherDetailMode`)과 같은 방식으로 `setLessonDetailMode` 를 넣었습니다. 레슨 신청 목록에서 이름·행·`[신청 상세 열기 →]` 를 누르면 **검색·필터·요약·목록·페이저가 숨고 상세 카드만** 보입니다(`#adm-lesson-listwrap` hidden).
+- 상세 상단에 `← 레슨 신청 목록` 링크를 추가했고, ✕·링크·브라우저 뒤로가기 어느 쪽으로 닫아도 목록 DOM 이 그대로 살아 있어 **검색어·필터·페이지·스크롤이 유지**됩니다. 탭을 옮기면 `dropDetailHistory` 가 목록 표시를 되돌립니다.
+
+### 8) 송지애 테스트 레슨 신청 삭제 (2026-12-11)
+- 고아 댓글 번호 충돌을 고친 뒤, 오늘(16:02) 테스트로 등록된 `bd_idx 3198`(`bd_writer='송지애'`, `bd_reg_date='2026-12-11 16:02:41.754897'`) **1건만** 삭제했습니다. 삭제 전 행은 `db/backup-20261211i/lesson_3198_deleted.json` 에 백업했습니다.
+- 삭제 후 확인: 레슨 신청 1,522건·최대 `bd_idx` 1,654, `t_bbs_comment` 7,249건 그대로(1655번 과거 댓글 2건 포함), 다음 레슨 번호 3,198(모든 댓글 번호 3,197 보다 큼).
