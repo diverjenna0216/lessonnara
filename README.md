@@ -462,16 +462,19 @@ lessonnara-renewal/
 - 사라진 클래스: `.cta-btn-teacher`·`.cta-btn-kakao`(배너 전용 스타일) 제거.
 
 ### 2) 검증 (실DB 쓰기 0 · 제이 님 지메일 알림 0)
-- **신규** `_test/cta-split-local-20261211.py` — 로컬 HTTP 서버 + Playwright, Supabase RPC 는 `ln_submit_lesson_request` 만 모의(102999), 나머지 쓰기·외부 호스트는 차단. **통과 40/40**(PC 1440×900 · 모바일 390×844).
-  - 배너 안: 1단계 폼·`[다음]` 1개·`선생님 등록`/`카톡 상담` **없음**(banner 안 링크·버튼 0), 카드 영역에만 존재.
-  - `.cta-split` 카드 2장, 배너 **아래**(top 좌표 비교)·가로 넘침 0, 카드 버튼 높이 44px 이상, 1440px 2열·390px 1열.
-  - `[선생님 등록]` 클릭 → `#/teacher-register` 화면 전환, `[카톡 상담]` 클릭 → 카카오 채널 안내 모달(`#modal-root` 열림, 모의 응답으로 외부 이동 차단).
-  - 배너 1단계 `[다음]` → `#/request` **2 / 5** · 입력값 유지(회귀), 빈 값 제출 시 이동 없음.
-- **결과 파일**: `previews/2026-12-11-cta-split/results.json`, 스크린샷 `pc-home-cta-split.png`(1440 폭 전체 배너+카드)·`mo-home-cta-split.png`(390 폭), 카드 영역 단독 `pc-cta-split-card.png`·`mo-cta-split-card.png`, 제이 님 피클 전달용 JPEG `jpeg/` (폭 1200px 이하).
+- **신규** `_test/cta-split-local-20261211.py` — 로컬 HTTP 서버 + Playwright, Supabase RPC 는 `ln_submit_lesson_request` 만 모의(102999), 나머지 쓰기·외부 호스트는 차단. **통과 48/48**(PC 1440×900 · 모바일 390×844).
+  - 배너 안: 1단계 폼·`[다음]` 1개·`선생님 등록`/`카톡 상담` **없음**(배너 안 링크·버튼 0), 입력 안내 문구 유지.
+  - `.cta-split` 카드 2장, 배너 **아래**(top 좌표 비교)·가로 넘침 0, 카드 버튼 높이 44px 이상·카드 안에 들어옴, PC 1440px 2열·모바일 390px 1열(버튼 폭 100%).
+  - `[선생님 등록]` 클릭 → `#/teacher-register` 화면 전환, `[카톡 상담]` 클릭 → `openKakao` 가 `https://pf.kakao.com/_ljyyb/chat` 로 새 창(모의 `window.open` 으로 주소만 확인, 홈에 그대로).
+  - 배너 1단계 빈 `[다음]` → 이동 없음·오류 표시, 입력 후 `[다음]` → `#/request` **2 / 5**·값 유지(회귀), 콘솔 오류 0.
+- **폭 점검** `_test/_widths-cta-split-20261211.py`(읽기만): 1680·1280·1024·900·820·768·430·360px 전부 가로 넘침 0. 900px 이하에서는 카드 두 장을 한 줄에 두면 버튼이 아래로 떨어져 어색해 한 열로 쌓습니다(`@media (max-width:900px)`).
+- **회귀**: `_test/request-5steps-local-20261211.py` **108/108**(배너 확인 항목을 분리 구조로 갱신), `_test/trust-cards-local-20261211.py` **218/218**, `_test/count-hide-local-20261211.py` **85/85**.
+- **라이브 읽기 전용 스모크** `_test/cta-split-live-readonly-20261211.py` **29/29** — `https://lessonnara.com/`·`https://diverjenna0216.github.io/jenna-office/lessonnara/` 두 곳 모두 `#/home` 이 `?v=20261211f` 자산 6개를 읽고, 배너 1단계·별도 카드 2장·가로 넘침 0·콘솔 오류 0 이며 Supabase 쓰기 0건.
+- **결과 파일**: `previews/2026-12-11-cta-split/results.json`·`results-live.json`, 스크린샷 `pc-home-cta-split`·`mo-home-cta-split`(배너+카드), `pc-cta-band`·`mo-cta-band`(배너+카드 요소 캡처), `pc-cta-split-card`·`mo-cta-split-card`, 라이브 `live-lessonnara.com-pc/mo`·`live-gh-jenna-office-pc/mo`(+`-band`), 제이 님 피클 전달용 JPEG `jpeg/` (폭 1200px 이하, 9장).
 
 ### 3) 배포
 - `index.html` 캐시 버스팅 6곳 `?v=20261211e` → **`?v=20261211f`**.
-- `diverjenna0216/lessonnara`(`main`·`gh-pages`, `CNAME` = `lessonnara.com` 유지)와 `diverjenna0216/jenna-office` 의 `lessonnara/`(`main`·`gh-pages`) 네 곳 동기화.
+- `diverjenna0216/lessonnara`(`main` `d8b324d`·`gh-pages` `b81877d`, `CNAME` = `lessonnara.com` 유지)와 `diverjenna0216/jenna-office` 의 `lessonnara/`(`main` `3097758`·`gh-pages` `efaa05d`) 네 곳 동기화.
 - 되돌리기: `app.js`·`style.css`·`index.html` 세 파일만 직전 커밋으로 되돌리면 됩니다(DB 변경 없음).
 
 ## 49) 레슨 신청 5단계 스텝 폼 · 홈 하단 보라색 배너에 1단계 배치 (2026-12-11, v=20261211e)
