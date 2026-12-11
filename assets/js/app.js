@@ -441,6 +441,8 @@
      HOME
      ========================================================= */
   function pageHome() {
+    /* 홈을 새로 그리면 배너 안 인라인 신청서도 1단계부터 시작한다(값·단계 초기화) */
+    rqState = { step: 1, carry: false, prefill: null, mount: 'inline' };
     const latest = D.lessons.slice(0, 5);
     const notices = D.notices.slice(0, 4);
 
@@ -570,36 +572,20 @@
     */
     const promo = '';
 
-    /* 2026-12-11 제이(@jei338) 님 피클 요청 — 홈 하단 보라색 배너에 레슨 신청 5단계 중 1단계를 그대로 배치.
-       [다음]을 누르면 1단계 입력값(이름·성별·출생연도)을 이어받아 #/request 2단계(연락처·주소)로 넘어간다.
-       2026-12-11 (2차) — 보라색 배너 안에는 신청 1단계(이름·성별·출생연도·[다음])만 남기고,
-       [선생님 등록]·[카톡 상담]은 배너 아래 별도 카드(.cta-split)로 분리했다.
-       배치: style.css 의 .cta-banner / .cta-fields / .cta-btns / .cta-split */
+    /* 2026-12-11 제이(@jei338) 님 피클 요청 — 홈 하단 보라색 배너 안에서 레슨 신청 5단계를 그대로 이어서 한다.
+       1단계(이름·성별·출생연도)를 넣고 [다음 →]을 누르면 페이지 이동·해시 변경 없이(#/home 유지)
+       같은 배너 자리(.cta-slot[data-rq-mount="inline"])에서 2단계 → 5단계 → 접수 완료까지 인라인으로 바뀐다.
+       2026-12-11 (2차) — [선생님 등록]·[카톡 상담]은 배너 아래 별도 카드(.cta-split)로 분리된 상태를 유지한다.
+       배치: style.css 의 .cta-banner / .cta-slot / .cta-fields / .cta-btns / .cta-split / .rq-inline-card */
     const cta =
       '<section class="cta-band" style="padding:0 0 76px"><div class="container">' +
         '<div class="cta-banner">' +
           '<div class="cta-copy">' +
-            '<span class="cta-eyebrow">' + ICON.spark + '레슨 신청 1단계 · 약 30초</span>' +
+            '<span class="cta-eyebrow">' + ICON.spark + '레슨 신청 · 5단계 · 약 2분</span>' +
             '<h2 class="cta-title">레슨, 어디서부터 시작할지 모르겠다면</h2>' +
-            '<p class="cta-lead">이름·성별·출생연도만 알려주세요. 이어지는 단계에서 연락처와 레슨 정보를 받고, 매니저가 가장 맞는 선생님을 찾아 연락드립니다.</p>' +
+            '<p class="cta-lead">이름·성별·출생연도만 알려주세요. 이 자리에서 연락처와 레슨 정보까지 5단계로 마치면, 매니저가 가장 맞는 선생님을 찾아 연락드립니다.</p>' +
           '</div>' +
-          '<form class="cta-form" data-form="home-request" novalidate aria-label="레슨 신청 1단계">' +
-            '<div class="cta-fields">' +
-              '<div class="cta-field"><label class="cta-label" for="cta-name">이름<span class="cta-req">*</span></label>' +
-                '<input class="cta-input" id="cta-name" name="hcName" data-label="이름" required autocomplete="name" placeholder="신청자 이름" /></div>' +
-              '<div class="cta-field"><span class="cta-label" id="cta-gender-label">성별<span class="cta-req">*</span></span>' +
-                '<div class="cta-choices" role="group" aria-labelledby="cta-gender-label" data-label="성별">' +
-                  '<label class="cta-choice"><input type="radio" name="hcGender" value="남자" required /><span>남자</span></label>' +
-                  '<label class="cta-choice"><input type="radio" name="hcGender" value="여자" /><span>여자</span></label>' +
-                '</div><span class="err">성별을 선택해주세요.</span></div>' +
-              '<div class="cta-field"><label class="cta-label" for="cta-birth">출생연도<span class="cta-req">*</span></label>' +
-                '<select class="cta-input" id="cta-birth" name="hcBirth" data-label="출생연도" required>' + yearOptions(new Date().getFullYear(), 1960) + '</select></div>' +
-            '</div>' +
-            '<div class="cta-btns">' +
-              '<button class="btn btn-lg cta-btn-primary cta-next" type="submit">다음 →</button>' +
-            '</div>' +
-            '<p class="cta-note">입력한 내용은 신청서 2단계로 그대로 이어지고, 사이트에는 공개되지 않습니다.</p>' +
-          '</form>' +
+          '<div class="cta-slot" data-rq-mount="inline">' + homeRequestStart() + '</div>' +
         '</div>' +
         '<div class="cta-split">' +
           '<div class="cta-split-item">' +
@@ -616,6 +602,27 @@
       '</div></section>';
 
     return { title: '레슨나라 — 전국 음악 방문레슨 매칭', html: hero + eventBanner() + quick + trust + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
+  }
+
+  /* 홈 배너 1단계(신청자 기본정보) — 인라인이 시작되는 폼. [다음]은 openInlineRequest()로 이어진다. */
+  function homeRequestStart() {
+    return '<form class="cta-form" data-form="home-request" novalidate aria-label="레슨 신청 1단계">' +
+      '<div class="cta-fields">' +
+        '<div class="cta-field"><label class="cta-label" for="cta-name">이름<span class="cta-req">*</span></label>' +
+          '<input class="cta-input" id="cta-name" name="hcName" data-label="이름" required autocomplete="name" placeholder="신청자 이름" /></div>' +
+        '<div class="cta-field"><span class="cta-label" id="cta-gender-label">성별<span class="cta-req">*</span></span>' +
+          '<div class="cta-choices" role="group" aria-labelledby="cta-gender-label" data-label="성별">' +
+            '<label class="cta-choice"><input type="radio" name="hcGender" value="남자" required /><span>남자</span></label>' +
+            '<label class="cta-choice"><input type="radio" name="hcGender" value="여자" /><span>여자</span></label>' +
+          '</div><span class="err">성별을 선택해주세요.</span></div>' +
+        '<div class="cta-field"><label class="cta-label" for="cta-birth">출생연도<span class="cta-req">*</span></label>' +
+          '<select class="cta-input" id="cta-birth" name="hcBirth" data-label="출생연도" required>' + yearOptions(new Date().getFullYear(), 1960) + '</select></div>' +
+      '</div>' +
+      '<div class="cta-btns">' +
+        '<button class="btn btn-lg cta-btn-primary cta-next" type="submit">다음 →</button>' +
+      '</div>' +
+      '<p class="cta-note">입력한 내용은 이 자리에서 신청서 2단계로 그대로 이어지고, 사이트에는 공개되지 않습니다.</p>' +
+    '</form>';
   }
 
   /* 공개 화면은 성별 구분 없이 전체 선생님을 하나의 목록으로 보여 줍니다. */
@@ -1805,13 +1812,17 @@
   /* =========================================================
      레슨신청 — 5단계 스텝 폼 (2026-12-11 제이(@jei338) 님 피클 요청)
      ---------------------------------------------------------
-     · 1단계(이름·성별·출생연도)는 홈 하단 보라색 배너에 그대로 놓이고,
-       [다음]을 누르면 입력값을 이어받아 이 화면의 2단계로 넘어옵니다.
+     · 홈 하단 보라색 배너에서는 1단계(이름·성별·출생연도)를 넣고 [다음]을 누르면
+       페이지 이동 없이 그 배너 자리(.cta-slot[data-rq-mount="inline"])에
+       이 5단계 폼이 그대로 마운트되어 2단계 → 5단계 → 접수 완료까지 이어진다.
+     · `#/request` 화면은 같은 폼을 .container 안(#request-wrap)에 마운트한다.
+       같은 마크업·같은 핸들러를 쓰되 두 화면에 동시에 존재하지 않으므로
+       rq-* / step-panel ID·이벤트 리스너가 중복되지 않는다.
      · 모든 입력칸은 한 <form> 안의 step-panel 로 존재하고 hidden 만
-       토글하므로 FormData 수집과 buildRequestPayload 스키마는 그대로입니다.
+       토글하므로 FormData 수집과 buildRequestPayload 스키마는 그대로다.
      ========================================================= */
   const RQ_STEP_TITLES = ['신청자 기본정보', '연락처·주소', '과목·장소·형태', '횟수·시간·요일', '추가 정보·동의'];
-  let rqState = { step: 1, carry: false, prefill: null };
+  let rqState = { step: 1, carry: false, prefill: null, mount: 'page' };
 
   function rqProgress(step) {
     const help = step === 1
@@ -1851,18 +1862,64 @@
   }
 
   function pageRequest() {
-    /* 어떤 경로로 들어와도 1단계부터 — 홈 배너에서 넘어온 경우만 2단계로 이어받는다 */
+    /* 어떤 경로로 들어와도 1단계부터 — 홈 배너의 인라인 신청은 #/home 안에서만 진행된다 */
     const entering = lastPath !== '#/request';
-    if (entering && !rqState.carry) rqState = { step: 1, carry: false, prefill: null };
+    if (entering && !rqState.carry) rqState = { step: 1, carry: false, prefill: null, mount: 'page' };
     rqState.carry = false;
+    rqState.mount = 'page';
     const html = pageHead('레슨신청 (학생·학부모)', '간단하게 레슨 정보를 입력하신 후 신청하기를 눌러주세요. 레슨 매니저가 연락드려 더 자세한 상담 및 신청을 도와드립니다.', [['레슨신청'], ['레슨신청 (학생·학부모)']]) +
       '<div class="page-body"><div class="container">' +
         '<div class="layout-side">' +
           '<aside class="side-nav"><p class="side-title">레슨신청</p><a href="#/request" class="active">레슨신청</a><a href="#/teacher-register">선생님 등록</a><a href="#/lessons">새로 들어온 레슨</a><a href="#/teachers">레슨나라선생님</a></aside>' +
-          '<div id="request-wrap">' + requestForm() + '</div>' +
+          '<div id="request-wrap" data-rq-mount="page">' + requestForm() + '</div>' +
         '</div>' +
       '</div></div>';
     return { title: '레슨신청 — 레슨나라', html: html };
+  }
+
+  /* 홈 배너 자리에서 5단계 신청서를 인라인으로 연다(해시·페이지 이동 없음) */
+  function openInlineRequest(prefill) {
+    const mount = document.querySelector('[data-rq-mount="inline"]');
+    if (!mount) return false;
+    rqState = { step: 2, carry: false, prefill: prefill || null, mount: 'inline' };
+    mount.innerHTML = requestForm();
+    const form = mount.querySelector('form[data-form="request"]');
+    if (!form) return false;
+    form.classList.add('rq-inline-card');
+    const banner = mount.closest('.cta-banner');
+    if (banner) banner.classList.add('is-flow');
+    showRequestStep(form, 2, { scroll: false });
+    rqRevealStep(form);
+    return true;
+  }
+
+  /* 인라인 배너에서 단계가 바뀔 때 — 진행 막대가 화면 밖이면 그 위치로만 맞춘다(이미 보이면 그대로) */
+  function rqRevealStep(form) {
+    const el = (form || document).querySelector('.req-progress') || form;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const pad = 84;
+    if (r.top >= pad - 8 && r.top <= window.innerHeight - 120) return;
+    window.scrollTo({ top: Math.max(0, window.scrollY + r.top - pad), behavior: 'smooth' });
+  }
+
+  /* 접수 완료·[다시 쓰기] → 1단계 처음 상태로 (홈 배너는 1단계 배너 폼 자리로 되돌린다) */
+  function rqRestart() {
+    const mount = document.querySelector('[data-rq-mount]');
+    const mode = rqState.mount || 'page';
+    rqState = { step: 1, carry: false, prefill: null, mount: mode };
+    if (!mount) return;
+    if (mode === 'inline') {
+      mount.innerHTML = homeRequestStart();
+      mount.classList.remove('is-done');
+      const banner = mount.closest('.cta-banner');
+      if (banner) banner.classList.remove('is-flow');
+      const y = Math.max(0, window.scrollY + mount.getBoundingClientRect().top - 84);
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    } else {
+      mount.innerHTML = requestForm();
+      scrollToEl(mount.querySelector('.req-progress') || mount);
+    }
   }
 
   function requestForm() {
@@ -2023,7 +2080,11 @@
       s.classList.toggle('done', i + 1 < n);
     });
     if (n === 2) rqRefreshSummary(form);
-    if (opts.scroll !== false) scrollToEl(form.querySelector('.req-progress') || form);
+    if (opts.scroll !== false) {
+      /* 홈 배너 인라인: 보이는 자리에서만 살짝 맞춘다. #/request: 진행 카드가 헤더 아래로 오게 */
+      if (rqState.mount === 'inline') rqRevealStep(form);
+      else scrollToEl(form.querySelector('.req-progress') || form);
+    }
   }
 
   /* 사용자가 고친 칸은 빨간 오류 표시를 바로 지운다(오류를 새로 띄우지는 않는다) */
@@ -2684,19 +2745,13 @@
     }
     const data = formDataObj(form);
 
-    /* 홈 하단 보라색 배너의 신청 1단계 → 입력값을 이어받아 #/request 2단계로 */
+    /* 홈 하단 보라색 배너의 신청 1단계 → 페이지 이동 없이 그 배너 자리에서 2단계로 */
     if (kind === 'home-request') {
-      rqState = {
-        step: 2,
-        carry: true,
-        prefill: {
-          name: String(data.hcName || '').trim(),
-          gender: String(data.hcGender || ''),
-          birth: String(data.hcBirth || ''),
-        },
-      };
-      if (location.hash === '#/request') render();
-      else location.hash = '#/request';
+      openInlineRequest({
+        name: String(data.hcName || '').trim(),
+        gender: String(data.hcGender || ''),
+        birth: String(data.hcBirth || ''),
+      });
       return;
     }
 
@@ -2899,7 +2954,8 @@
       }
       S.requests.push(Object.assign({ id: lessonNo, at: today() }, data));
       save();
-      const wrap = document.getElementById('request-wrap');
+      const inline = rqState.mount === 'inline';
+      const wrap = document.querySelector('[data-rq-mount]');
       if (wrap) {
         wrap.innerHTML = successView({
           title: '레슨 신청이 접수되었습니다',
@@ -2912,9 +2968,23 @@
             (String(data.companion) === 'Y' ? '<span>동반 신청 <b>접수</b>' + (String(data.companionNote || '').trim() ? ' · ' + esc(String(data.companionNote).trim()) : '') + '</span>' : ''),
             '<span>상담시간 <b>' + esc(D.company.hours) + '</b> (' + esc(D.company.hoursNote) + ')</span>',
           ].filter(Boolean),
-          actions: '<a class="btn btn-primary" href="#/lessons">새로 들어온 레슨 보기</a><a class="btn btn-ghost" href="#/home">홈으로</a>',
+          actions: inline
+            ? '<a class="btn btn-primary btn-lg" href="#/lessons">새로 들어온 레슨 보기</a><button class="btn btn-ghost btn-lg" type="button" data-action="rq-restart">다시 쓰기</button>'
+            : '<a class="btn btn-primary" href="#/lessons">새로 들어온 레슨 보기</a><a class="btn btn-ghost" href="#/home">홈으로</a>',
         });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (inline) {
+          /* 배너 안에서 완료 화면만 보이게 — 페이지 맨 위로 튀지 않는다 */
+          wrap.classList.add('is-done');
+          const card = wrap.querySelector('.success-card');
+          if (card) {
+            const r = card.getBoundingClientRect();
+            if (r.top < 84 || r.top > window.innerHeight - 160) {
+              window.scrollTo({ top: Math.max(0, window.scrollY + r.top - 84), behavior: 'smooth' });
+            }
+          }
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       }
       toast('레슨 신청이 접수되었습니다. 접수번호 ' + lessonNo);
     } else if (kind === 'teacher-quick') {
@@ -3212,19 +3282,13 @@
     handleSubmit(form);
   });
 
-  /* 레슨신청 [다시 쓰기] — 모든 칸을 지우고 1단계로 돌아간다 */
+  /* 레슨신청 [다시 쓰기] — 모든 칸을 지우고 1단계로 돌아간다(홈 배너는 1단계 배너 폼 자리로) */
   document.addEventListener('reset', (e) => {
     const form = e.target.closest && e.target.closest('form[data-form="request"]');
     if (!form) return;
-    setTimeout(() => {
-      const box = form.querySelector('#rq-companion-box');
-      if (box) box.hidden = true;
-      form.querySelectorAll('.field.has-error, .agree-box.has-error, .cta-field.has-error').forEach((f) => f.classList.remove('has-error'));
-      form.querySelectorAll('.input.invalid').forEach((i) => i.classList.remove('invalid'));
-      form.querySelectorAll('.chip.active').forEach((c) => c.classList.remove('active'));
-      showRequestStep(form, 1);
-      toast('입력한 내용을 지우고 1단계로 돌아왔습니다.');
-    }, 0);
+    e.preventDefault();
+    rqRestart();
+    toast('입력한 내용을 지우고 1단계로 돌아왔습니다.');
   });
 
   /* 레슨신청 폼: 칸을 고치면 그 칸의 빨간 오류 표시를 지운다 */
@@ -3400,6 +3464,9 @@
         break;
       case 'rq-next':
         rqGoNext(el.closest('form[data-form="request"]'));
+        break;
+      case 'rq-restart':
+        rqRestart();
         break;
       case 'rq-prev':
         showRequestStep(el.closest('form[data-form="request"]'), rqState.step - 1);

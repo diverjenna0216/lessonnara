@@ -241,10 +241,32 @@ select.cta-input{
 .cta-split-btn{flex:none;height:46px;padding:0 18px;font-size:14.5px;border-radius:12px}
 .cta-split-btn svg{width:16px;height:16px;transition:transform .16s}
 .cta-split-btn:hover svg{transform:translateX(3px)}
+/* ---- 배너 자리에서 5단계를 이어 하는 인라인 신청서 (2026-12-11 3차) ----
+   1단계는 보라 배경 위 흰 입력칸, [다음]을 누르면 같은 자리에 흰 카드(.form-card)로
+   2단계부터 5단계·접수 완료 화면까지 들어온다. */
+.cta-slot{flex:1 1 430px;min-width:0;max-width:600px;display:flex;flex-direction:column}
+.cta-slot > .cta-form{flex:0 0 auto;width:100%;max-width:none}
+.cta-banner.is-flow{align-items:flex-start}
+.cta-slot .rq-inline-card{
+  background:#fff;border:0;border-radius:20px;padding:clamp(16px,2vw,22px);
+  box-shadow:0 18px 44px rgba(24,10,64,.26);animation:cta-slot-in .18s ease-out;color:var(--ink);
+}
+@keyframes cta-slot-in{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cta-slot .rq-inline-card .event-mini{margin-top:0;margin-bottom:14px}
+.cta-slot .rq-inline-card .req-progress{margin-bottom:16px;padding:12px 14px}
+.cta-slot .rq-inline-card .rq-nav{margin-top:22px}
+.cta-slot .success-card{
+  border:0;border-radius:20px;padding:34px 20px;box-shadow:0 18px 44px rgba(24,10,64,.26);
+  animation:cta-slot-in .18s ease-out;color:var(--ink);
+}
+.cta-slot .success-card h2{font-size:21px}
+.cta-slot .success-card p{font-size:13.5px}
+.cta-slot .success-card .success-meta{font-size:12.5px}
 @media (max-width:860px){
   .cta-banner{flex-direction:column;align-items:stretch;gap:18px}
   .cta-copy{flex:0 0 auto}
   .cta-form{max-width:none;flex:0 0 auto}
+  .cta-slot{flex:0 0 auto;max-width:none}
 }
 @media (max-width:900px){
   /* 태블릿 세로에서는 카드 두 장을 한 줄로 두면 버튼이 아래로 떨어져 어색해 한 열로 쌓는다 */

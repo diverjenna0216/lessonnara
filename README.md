@@ -448,6 +448,45 @@ lessonnara-renewal/
 - **스크린샷**(모의 데이터): `previews/2026-12-06-verify-alert-queue/` — `01` 대시보드 카드, `02` 검토 대기 패널·목록, `03` 목록 승인 후, `04` 상세 서류 사진, `05` 전부 승인 후, `06` 모바일 대시보드, `07` 모바일 검토 대기, `08` 월 매출, `09` 제외 건 포함·되살리기, `10` 11월, `11` 모바일 월 매출.
 - **라이브 관리자 로그인은 이번에도 검증 못 함**(비밀번호 거부). 관리자 화면은 모의 데이터로만 캡처했고, DB 쪽은 위 트랜잭션 검증으로 확인했습니다.
 
+## 51) 홈 보라 배너 안에서 레슨 신청 5단계 인라인 전환 — 페이지 이동·해시 변경·스크롤 점프 없이 (2026-12-11, v=20261211g)
+제이(@jei338) 님 피클 요청 — 홈(`#/home`) 하단 보라색 `.cta-banner`에서 1단계(이름·성별·출생연도)를 넣고 `[다음 →]`을 누르면 **그 배너 자리 안에서** 2단계 → 3단계 → 4단계 → 5단계 → 접수 완료 → `[다시 쓰기]`까지 이어집니다. 예전처럼 `#/request`로 넘어가 화면이 맨 위로 튀지 않고, URL 해시도 `#/home` 그대로입니다. `#/request` 메뉴로 직접 들어가면 기존 5단계 폼이 그대로 동작합니다. DB·알림 스키마 변경 없음(같은 `ln_submit_lesson_request`).
+
+### 1) 동작 (`app.js`)
+- 홈 CTA는 `<div class="cta-slot" data-rq-mount="inline">` + 1단계 폼(`homeRequestStart()`, `data-form="home-request"`)만 둡니다(디자인은 50)과 동일).
+- `[다음]` → `handleSubmit()`의 `home-request` 분기가 **`openInlineRequest(prefill)`**를 호출합니다. `rqState = { step: 2, prefill, mount: 'inline' }`로 두고 **같은 `.cta-slot`의 내용을 `requestForm()`(5단계 폼, `data-form="request"`)으로 교체**합니다. `location.hash`를 건드리지 않고 `render()`도 부르지 않습니다.
+- 1단계 입력값은 `rqState.prefill`로 새 폼의 1단계 패널(이름·성별·출생연도)에 채워지고, 2단계 상단 요약(`홍길동 · 남자 · 2013년생`)과 `[수정]`(`data-action="rq-goto"`)이 그 값을 읽습니다. `[← 이전]`으로 1단계에 돌아가 고친 뒤 다시 `[다음]`을 눌러도 값이 유지됩니다.
+- 2~5단계 이동·검증·우편번호 검색·동반 신청 토글·최종 접수는 `#/request`와 **같은 함수**(`showRequestStep`·`rqGoNext`·`validateForm(form, panel)`·`openPostcode()`)를 그대로 씁니다.
+- 단계가 바뀔 때 `rqState.mount === 'inline'`이면 `rqRevealStep()`이 **진행 막대가 화면 밖일 때만** 그 위치로 살짝 맞추고, 이미 보이면 스크롤하지 않습니다(`#/request`는 기존처럼 진행 카드를 헤더 아래로).
+- 접수 성공 시 `[data-rq-mount]`(인라인=배너 슬롯, 페이지=`#request-wrap`) 안을 완료 화면으로 교체합니다. 인라인 완료 화면에는 `[다시 쓰기]`(`data-action="rq-restart"`)와 `[새로 들어온 레슨 보기]`가 붙고, 페이지 완료 화면은 기존 `[홈으로]` 그대로입니다.
+- `[다시 쓰기]`는 5단계 버튼(`type="reset"`)이든 완료 화면 버튼이든 `rqRestart()`로 모입니다. 인라인에서는 **배너 1단계 폼을 다시 만들어** 처음 상태로 돌리고(`is-flow` 해제), `#/request`에서는 폼을 새로 그립니다.
+- `pageRequest()`는 `rqState.mount='page'`로 두고 들어올 때마다 1단계로 초기화하며, `pageHome()`도 그릴 때마다 인라인 상태를 1단계로 초기화합니다.
+- **ID·리스너 중복 없음**: 슬롯을 통째로 교체하므로 1단계 배너 폼(`home-request`)과 5단계 폼(`request`)이 동시에 DOM에 있지 않고, `rq-*` ID도 한 화면에 하나뿐입니다. 모든 이벤트는 `document` 위임 + `form[data-form="request"]` 스코프라 중복 바인딩이 없습니다.
+
+### 2) 화면 (`style.css`)
+- `.cta-slot{flex:1 1 430px;max-width:600px}` 안에서 1단계는 기존 흰 입력칸 그대로, 2단계부터는 **흰 카드**(`.rq-inline-card`, 테두리 없음·20px 라운드·보라 그림자·0.18s 페이드인)로 감싸 보라 배경 위에서 대비를 확보했습니다.
+- 완료 화면도 배너 안 흰 카드이며, 보라 배너의 흰 글자색이 상속돼 제목이 보이지 않던 문제를 `color:var(--ink)`로 고쳤습니다.
+- `.cta-banner.is-flow{align-items:flex-start}` — 인라인일 때 왼쪽 안내 문구가 위에 붙고, 860px 이하에서는 기존처럼 세로로 쌓입니다.
+- 아이브로우를 `레슨 신청 · 5단계 · 약 2분`, 설명을 “이 자리에서 … 5단계로 마치면”으로 바꿔 배너 안에서 5단계가 끝난다는 점을 안내합니다. `[선생님 등록]`·`[카톡 상담]` 분리 카드(`.cta-split`)는 배너 아래 그대로입니다.
+
+### 3) 검증 (실DB 쓰기 0 · 메일/문자 0)
+- **신규** `_test/home-inline-5steps-20261211.py` — 로컬 HTTP 서버 + Playwright, Supabase 는 `ln_submit_lesson_request`만 모의(102999)·나머지 쓰기와 외부 호스트는 차단. **83/83**(PC 1440×900 · 모바일 390×844).
+  - 배너 1단계: form 1개·`[다음]` 하나·진행 막대 없음, 빈 `[다음]` → 이동 없음·오류 표시.
+  - `[다음]` → **해시 `#/home` 그대로**, 배너 안 인라인 **2 / 5**·단계 이름(연락처·주소)·5칸 막대, 5개 패널 중 2단계만 표시, 1단계 요약+`[수정]`·`[← 이전]`·`[다음]`·우편번호·동반 신청 노출, 폼·ID 중복 0, **진행 막대가 화면 안(페이지 맨 위로 튀지 않음)**, 흰 카드·본문 색.
+  - 2단계: 빈 `[다음]` 차단 → 우편번호 모달 열림/닫힘 → 동반 신청 체크로 메모 박스 열고 닫기 → `[다음]`으로 3 / 5.
+  - 3·4단계 입력 → 4 / 5, `[← 이전]` 3단계 복귀 시 값 유지, 다시 `[다음]` 4단계 복귀 시 요일·횟수 유지 → 5 / 5.
+  - 동의 없이 제출 → 차단(**RPC 0회**), 동의 후 제출 → **RPC 1회**·접수 완료(접수번호 102999)·payload(`p_name`·`p_sex`·`p_birth_year`·`p_post1`·`p_addr1/2`·`p_scholarship`·`p_hope_place`·`p_lesson_form`·`p_lesson_cnt`·`p_lesson_min`·`p_hope_day`=`화, 목`·`p_inst_owned`·`p_start_when`·`p_contact_time`·`p_study_level`·`p_companion_yn`/`p_companion_note`) 기존 스키마 일치.
+  - 완료 화면 `[다시 쓰기]` → 배너 1단계 폼 복귀·값 초기화, 다시 1단계부터 재진입 정상, 5단계 `[다시 쓰기]`(reset)도 배너 1단계로 복귀, `#/request` 직접 진입 → 1 / 5 → 2 / 5 정상.
+  - 가로 넘침 0, 콘솔 오류 0(차단된 카카오 CDN 로드 실패 제외), Supabase 기타 쓰기 0.
+- **폭 점검** `_test/_widths-inline-5steps-20261211.py`(읽기 전용): 1680·1440·1280·1024·900·820·768·430·390·360px에서 1단계·2단계·5단계 모두 가로 넘침 0, 카드가 배너 안에 들어옴.
+- **회귀**: `_test/request-5steps-local-20261211.py` **110/110**(홈→`#/request` 이동 항목을 인라인 전환으로 갱신), `_test/cta-split-local-20261211.py` **50/50**, `_test/trust-cards-local-20261211.py` **218/218**, `_test/count-hide-local-20261211.py` **85/85**.
+- **라이브 읽기 전용** `_test/home-inline-live-readonly-20261211.py`: 두 배포처 모두 `?v=20261211g` 자산 6개·배너 1단계·`[다음]` 후 해시 `#/home`·인라인 2/5·1단계 요약·가로 넘침 0·콘솔 오류 0, **Supabase 쓰기 0건**(접수는 하지 않음). 결과 `__LIVE_RESULT__`.
+- **결과 파일**: `previews/2026-12-11-home-inline-5steps/results.json`·`results-live.json`, 스크린샷 `pc/mo-01-banner-step1`·`02-inline-step2`·`03-inline-step2-filled`·`04-inline-step4`·`05-inline-step5`·`06-inline-done`·`07-request-page-step2`, 라이브 `live-lessonnara.com-pc/mo-banner`·`live-lessonnara.com-pc/mo-inline2`·`live-gh-jenna-office-*`, 제이 님 피클 전달용 JPEG `jpeg/` 폴더(폭 1200px 이하).
+
+### 4) 배포
+- `index.html` 캐시 버스팅 6곳 `?v=20261211f` → **`?v=20261211g`**.
+- `diverjenna0216/lessonnara`(`main` `__MAIN_SHA__`·`gh-pages` `__GH_SHA__`, `CNAME` = `lessonnara.com` 유지)와 `diverjenna0216/jenna-office` 의 `lessonnara/`(`main` `__JO_MAIN_SHA__`·`gh-pages` `__JO_GH_SHA__`) 네 곳 동기화.
+- 되돌리기: `app.js`·`style.css`·`index.html` 세 파일만 직전 커밋으로 되돌리면 됩니다(DB 변경 없음).
+
 ## 50) 홈 하단 CTA 배너 분리 — 1단계 신청만 배너에, 선생님 등록·카톡 상담은 아래 별도 카드로 (2026-12-11, v=20261211f)
 제이(@jei338) 님 피클 요청 — 홈(`#/home`) 하단 보라색 배너 안에는 **레슨 신청 1단계(이름·성별·출생연도 + `[다음 →]`)** 만 남기고, 함께 있던 **`[선생님 등록]`(`#/teacher-register`)과 `[카톡 상담]`(`data-action="kakao"`) 은 배너 **바로 아래 별도 카드 영역**으로 분리했습니다. 동작·라우트·RPC 는 예전과 같습니다(DB 변경 없음).
 
