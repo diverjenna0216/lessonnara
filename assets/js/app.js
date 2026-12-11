@@ -118,7 +118,12 @@
     }
   });
 
-  /* ---------- nav data ---------- */
+  /* ---------- nav data ----------
+     2026-12-11 제이(@jei338) 님 피클 요청 — 질문과답변(#/qna)·이용후기(#/reviews)·뮤직쉐프(#/musicchef)
+     세 게시판은 공개 메뉴·화면에서 숨긴다. 페이지 함수와 DB 데이터는 지우지 않고 그대로 두었다
+     (다시 노출하려면 HIDDEN_PAGES 에서 항목만 빼면 메뉴·사이드 메뉴·사이트맵·라우트가 함께 살아난다). */
+  const HIDDEN_PAGES = ['#/qna', '#/reviews', '#/musicchef'];
+  function isHiddenPage(href) { return HIDDEN_PAGES.indexOf(String(href || '').split('?')[0]) >= 0; }
   const NAV = [
     { label: '레슨안내', links: [['과목안내 및 레슨비', '#/fees'], ['레슨가능지역', '#/areas']] },
     { label: '사용안내', links: [['선생님안내', '#/guide/teacher'], ['학생안내', '#/guide/student'], ['연결절차', '#/process']] },
@@ -126,7 +131,9 @@
     { label: '레슨나라선생님', links: [], href: '#/teachers' },
     { label: '고객지원', links: [['공지사항', '#/notices'], ['질문과답변', '#/qna'], ['이용후기', '#/reviews'], ['자주 묻는 질문', '#/faq'], ['광고 및 제휴문의', '#/contact'], ['악기구입안내', '#/instruments'], ['지사개설안내', '#/governor']] },
     { label: '레슨나라', links: [['인사말', '#/about'], ['레슨나라 약속', '#/promise'], ['뮤직쉐프', '#/musicchef']] },
-  ];
+  ]
+    .map((g) => (g.href ? g : { label: g.label, links: g.links.filter((l) => !isHiddenPage(l[1])) }))
+    .filter((g) => g.href || (g.links && g.links.length));
 
   function currentPath() {
     const h = location.hash || '#/home';
@@ -422,7 +429,7 @@
             '<a class="btn btn-ghost btn-sm" href="#/teacher-register">선생님 등록하기' + ICON.arrow + '</a>' +
           '</div>' +
         '</div>' +
-        '<p class="event-foot">· 12월 개편 이벤트는 ' + EVENT_END + '까지 신청·등록 건에 적용됩니다. 동반 신청은 레슨 신청서의 ‘가족·친구 동반 신청’에 체크해 주세요.</p>' +
+        '<p class="event-foot">· 12월 개편 이벤트는 ' + EVENT_END + '까지 신청·등록 건에 적용됩니다. 가족·친구와 함께 신청하실 때는 레슨 신청서의 ‘희망사항’에 함께 적어 주세요.</p>' +
       '</div>' +
     '</div></section>';
   }
@@ -463,7 +470,7 @@
               '<span>' + ICON.checkCircle + '방문상담 후 만족 시 결정</span>' +
               '<span>' + ICON.checkCircle + '학부모 수수료 0원</span>' +
             '</div>' +
-            '<a href="#/lessons" style="display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-size:13.5px;font-weight:700;color:var(--violet-700)">새로 들어온 레슨 보러가기 ' + ICON.arrow + '</a>' +
+            /* 2026-12-11 제이(@jei338) 요청 — 히어로 하단 ‘새로 들어온 레슨 보러가기’ 링크는 첫 화면에서 노출하지 않는다. */
           '</div>' +
           /* 2026-12-11 제이(@jei338) 요청 — 홈 히어로 오른쪽의 ‘새로 들어온 레슨’ 건수 카드(.hero-visual/.match-side)도 감춘다.
              레슨 총 건수를 공개 화면에 두지 않는다. 히어로는 한 열 가운데 정렬로 두고 여백은 style.css의 .hero-grid가 잡는다.
@@ -543,6 +550,9 @@
        (통계 스트립 + 4개 특징 카드. 다시 보이게 할 때는 아래 features 를 html 에 이어 붙이면 된다.) */
     const features = '';
 
+    /* 2026-12-11 제이(@jei338) 님 피클 요청 — 홈 첫 화면에서는 공지사항 섹션을 노출하지 않는다.
+       공지는 상단 메뉴·전체 메뉴·푸터의 `#/notices`로 들어갔을 때만 보인다.
+       다시 홈에 보이게 하려면 아래 원본을 주석에서 풀어 noticeSection 을 html 에 넣으면 된다.
     const noticeSection =
       '<section class="section tight" style="background:#f8f5ff"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">공지사항</span><h2>레슨나라 소식</h2></div>' +
@@ -556,6 +566,8 @@
           '</a>'
         )).join('') + '</div>' +
       '</div></section>';
+    */
+    const noticeSection = '';
 
     /* 2026-12-06 제이(@jei338) 요청 — 홈 '함께하는 프로그램' 섹션은 홈 화면에서 노출하지 않는다.
        (상단 메뉴·전체 메뉴·푸터의 #/contact, #/musicchef, #/instruments 페이지는 그대로 열린다.)
@@ -572,18 +584,18 @@
     */
     const promo = '';
 
-    /* 2026-12-11 제이(@jei338) 님 피클 요청 — 홈 하단 보라색 배너 안에서 레슨 신청 5단계를 그대로 이어서 한다.
-       1단계(이름·성별·출생연도)를 넣고 [다음 →]을 누르면 페이지 이동·해시 변경 없이(#/home 유지)
-       같은 배너 자리(.cta-slot[data-rq-mount="inline"])에서 2단계 → 5단계 → 접수 완료까지 인라인으로 바뀐다.
+    /* 2026-12-11 제이(@jei338) 님 피클 요청 — 홈 하단 보라색 배너 안에서 레슨 신청 3단계를 그대로 이어서 한다.
+       1단계(이름·성별·출생연도·연락처)를 넣고 [다음 →]을 누르면 페이지 이동·해시 변경 없이(#/home 유지)
+       같은 배너 자리(.cta-slot[data-rq-mount="inline"])에서 2단계 → 3단계 → 접수 완료까지 인라인으로 바뀐다.
        2026-12-11 (2차) — [선생님 등록]·[카톡 상담]은 배너 아래 별도 카드(.cta-split)로 분리된 상태를 유지한다.
        배치: style.css 의 .cta-banner / .cta-slot / .cta-fields / .cta-btns / .cta-split / .rq-inline-card */
     const cta =
       '<section class="cta-band" style="padding:0 0 76px"><div class="container">' +
         '<div class="cta-banner">' +
           '<div class="cta-copy">' +
-            '<span class="cta-eyebrow">' + ICON.spark + '레슨 신청 · 5단계 · 약 2분</span>' +
+            '<span class="cta-eyebrow">' + ICON.spark + '레슨 신청 · 3단계 · 약 1분</span>' +
             '<h2 class="cta-title">레슨, 어디서부터 시작할지 모르겠다면</h2>' +
-            '<p class="cta-lead">이름·성별·출생연도만 알려주세요. 이 자리에서 연락처와 레슨 정보까지 5단계로 마치면, 매니저가 가장 맞는 선생님을 찾아 연락드립니다.</p>' +
+            '<p class="cta-lead">이름·성별·출생연도와 연락처만 알려주세요. 이 자리에서 레슨 장소와 수업 조건까지 3단계로 마치면, 매니저가 가장 맞는 선생님을 찾아 연락드립니다.</p>' +
           '</div>' +
           '<div class="cta-slot" data-rq-mount="inline">' + homeRequestStart() + '</div>' +
         '</div>' +
@@ -604,12 +616,13 @@
     return { title: '레슨나라 — 전국 음악 방문레슨 매칭', html: hero + eventBanner() + quick + trust + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
   }
 
-  /* 홈 배너 1단계(신청자 기본정보) — 인라인이 시작되는 폼. [다음]은 openInlineRequest()로 이어진다. */
+  /* 홈 배너 1단계(신청자 기본정보 · 4개 모두 필수) — 인라인이 시작되는 폼. [다음]은 openInlineRequest()로 이어진다.
+     2026-12-11 (4차) — 이름·성별·출생연도에 연락처(휴대폰 번호)까지 1단계에서 받는다(연락처는 아래 한 줄 전체 폭). */
   function homeRequestStart() {
     return '<form class="cta-form" data-form="home-request" novalidate aria-label="레슨 신청 1단계">' +
       '<div class="cta-fields">' +
         '<div class="cta-field"><label class="cta-label" for="cta-name">이름<span class="cta-req">*</span></label>' +
-          '<input class="cta-input" id="cta-name" name="hcName" data-label="이름" required autocomplete="name" placeholder="신청자 이름" /></div>' +
+          '<input class="cta-input" id="cta-name" name="hcName" data-label="이름" required autocomplete="name" placeholder="수강생 이름" /></div>' +
         '<div class="cta-field"><span class="cta-label" id="cta-gender-label">성별<span class="cta-req">*</span></span>' +
           '<div class="cta-choices" role="group" aria-labelledby="cta-gender-label" data-label="성별">' +
             '<label class="cta-choice"><input type="radio" name="hcGender" value="남자" required /><span>남자</span></label>' +
@@ -617,6 +630,8 @@
           '</div><span class="err">성별을 선택해주세요.</span></div>' +
         '<div class="cta-field"><label class="cta-label" for="cta-birth">출생연도<span class="cta-req">*</span></label>' +
           '<select class="cta-input" id="cta-birth" name="hcBirth" data-label="출생연도" required>' + yearOptions(new Date().getFullYear(), 1960) + '</select></div>' +
+        '<div class="cta-field cta-field-wide"><label class="cta-label" for="cta-phone">연락처 (휴대폰 번호)<span class="cta-req">*</span></label>' +
+          '<input class="cta-input" id="cta-phone" name="phone" data-label="연락처" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="010-0000-0000" /></div>' +
       '</div>' +
       '<div class="cta-btns">' +
         '<button class="btn btn-lg cta-btn-primary cta-next" type="submit">다음 →</button>' +
@@ -803,7 +818,7 @@
   function sideNav(title, links) {
     const path = currentPath();
     return '<aside class="side-nav" aria-label="' + esc(title) + ' 하위 메뉴"><p class="side-title">' + esc(title) + '</p>' +
-      links.map((l) => '<a href="' + l[1] + '"' + (path === l[1] ? ' class="active"' : '') + '>' + esc(l[0]) + '</a>').join('') +
+      links.filter((l) => !isHiddenPage(l[1])).map((l) => '<a href="' + l[1] + '"' + (path === l[1] ? ' class="active"' : '') + '>' + esc(l[0]) + '</a>').join('') +
     '</aside>';
   }
 
@@ -1510,20 +1525,51 @@
   /* =========================================================
      NOTICES / FAQ / CONTACT
      ========================================================= */
+  /* 2026-12-11 제이(@jei338) 님 피클 요청 — 공지사항 목록은 한 페이지 5개씩 잘라 보여 주고
+     이전/다음·페이지 번호(레슨 목록과 같은 .pager 스타일)로 넘긴다. */
+  const NOTICE_PER = 5;
+  const noticeState = { page: 1 };
+
+  function noticeRowHtml(n) {
+    return '<a class="notice-row" href="#/notice/' + n.id + '">' +
+      '<span class="pill ' + (n.cat === '고객지원' ? 'pill-violet' : 'pill-mint') + '">' + esc(n.cat) + '</span>' +
+      '<span class="title">' + esc(n.title) + '</span>' +
+      '<span class="date">' + esc(n.date) + '</span>' +
+      '<span class="hits">' + num(n.hits) + '</span>' +
+    '</a>';
+  }
+
+  function paintNotices() {
+    const list = document.getElementById('notice-list');
+    if (!list) return;
+    const pages = Math.max(1, Math.ceil(D.notices.length / NOTICE_PER));
+    if (noticeState.page > pages) noticeState.page = pages;
+    if (noticeState.page < 1) noticeState.page = 1;
+    const start = (noticeState.page - 1) * NOTICE_PER;
+    const rows = D.notices.slice(start, start + NOTICE_PER);
+    list.innerHTML = rows.length
+      ? rows.map(noticeRowHtml).join('')
+      : '<div class="empty"><h3>등록된 공지사항이 없습니다</h3></div>';
+    const pager = document.getElementById('notice-pager');
+    if (!pager) return;
+    if (pages <= 1) { pager.innerHTML = ''; return; }
+    let btns = '<button type="button" data-action="notice-page" data-page="' + (noticeState.page - 1) + '"' + (noticeState.page === 1 ? ' disabled' : '') + ' aria-label="이전 페이지">‹</button>';
+    const from = Math.max(1, noticeState.page - 2);
+    const to = Math.min(pages, from + 4);
+    for (let i = from; i <= to; i++) btns += '<button type="button" data-action="notice-page" data-page="' + i + '" class="' + (i === noticeState.page ? 'active' : '') + '">' + i + '</button>';
+    btns += '<button type="button" data-action="notice-page" data-page="' + (noticeState.page + 1) + '"' + (noticeState.page === pages ? ' disabled' : '') + ' aria-label="다음 페이지">›</button>';
+    pager.innerHTML = btns;
+  }
+
   function pageNotices() {
+    noticeState.page = 1;
     const html = pageHead('공지사항', '레슨나라의 안내와 유의사항을 확인하세요.', [['고객지원'], ['공지사항']]) +
       '<div class="page-body"><div class="container narrow">' +
-        '<div class="notice-list">' + D.notices.map((n) => (
-          '<a class="notice-row" href="#/notice/' + n.id + '">' +
-            '<span class="pill ' + (n.cat === '고객지원' ? 'pill-violet' : 'pill-mint') + '">' + esc(n.cat) + '</span>' +
-            '<span class="title">' + esc(n.title) + '</span>' +
-            '<span class="date">' + esc(n.date) + '</span>' +
-            '<span class="hits">' + num(n.hits) + '</span>' +
-          '</a>'
-        )).join('') + '</div>' +
+        '<div class="notice-list" id="notice-list"></div>' +
+        '<div class="pager" id="notice-pager"></div>' +
         '<div class="callout" style="margin-top:18px">문의는 카카오톡 채널 <a class="kakao-inline" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">레슨나라</a>(' + esc(D.company.kakaoId) + ')로 남겨주세요. 상담시간 ' + esc(D.company.hours) + ' · ' + esc(D.company.hoursNote) + '</div>' +
       '</div></div>';
-    return { title: '공지사항 — 레슨나라', html: html };
+    return { title: '공지사항 — 레슨나라', html: html, after: paintNotices };
   }
 
   function pageNoticeDetail(id) {
@@ -1615,11 +1661,11 @@
   }
 
   function pageContact() {
-    const html = pageHead('광고 및 제휴문의', '레슨나라와 함께할 광고주, 제휴사, 뮤직쉐프 지원자를 기다립니다.', [['고객지원'], ['광고 및 제휴문의']]) +
+    const html = pageHead('광고 및 제휴문의', '레슨나라와 함께할 광고주·제휴사를 기다립니다.', [['고객지원'], ['광고 및 제휴문의']]) +
       '<div class="page-body"><div class="container">' +
         '<div class="layout-side">' +
           '<aside class="side-nav"><p class="side-title">고객지원</p>' +
-            '<a href="#/notices">공지사항</a><a href="#/qna">질문과답변</a><a href="#/reviews">이용후기</a><a href="#/faq">자주 묻는 질문</a><a href="#/contact" class="active">광고 및 제휴문의</a><a href="#/instruments">악기구입안내</a><a href="#/musicchef">뮤직쉐프</a><a href="#/governor">지사개설안내</a>' +
+            '<a href="#/notices">공지사항</a><a href="#/faq">자주 묻는 질문</a><a href="#/contact" class="active">광고 및 제휴문의</a><a href="#/instruments">악기구입안내</a><a href="#/governor">지사개설안내</a>' +
           '</aside>' +
           '<div>' +
             '<form class="form-card" data-form="contact" novalidate>' +
@@ -1633,7 +1679,7 @@
               '</div>' +
               '<div class="field"><label for="ct-type">문의 유형<span class="req">*</span></label>' +
                 '<select class="input" id="ct-type" name="type" data-label="문의 유형" required>' +
-                  '<option value="">선택해주세요</option><option>광고</option><option>제휴</option><option>뮤직쉐프 지원</option><option>악기구입</option><option>기타</option>' +
+                  '<option value="">선택해주세요</option><option>광고</option><option>제휴</option><option>악기구입</option><option>기타</option>' +
                 '</select></div>' +
               '<div class="field"><label for="ct-body">문의 내용<span class="req">*</span></label><textarea class="input" id="ct-body" name="body" data-label="문의 내용" required placeholder="문의하실 내용을 자세히 적어주세요."></textarea></div>' +
               '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="개인정보 수집 동의" required />문의 처리를 위한 개인정보(이름·연락처·이메일) 수집에 동의합니다.</label></div>' +
@@ -1679,10 +1725,12 @@
   function pageSitemap() {
     const html = pageHead('사이트맵', '레슨나라의 전체 메뉴입니다.', [['사이트맵']]) +
       '<div class="page-body"><div class="container">' +
-        '<div class="grid-3" style="gap:16px">' + D.sitemap.map((g) => (
-          '<div class="card" style="padding:22px"><h3 style="font-size:14px;font-weight:800;color:var(--violet-700);letter-spacing:.02em">' + esc(g.group) + '</h3>' +
-            '<div style="margin-top:10px;display:grid;gap:2px">' + g.items.map((it) => '<a href="' + it[1] + '" style="padding:7px 0;font-size:14px;color:var(--ink-2)">' + esc(it[0]) + '</a>').join('') + '</div></div>'
-        )).join('') + '</div>' +
+        '<div class="grid-3" style="gap:16px">' + D.sitemap.map((g) => {
+          const items = g.items.filter((it) => !isHiddenPage(it[1]));
+          if (!items.length) return '';
+          return '<div class="card" style="padding:22px"><h3 style="font-size:14px;font-weight:800;color:var(--violet-700);letter-spacing:.02em">' + esc(g.group) + '</h3>' +
+            '<div style="margin-top:10px;display:grid;gap:2px">' + items.map((it) => '<a href="' + it[1] + '" style="padding:7px 0;font-size:14px;color:var(--ink-2)">' + esc(it[0]) + '</a>').join('') + '</div></div>';
+        }).join('') + '</div>' +
         '<div class="grid-2" style="margin-top:16px">' +
           '<a class="promo p1" href="#/request"><span class="tag">Apply</span><div><h3>레슨 신청</h3><p>학생·학부모 레슨 신청서 작성</p></div><span class="go">바로가기' + ICON.arrow + '</span></a>' +
           '<a class="promo p2" href="#/teacher-register"><span class="tag">Register</span><div><h3>선생님 등록</h3><p>선생님 등록 신청서 작성</p></div><span class="go">바로가기' + ICON.arrow + '</span></a>' +
@@ -1810,23 +1858,25 @@
   }
 
   /* =========================================================
-     레슨신청 — 5단계 스텝 폼 (2026-12-11 제이(@jei338) 님 피클 요청)
+     레슨신청 — 3단계 스텝 폼 (2026-12-11 제이(@jei338) 님 피클 요청)
      ---------------------------------------------------------
-     · 홈 하단 보라색 배너에서는 1단계(이름·성별·출생연도)를 넣고 [다음]을 누르면
+     · 홈 하단 보라색 배너에서는 1단계(이름·성별·출생연도·연락처)를 넣고 [다음]을 누르면
        페이지 이동 없이 그 배너 자리(.cta-slot[data-rq-mount="inline"])에
-       이 5단계 폼이 그대로 마운트되어 2단계 → 5단계 → 접수 완료까지 이어진다.
+       이 3단계 폼이 그대로 마운트되어 2단계 → 3단계 → 접수 완료까지 이어진다.
      · `#/request` 화면은 같은 폼을 .container 안(#request-wrap)에 마운트한다.
        같은 마크업·같은 핸들러를 쓰되 두 화면에 동시에 존재하지 않으므로
        rq-* / step-panel ID·이벤트 리스너가 중복되지 않는다.
      · 모든 입력칸은 한 <form> 안의 step-panel 로 존재하고 hidden 만
        토글하므로 FormData 수집과 buildRequestPayload 스키마는 그대로다.
+     · 2026-12-11 (4차) — 이메일·동반신청·희망레슨장소·레슨형태·학력/수준·레슨목적·
+       학업수준정도·악기보유·시작희망시기를 덜어내고 1/3·2/3·3/3 세 단계로 축소했다.
      ========================================================= */
-  const RQ_STEP_TITLES = ['신청자 기본정보', '연락처·주소', '과목·장소·형태', '횟수·시간·요일', '추가 정보·동의'];
+  const RQ_STEP_TITLES = ['신청자 정보', '연락·장소·과목', '수업 조건·동의'];
   let rqState = { step: 1, carry: false, prefill: null, mount: 'page' };
 
   function rqProgress(step) {
     const help = step === 1
-      ? '약 30초면 끝나요. 다음 단계에서 연락처와 레슨 정보를 받습니다.'
+      ? '10초면 끝나는 신청자 정보입니다. 다음 단계에서 레슨 장소와 과목을 고릅니다.'
       : '입력한 내용은 그대로 남아 있어요. [← 이전]으로 언제든 고칠 수 있습니다.';
     return '<div class="req-progress">' +
       '<div class="req-segs" aria-hidden="true">' + RQ_STEP_TITLES.map((t, i) =>
@@ -1850,10 +1900,10 @@
       '<button type="submit" class="btn btn-primary btn-lg rq-submit">' + ICON.check + '레슨신청 접수하기</button></div>';
   }
 
-  /* 2단계 상단의 1단계 입력 요약 — [수정]으로 1단계에 돌아간다 */
+  /* 2단계 상단의 1단계 입력 요약 — [수정]으로 1단계에 돌아간다 (이름·성별·출생연도·연락처) */
   function rqSummaryCard(pf) {
     pf = pf || {};
-    const txt = [pf.name, pf.gender, pf.birth ? pf.birth + '년생' : ''].filter(Boolean).join(' · ');
+    const txt = [pf.name, pf.gender, pf.birth ? pf.birth + '년생' : '', pf.phone].filter(Boolean).join(' · ');
     return '<div class="rq-summary" id="rq-summary"' + (txt ? '' : ' hidden') + '>' +
       '<span class="rq-summary-ic">' + ICON.user + '</span>' +
       '<span class="rq-summary-text" data-role="rq-summary-text">' + esc(txt) + '</span>' +
@@ -1931,28 +1981,27 @@
       eventMini({ kind: 'request' }) +
       rqProgress(step) +
 
-      /* ---------- 1단계 · 신청자 기본정보 ---------- */
+      /* ---------- 1단계 · 신청자 정보 (이름·성별·출생연도·연락처) ---------- */
       '<div class="form-section rq-panel step-panel" data-step="1"' + hide(1) + '>' +
-        '<p class="hint">학부모님이 대리 신청하시는 경우, 레슨을 받을 <b>학생(자녀)</b>의 정보를 적어주세요. 연락처와 레슨 정보는 다음 단계에서 받습니다.</p>' +
-        '<div class="field"><label for="rq-name">이름' + req() + '</label><input class="input" id="rq-name" name="name" data-label="이름" required placeholder="신청자 이름" value="' + esc(pf.name || '') + '" /><span class="err">이름을 입력해주세요.</span></div>' +
+        '<p class="hint">학부모님이 대리 신청하시는 경우, 레슨을 받을 <b>학생(자녀)</b>의 정보를 적어주세요.</p>' +
+        '<div class="field"><label for="rq-name">이름' + req() + '</label><input class="input" id="rq-name" name="name" data-label="이름" required placeholder="수강생 이름" value="' + esc(pf.name || '') + '" /><span class="err">이름을 입력해주세요.</span></div>' +
         '<div class="grid-2">' +
           '<div class="field"><label>성별' + req() + '</label><div class="check-row" data-label="성별" data-required-group="gender">' +
             '<label class="check"><input type="radio" name="gender" value="남자" required' + gchk('남자') + ' />남자</label>' +
             '<label class="check"><input type="radio" name="gender" value="여자"' + gchk('여자') + ' />여자</label></div><span class="err">성별을 선택해주세요.</span></div>' +
-          '<div class="field"><label for="rq-year">출생년도' + req() + '</label><select class="input" id="rq-year" name="birth" data-label="출생년도" required>' + yearOptions(new Date().getFullYear(), 1960, pf.birth) + '</select><span class="err">출생연도를 선택해주세요.</span></div>' +
+          '<div class="field"><label for="rq-year">출생연도' + req() + '</label><select class="input" id="rq-year" name="birth" data-label="출생연도" required>' + yearOptions(new Date().getFullYear(), 1960, pf.birth) + '</select><span class="err">출생연도를 선택해주세요.</span></div>' +
         '</div>' +
+        '<div class="field"><label for="rq-phone">연락처 (휴대폰 번호)' + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="연락처" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="010-0000-0000" value="' + esc(pf.phone || '') + '" /><span class="err">휴대폰 번호 형식을 확인해주세요. (예: 010-0000-0000)</span>' +
+          '<p class="field-help">레슨 안내는 이 번호로 연락드립니다. 사이트에는 공개되지 않아요.</p></div>' +
         rqNav(1) +
       '</div>' +
 
-      /* ---------- 2단계 · 연락처·주소 ---------- */
+      /* ---------- 2단계 · 연락·장소·과목 ---------- */
       '<div class="form-section rq-panel step-panel" data-step="2"' + hide(2) + '>' +
         rqSummaryCard(pf) +
-        '<div class="grid-2">' +
-          '<div class="field"><label for="rq-phone">휴대폰 번호' + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호 형식을 확인해주세요. (예: 010-0000-0000)</span></div>' +
-          '<div class="field"><label for="rq-kakao">카카오톡 아이디</label><input class="input" id="rq-kakao" name="kakaoId" data-label="카카오톡 아이디" autocomplete="off" placeholder="선택 입력 · 예: jenna_mom" /><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
-        '</div>' +
+        '<div class="field"><label for="rq-kakao">카카오톡 아이디</label><input class="input" id="rq-kakao" name="kakaoId" data-label="카카오톡 아이디" autocomplete="off" placeholder="선택 입력 · 예: jenna_mom" /><p class="field-help"><strong>매니저가 카카오톡 메시지로 연락드립니다</strong> · 카카오톡으로 안내받으시려면 아이디를 적어주세요. 사이트에는 공개되지 않아요.</p></div>' +
         '<div class="field">' +
-          '<label for="rq-zip">주소' + req() + '</label>' +
+          '<label for="rq-zip">레슨받을 장소 주소' + req() + '</label>' +
           '<div class="zip-row">' +
             '<input class="input" id="rq-zip" name="zip" data-label="주소" required inputmode="numeric" placeholder="우편번호" />' +
             '<button class="btn btn-soft btn-sm" type="button" data-action="postcode-open">' + ICON.pin + '우편번호 검색</button>' +
@@ -1962,77 +2011,30 @@
           '<span class="err">우편번호와 도로명 주소를 입력해주세요.</span>' +
           '<p class="field-help">‘우편번호 검색’을 누르면 주소 검색창이 열리고, 선택하면 우편번호와 기본주소가 자동 입력됩니다. 검색이 안 되면 직접 입력해도 됩니다.</p>' +
         '</div>' +
-        '<div class="field"><label for="rq-email">이메일주소</label><input class="input" id="rq-email" name="email" type="email" placeholder="name@example.com" /><span class="err">이메일 형식을 확인해주세요.</span></div>' +
-        '<div class="field" style="border-top:1px dashed var(--line);padding-top:16px">' +
-          '<label class="check check-lg" style="display:flex;align-items:flex-start;gap:10px"><input type="checkbox" id="rq-companion" name="companion" value="Y" style="margin-top:2px" />' +
-            '<span><b>가족·친구 동반 신청 (선택)</b><span style="display:block;font-weight:600;color:var(--muted);font-size:12.5px;margin-top:2px">체크하면 두 번째 분(동반 신청자)의 첫 달 레슨비 2만 원 지원 대상으로 함께 접수됩니다.</span></span></label>' +
-          '<div id="rq-companion-box" hidden style="margin-top:10px">' +
-            '<input class="input" id="rq-companion-note" name="companionNote" maxlength="60" placeholder="동반 신청자 이름 · 관계 (선택)" />' +
-            '<p class="field-help">동반 신청자는 같은 레슨을 함께 받는 가족·친구입니다. 이름과 관계를 적어 주시면 매니저가 함께 안내해 드려요.</p>' +
-          '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label for="rq-subject1">희망레슨과목' + req() + '</label><select class="input" id="rq-subject1" name="subject1" data-label="희망레슨과목" required>' + instrumentOptions() + '</select><span class="err">희망레슨과목을 선택해주세요.</span></div>' +
+          '<div class="field"><label for="rq-subject2">희망레슨과목 2 (선택)</label><select class="input" id="rq-subject2" name="subject2">' + instrumentOptions() + '</select></div>' +
         '</div>' +
         rqNav(2) +
       '</div>' +
 
-      /* ---------- 3단계 · 과목·장소·형태 ---------- */
+      /* ---------- 3단계 · 수업 조건·동의 ---------- */
       '<div class="form-section rq-panel step-panel" data-step="3"' + hide(3) + '>' +
-        '<div class="grid-2">' +
-          '<div class="field"><label for="rq-level">학력/수준' + req() + '</label><select class="input" id="rq-level" name="level" data-label="학력/수준" required>' +
-            '<option value="">선택</option>' +
-            ['미취학 아동', '초등학교 저학년', '초등학교 고학년', '중학교 1', '중학교 2', '중학교 3', '고등학교 1학년', '고등학교 2학년', '고등학교 3학년', '재수생', '일반인'].map((x) => '<option>' + esc(x) + '</option>').join('') +
-          '</select><span class="err">학력/수준을 선택해주세요.</span></div>' +
-          '<div class="field"><label for="rq-goal">레슨 목적</label><select class="input" id="rq-goal" name="goal"><option value="">선택</option><option>취미 (기초·전문)</option><option>진학 및 입시</option></select></div>' +
-        '</div>' +
-        '<div class="grid-2">' +
-          '<div class="field"><label for="rq-subject1">희망레슨과목 1' + req() + '</label><select class="input" id="rq-subject1" name="subject1" data-label="희망레슨과목 1" required>' + instrumentOptions() + '</select><span class="err">희망레슨과목을 선택해주세요.</span></div>' +
-          '<div class="field"><label for="rq-subject2">희망레슨과목 2</label><select class="input" id="rq-subject2" name="subject2">' + instrumentOptions() + '</select></div>' +
-        '</div>' +
-        '<div class="field"><label>희망레슨장소' + req() + '</label><div class="check-row" data-required-group="place">' +
-          '<label class="check"><input type="radio" name="place" value="선생님 집" required />선생님 집</label>' +
-          '<label class="check"><input type="radio" name="place" value="학생 집" />학생 집</label>' +
-          '<label class="check"><input type="radio" name="place" value="별도의 장소(레슨실)" />별도의 장소(레슨실)</label></div><span class="err">희망레슨장소를 선택해주세요.</span></div>' +
-        '<div class="field"><label>희망레슨형태' + req() + '</label><div class="check-row" data-required-group="type">' +
-          '<label class="check"><input type="radio" name="type" value="개인레슨" required />개인레슨</label>' +
-          '<label class="check"><input type="radio" name="type" value="그룹레슨(2~3인)" />그룹레슨(2~3인)</label>' +
-          '<label class="check"><input type="radio" name="type" value="단체레슨(5인 이상)" />단체레슨(5인 이상)</label></div><span class="err">희망레슨형태를 선택해주세요.</span></div>' +
-        rqNav(3) +
-      '</div>' +
-
-      /* ---------- 4단계 · 횟수·시간·요일·시작시기 ---------- */
-      '<div class="form-section rq-panel step-panel" data-step="4"' + hide(4) + '>' +
         '<div class="grid-2">' +
           '<div class="field"><label for="rq-freq">레슨횟수' + req() + '</label><select class="input" id="rq-freq" name="freq" data-label="레슨횟수" required>' +
             '<option value="">선택</option>' + [1, 2, 3, 4, 5, 6, 7].map((n) => '<option>주 ' + n + '회</option>').join('') + '</select><span class="err">레슨횟수를 선택해주세요.</span></div>' +
           '<div class="field"><label for="rq-dur">수업시간' + req() + '</label><select class="input" id="rq-dur" name="duration" data-label="수업시간" required>' +
             '<option value="">선택</option>' + [40, 50, 60, 70, 80, 90, 100, 110, 120].map((n) => '<option>' + n + '분</option>').join('') + '</select><span class="err">수업시간을 선택해주세요.</span></div>' +
         '</div>' +
-        '<div class="field"><label>희망레슨요일' + req() + '</label><div class="chip-row" data-required-group="days">' +
+        '<div class="field"><label>원하는 요일' + req() + '</label><div class="chip-row" data-required-group="days">' +
           ['월', '화', '수', '목', '금', '토', '일'].map((d) => '<label class="chip"><input type="checkbox" name="days" value="' + d + '" style="display:none" />' + d + '</label>').join('') +
-        '</div><span class="err">희망레슨요일을 하나 이상 선택해주세요.</span></div>' +
-        '<div class="grid-2">' +
-          '<div class="field"><label>악기 보유 여부' + req() + '</label><div class="check-row" data-required-group="inst">' +
-            '<label class="check"><input type="radio" name="instOwned" value="보유" required />보유 (집에 악기 있음)</label>' +
-            '<label class="check"><input type="radio" name="instOwned" value="미보유" />미보유</label>' +
-            '<label class="check"><input type="radio" name="instOwned" value="대여희망" />대여 희망</label></div><span class="err">악기 보유 여부를 선택해주세요.</span>' +
-            '<p class="field-help">선생님 매칭 시 악기 준비 방법을 함께 안내해 드려요.</p></div>' +
-          '<div class="field"><label for="rq-start">레슨 시작 희망 시기' + req() + '</label><select class="input" id="rq-start" name="startWhen" data-label="레슨 시작 희망 시기" required>' +
-            '<option value="">선택</option><option>즉시</option><option>이번 달</option><option>다음 달</option><option>상담 후 결정</option></select>' +
-            '<span class="err">레슨 시작 희망 시기를 선택해주세요.</span>' +
-            '<p class="field-help">급한 일정이면 선생님 응답이 빠른 분을 우선으로 찾아드립니다.</p></div>' +
-        '</div>' +
+        '</div><span class="err">원하는 요일을 하나 이상 선택해주세요.</span></div>' +
         '<div class="field"><label for="rq-time">희망 레슨시간' + req() + '</label><select class="input" id="rq-time" name="time" data-label="희망 레슨시간" required>' +
           '<option value="">선택</option>' + ['오전 9시~12시', '오후 1시~3시', '오후 3시~6시', '오후 6시~9시', '저녁 9시 이후', '시간 협의'].map((x) => '<option>' + esc(x) + '</option>').join('') + '</select><span class="err">희망 레슨시간을 선택해주세요.</span></div>' +
-        rqNav(4) +
-      '</div>' +
-
-      /* ---------- 5단계 · 추가 정보·동의 및 접수 ---------- */
-      '<div class="form-section rq-panel step-panel" data-step="5"' + hide(5) + '>' +
-        '<div class="field" style="margin-top:0"><label for="rq-contacttime">연락가능시간대' + req() + '</label><input class="input" id="rq-contacttime" name="contactTime" data-label="연락가능시간대" required placeholder="예: 평일 오후 / 오후 3시 이후 / 상관없음" /><span class="err">연락가능시간대를 입력해주세요.</span></div>' +
-        '<div class="field"><label for="rq-level2">학업수준정도' + req() + '</label><select class="input" id="rq-level2" name="skill" data-label="학업수준정도" required>' +
-          '<option value="">선택</option><option>기초</option><option>중급</option><option>상급</option></select><span class="err">학업수준정도를 선택해주세요.</span></div>' +
-        '<div class="field"><label for="rq-note">희망사항 (선생님께 바라는 점)' + req() + '</label><textarea class="input" id="rq-note" name="note" data-label="희망사항" required placeholder="예: 아이가 처음 배우는 거라 천천히 알려주셨으면 합니다. 집에 업라이트 피아노가 있습니다."></textarea><span class="err">희망사항을 입력해주세요.</span></div>' +
-        '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="개인정보 수집 동의" required />레슨 연결을 위한 개인정보 수집·이용에 동의합니다. (이름, 연락처, 주소, 레슨 정보)</label></div>' +
-        rqNav(5) +
+        '<div class="field"><label for="rq-contacttime">연락가능시간대' + req() + '</label><input class="input" id="rq-contacttime" name="contactTime" data-label="연락가능시간대" required placeholder="예: 평일 오후 / 오후 3시 이후 / 상관없음" /><span class="err">연락가능시간대를 입력해주세요.</span></div>' +
+        '<div class="field"><label for="rq-note">희망사항 (선생님께 바라는 점)</label><textarea class="input" id="rq-note" name="note" data-label="희망사항" placeholder="선택 입력 · 예: 아이가 처음 배우는 거라 천천히 알려주셨으면 합니다. 집에 업라이트 피아노가 있습니다."></textarea><p class="field-help">적지 않으셔도 접수됩니다. 가족·친구와 함께 신청하시면 이곳에 함께 적어 주세요.</p></div>' +
+        '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="개인정보 수집 동의" required />레슨 연결을 위한 개인정보 수집·이용에 동의합니다. (이름, 성별·출생연도, 연락처, 주소, 레슨 정보)</label></div>' +
+        rqNav(3) +
         '<p style="font-size:12px;color:var(--muted);margin-top:12px">접수 내용은 레슨나라 데이터베이스에 안전하게 저장되고, 새로 들어온 레슨 게시판(마스킹 처리)에 바로 등록됩니다. 조건에 맞는 선생님들께는 매니저가 연락드립니다.</p>' +
       '</div>' +
     '</form>';
@@ -2045,7 +2047,8 @@
     const name = String((((form && form.querySelector('#rq-name')) || {}).value) || '').trim();
     const g = form && form.querySelector('input[name="gender"]:checked');
     const y = String((((form && form.querySelector('#rq-year')) || {}).value) || '');
-    return [name, g ? g.value : '', y ? y + '년생' : ''].filter(Boolean).join(' · ');
+    const phone = String((((form && form.querySelector('#rq-phone')) || {}).value) || '').trim();
+    return [name, g ? g.value : '', y ? y + '년생' : '', phone].filter(Boolean).join(' · ');
   }
 
   function rqRefreshSummary(form) {
@@ -2072,7 +2075,7 @@
     const help = form.querySelector('.req-progress-help');
     if (help) {
       help.textContent = n === 1
-        ? '약 30초면 끝나요. 다음 단계에서 연락처와 레슨 정보를 받습니다.'
+        ? '10초면 끝나는 신청자 정보입니다. 다음 단계에서 레슨 장소와 과목을 고릅니다.'
         : '입력한 내용은 그대로 남아 있어요. [← 이전]으로 언제든 고칠 수 있습니다.';
     }
     form.querySelectorAll('.req-seg').forEach((s, i) => {
@@ -2668,6 +2671,11 @@
   function freqCode(label) { const m = String(label || '').match(/주\s*(\d)/); return m ? Number(m[1]) : null; }
   function minCode(label) { const m = String(label || '').match(/(\d+)분/); return m ? (Number(m[1]) / 10) - 3 : null; }
 
+  /* ---------- 레슨신청 폼 → DB 코드 매핑 ----------
+     2026-12-11 (4차) 3단계 축소 — 화면에서 덜어낸 항목(이메일·학력/수준·레슨목적·학업수준·
+     희망레슨장소·레슨형태·동반신청·악기보유·시작희망시기)은 null 로 보낸다.
+     RPC 의 해당 인자는 모두 nullable 이고, 필수(이름·성별·출생연도·연락처·과목·횟수·요일)만
+     화면 검증과 DB 검증을 그대로 유지한다. */
   function buildRequestPayload(data, c1, c2) {
     const slot = TIME_SLOTS[data.time] || null;
     return {
@@ -2679,16 +2687,16 @@
       p_post1: data.zip || null,
       p_addr1: data.addr2 || null,
       p_addr2: data.addr3 || null,
-      p_email: data.email || null,
-      p_scholarship: levelCode(data.level),
-      p_purpose: purposeCode(data.goal),
+      p_email: null,
+      p_scholarship: null,
+      p_purpose: null,
       p_subject1: c1.s,
       p_kind1: c1.k,
       p_subject2: c2 ? c2.s : null,
       p_kind2: c2 ? c2.k : null,
-      p_hope_place: data.place,
+      p_hope_place: null,
       p_hope_place_etc: null,
-      p_lesson_form: data.type,
+      p_lesson_form: null,
       p_lesson_cnt: freqCode(data.freq),
       p_lesson_min: minCode(data.duration),
       p_start_type: slot ? slot[0] : null,
@@ -2696,15 +2704,15 @@
       p_end_type: slot ? slot[2] : null,
       p_end_hour: slot ? slot[3] : null,
       p_hope_day: (data.days || []).join(', '),
-      p_study_level: skillCode(data.skill),
+      p_study_level: null,
       p_contact_time: data.contactTime,
-      p_content: data.note,
+      p_content: String(data.note || '').trim() || null,
       p_subject_name1: data.subject1,
       p_subject_name2: data.subject2 || null,
-      p_inst_owned: data.instOwned || null,
-      p_start_when: data.startWhen || null,
-      p_companion_yn: data.companion === 'Y',
-      p_companion_note: data.companion === 'Y' ? ((data.companionNote || '').trim() || null) : null,
+      p_inst_owned: null,
+      p_start_when: null,
+      p_companion_yn: false,
+      p_companion_note: null,
     };
   }
 
@@ -2751,6 +2759,7 @@
         name: String(data.hcName || '').trim(),
         gender: String(data.hcGender || ''),
         birth: String(data.hcBirth || ''),
+        phone: String(data.phone || '').trim(),
       });
       return;
     }
@@ -2962,7 +2971,7 @@
           desc: '레슨 매니저가 확인 후 입력하신 연락처로 안내드립니다. 접수 내용은 새로 들어온 레슨 게시판에 바로 등록되었습니다.',
           meta: [
             '<span>접수번호 <b>' + lessonNo + '</b></span>',
-            '<span>과목 <b>' + esc(data.subject1) + '</b> · ' + esc(data.level || '') + '</span>',
+            '<span>희망과목 <b>' + esc(data.subject1) + '</b>' + ((data.days && data.days.length) ? ' · ' + esc([].concat(data.days).join('·')) : '') + '</span>',
             '<span>연락처 <b>' + esc(data.phone) + '</b></span>',
             (String(data.kakaoId || '').trim() ? '<span>카카오톡 아이디 <b>' + esc(String(data.kakaoId).trim()) + '</b></span>' : ''),
             (String(data.companion) === 'Y' ? '<span>동반 신청 <b>접수</b>' + (String(data.companionNote || '').trim() ? ' · ' + esc(String(data.companionNote).trim()) : '') + '</span>' : ''),
@@ -3496,6 +3505,13 @@
         renderLessonList();
         document.querySelector('.pager') && document.querySelector('.pager').scrollIntoView({ behavior: 'smooth', block: 'center' });
         break;
+      case 'notice-page': {
+        noticeState.page = Number(el.dataset.page) || 1;
+        paintNotices();
+        const list = document.getElementById('notice-list');
+        if (list) scrollToEl(list);
+        break;
+      }
       case 'reg-skip':
         if (regState.app) renderRegisterFinish(regState.app, 'skipped');
         break;
@@ -3684,6 +3700,11 @@
      ========================================================= */
   function route() {
     const path = currentPath();
+    /* 숨긴 게시판(#/qna·#/reviews·#/musicchef)으로 직접 들어오면 홈으로 돌린다(히스토리 추가 없이). */
+    if (isHiddenPage(path)) {
+      try { history.replaceState(null, '', location.pathname + location.search + '#/home'); } catch (e) { /* noop */ }
+      return pageHome();
+    }
     if (path === '#/home' || path === '#/' || path === '') return pageHome();
     if (path === '#/fees' || path === '#/subjects') return pageFees();
     if (path === '#/areas') return pageAreas();
