@@ -796,11 +796,6 @@
               '<p>레슨나라는 선생님과 학생을 최적의 조건으로 레슨 연결을 시켜드리고 있습니다. 다만, 선생님의 거주지에서 가능한 가까운 곳으로 배정되며 거리에 따라 일부 지역에서는 시간이 다소 걸릴 수 있습니다.</p>' +
               '<p>학부모님께서 내시는 수업료가 온전히 수업에 사용되는 그날까지 언제나 최선의 노력을 다하는 레슨나라가 되겠습니다.</p>' +
             '</div>' +
-            '<div style="margin-top:24px"><span class="field-label">시·도별로 선생님 찾기</span>' +
-              '<div class="chip-row" style="margin-top:8px">' +
-                D.sidos.map((s) => '<a class="chip" href="#/teachers?region=' + encodeURIComponent(s) + '">' + esc(s) + '</a>').join('') +
-              '</div>' +
-            '</div>' +
             '<div class="callout" style="margin-top:22px">더 궁금하신 사항은 카카오톡 <a class="kakao-inline" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">레슨나라</a>로 문의주시면 자세하고 친절히 상담해 드리겠습니다. · 상담시간 ' + esc(D.company.hours) + ' (' + esc(D.company.hoursNote) + ')</div>' +
           '</div>' +
           '<div class="stat-strip" style="margin-top:16px">' +
@@ -837,7 +832,6 @@
           '<div class="callout" style="margin-top:20px">레슨나라 선생님 등록을 완료하신 후, 새로 들어온 레슨 게시판에서 원하시는 레슨에 댓글(리플)을 달아주세요. 프로필 확인 후 연락 드립니다.</div>' +
           '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px">' +
             '<a class="btn btn-primary" href="#/teacher-register">선생님 등록 바로가기' + ICON.arrow + '</a>' +
-            '<a class="btn btn-ghost" href="#/lessons">새로 들어온 레슨' + ICON.arrow + '</a>' +
           '</div>' +
           '<div class="prose" style="margin-top:26px"><h3 style="font-size:16px;font-weight:800;margin-bottom:8px">등록 전 확인해주세요</h3>' +
             '<p>· 등록은 이름(실명)·휴대폰 번호·카카오톡 아이디·과목·가능 지역·자기소개만으로 1분 만에 끝납니다. 이름은 전공 인증 서류 확인과 방문 상담을 위해 본명(한글 실명)으로 적어 주세요. 주민등록번호·상세주소·증명서는 처음부터 요구하지 않습니다.</p>' +
@@ -890,7 +884,6 @@
           '</div>' +
           '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px">' +
             '<a class="btn btn-primary" href="#/request">레슨신청' + ICON.arrow + '</a>' +
-            '<a class="btn btn-ghost" href="#/lessons">새로 들어온 레슨' + ICON.arrow + '</a>' +
           '</div>' +
         '</div>' +
       '</div></div></div>';
