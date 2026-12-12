@@ -1363,4 +1363,9 @@ lessonnara-renewal/
   - `#/lessons`: `#lesson-q`·`#lesson-sido`·`#lesson-instruments` 0개, 악기 칩·`.filter-bar` 0개, 상태 필터 3개(기본 전체)·정렬 2개·`레슨 신청하기` 유지, 목록 12행 렌더·페이지 2쪽, 상태 필터 클릭·정렬 변경 정상 동작, 하단 callout 유지.
   - `#/teachers`: 부제 변경, `#teacher-q`·`#teacher-sido`·`#teacher-gu`·`#teacher-instrument`·`#teacher-subjects`·과목 칩·`.filter-bar` 0개, `전체 선생님을 한 목록에서 찾아보세요` 0회, `선생님 등록` 버튼 1, 카드 12명·`선생님 더 보기` 노출·클릭 후 24명, 마스킹 안내 유지, `#/teachers?region=서울` 로 진입하면 주소가 `#/teachers` 로 정리되고 필터 없이 12명.
   - 회귀: `#/teacher-register` 시·도 선택 칩 정상.
-- 스크린샷(JPEG): `previews/2026-12-12-areas-clean/` — `pc1280-areas`·`pc1280-areas-card`·`pc1280-process`·`pc1280-process-body`·`pc1280-guide-teacher`·`pc1280-guide-teacher-body`·`pc1280-lessons`·`pc1280-teachers`, 같은 이름의 `mobile390-*`, 그리고 라이브 `live-pc1280-*`·`live-mobile390-*`.
+- 스크린샷(JPEG): `previews/2026-12-12-areas-clean/` — `pc1280-areas`·`pc1280-areas-card`·`pc1280-process`·`pc1280-process-body`·`pc1280-guide-teacher`·`pc1280-guide-teacher-body`·`pc1280-lessons`·`pc1280-teachers`, 같은 이름의 `mobile390-*`, 그리고 라이브 `live-pc1280-*`·`live-mobile390-*`·`live-jennaoffice-*`(jenna-office 경로).
+- 라이브(`_test/areas-clean-live-20261212.py`, 읽기 전용): **111/111 통과**, Supabase 쓰기 0건.
+  - `lessonnara.com`·`github.io/lessonnara`·`github.io/jenna-office/lessonnara` 세 HTML 모두 `?v=20261212d`.
+  - 라이브 `app.js` 함수 본문: `pageAreas` 에 `시·도별로 선생님 찾기`·`#/teachers?region=` 없음, `pageProcess`·`pageGuideTeacher` 에 `#/lessons` 없음, `pageLessons` 에 `#lesson-q`·`#lesson-sido`·`#lesson-instruments`·`LESSON_CHIPS` 없음(상태·정렬·신청 버튼·목록은 유지), `pageTeachers` 부제 변경·필터 마크업 없음, `initTeachers`/`initLessons` 에 없어진 입력 참조 0.
+  - 라이브 화면(PC 1280·모바일 390, 5개 페이지 × 2 = 10회): 콘솔 오류 0·가로 넘침 0, `#/areas` 시·도 칩 0, `#/process`·`#/guide/teacher` 에 `#/lessons` 링크 0, `#/lessons` 실데이터 10행·상태 필터·정렬 동작, `#/teachers` 실데이터 12명·`선생님 더 보기` 노출.
+  - `jenna-office` 경로(`https://diverjenna0216.github.io/jenna-office/lessonnara/index.html?v=20261212d`)도 브라우저로 확인: `#/teachers` 12명·`#/lessons` 10행·제거 요소 0·콘솔 오류 0·가로 넘침 0·Supabase 쓰기 0.
