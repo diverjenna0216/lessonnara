@@ -981,7 +981,6 @@
     return list;
   }
 
-  const LESSON_CHIPS = ['피아노', '바이올린', '첼로', '플룻', '클라리넷', '리코더', '오카리나', '성악', '통기타', '드럼', '보컬', '색소폰', '우쿨렐레', '가야금'];
   const lessonLive = { rows: [], total: 0, fallback: false, loading: false, reqId: 0 };
 
   function lessonFilter() {
@@ -1013,19 +1012,14 @@
 
   function pageLessons() {
     lessonState.page = 1;
+    /* 2026-12-12 제이(@jei338) 요청 — 검색 바·시·도·악기별 필터를 걷어냈다.
+       남은 필터(상태·정렬)만으로 전체 목록을 보여 주므로 세 값은 항상 빈 문자열로 둔다. */
+    lessonState.q = '';
+    lessonState.sido = '';
+    lessonState.instrument = '';
     const statusChips = [['', '전체' ], ['active', '진행 중'], ['done', '매칭완료']];
     const html = pageHead('새로 들어온 레슨', '학생·학부모님이 신청한 레슨입니다. 마음에 맞는 레슨을 열어 [지원하기]로 바로 지원할 수 있습니다.', [['레슨신청'], ['새로 들어온 레슨']]) +
       '<div class="page-body"><div class="container">' +
-        '<div class="filter-bar" style="margin:20px 0 18px">' +
-          '<div class="field-inline grow">' + ICON.search + '<input class="input" id="lesson-q" type="search" placeholder="지역 또는 악기로 검색" value="' + esc(lessonState.q) + '" aria-label="레슨 검색" /></div>' +
-          '<select class="input" id="lesson-sido" style="width:auto;min-width:132px" aria-label="시·도 선택">' +
-            '<option value="">전체 지역</option>' + D.sidos.map((s) => '<option value="' + s + '"' + (lessonState.sido === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('') +
-          '</select>' +
-        '</div>' +
-        '<div class="chip-row scroll-x" id="lesson-instruments" style="margin-bottom:16px">' +
-          '<button class="chip' + (lessonState.instrument === '' ? ' active' : '') + '" data-action="lesson-instrument" data-value="">전체 악기</button>' +
-          LESSON_CHIPS.map((i) => '<button class="chip' + (lessonState.instrument === i ? ' active' : '') + '" data-action="lesson-instrument" data-value="' + esc(i) + '">' + esc(i) + '</button>').join('') +
-        '</div>' +
         '<div class="lesson-tools">' +
           '<div class="chip-row" id="lesson-status">' +
             statusChips.map(([v, label]) => '<button class="chip' + (lessonState.status === v ? ' active' : '') + '" data-action="lesson-status" data-value="' + v + '">' + esc(label) + '</button>').join('') +
@@ -1089,7 +1083,7 @@
   function paintLessonList(wrap) {
     if (wrap) {
       if (!lessonLive.rows.length) {
-        wrap.innerHTML = '<div class="empty"><span class="ic">' + ICON.search + '</span><h3>조건에 맞는 레슨이 없습니다</h3><p>지역이나 악기 필터를 바꿔서 다시 찾아보세요.</p></div>';
+        wrap.innerHTML = '<div class="empty"><span class="ic">' + ICON.search + '</span><h3>조건에 맞는 레슨이 없습니다</h3><p>다른 상태를 선택해서 다시 찾아보세요.</p></div>';
       } else {
         wrap.innerHTML = '<div class="list-card">' +
           '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
@@ -1121,15 +1115,8 @@
 
   function initLessons() {
     renderLessonList();
-    const q = document.getElementById('lesson-q');
-    const sido = document.getElementById('lesson-sido');
     const sort = document.getElementById('lesson-sort');
-    let t = null;
-    if (q) q.addEventListener('input', () => {
-      clearTimeout(t);
-      t = setTimeout(() => { lessonState.q = q.value.trim(); lessonState.page = 1; renderLessonList(); }, 220);
-    });
-    if (sido) sido.addEventListener('change', () => { lessonState.sido = sido.value; lessonState.page = 1; renderLessonList(); });
+    /* 검색·시·도·악기 칩은 2026-12-12 걷어냈으므로 그 입력의 리스너도 두지 않는다(null 참조 없음). */
     if (sort) sort.addEventListener('change', () => { lessonState.sort = sort.value; lessonState.page = 1; renderLessonList(); });
   }
 
@@ -3659,12 +3646,6 @@
         if (tgt) tgt.scrollIntoView({ behavior: 'smooth', block: 'start' });
         break;
       }
-      case 'lesson-instrument':
-        lessonState.instrument = el.dataset.value;
-        lessonState.page = 1;
-        document.querySelectorAll('[data-action="lesson-instrument"]').forEach((t) => t.classList.toggle('active', t.dataset.value === lessonState.instrument));
-        renderLessonList();
-        break;
       case 'lesson-status':
         lessonState.status = el.dataset.value || '';
         lessonState.page = 1;
