@@ -1318,3 +1318,40 @@ lessonnara-renewal/
   - 완료 카드 자식 노드가 `success-icon`·`h2`·`p` 3개뿐임을 DOM 으로 확인(요약·버튼 잔여 없음).
 - 스크린샷(JPEG): `previews/2026-12-12-register-finish/` — `pc1280-A-registered`·`pc1280-A-registered-card`·`pc1280-B-skipped`·`pc1280-C-pending`·`pc1280-C-pending-card`, 같은 이름의 `mobile390-*`.
 - 라이브(`_test/reg-finish-clean-live-20261212.py`, 읽기 전용): `?v=20261212a` 반영·완료 화면 마크업에 `.success-meta` 없음·콘솔 오류 0·Supabase 쓰기 0.
+
+## 34) 공개 화면 링크·필터 정리 묶음 — 레슨가능지역 시·도 찾기 / 연결절차·선생님안내 버튼 / 레슨 목록 검색·악기 필터 (2026-12-12, v=20261212c)
+제이(@jei338) 님 요청 4건을 한 번에 묶어 정리했습니다. 공개 화면에서 **다른 화면으로 보내는 링크와 필터를 줄이고, 남은 내용(안내문·단계·목록)으로 바로 읽히게** 하려는 정리입니다. 4건 모두 화면에서 요소만 걷어냈고 DB·API·알림 흐름은 그대로입니다.
+
+### 1) `#/areas` 레슨가능지역 — `시·도별로 선생님 찾기` 제거 (`pageAreas`)
+- 제거: `시·도별로 선생님 찾기` 라벨 + 17개 시·도 칩 링크(`#/teachers?region=…`) 블록.
+- 유지: `전국 방문` eyebrow, `레슨나라는 전국 어디나 방문 레슨 가능합니다.` 제목, 안내 `.prose` 2문단, 카카오톡 문의 `.callout`, 하단 `.stat-strip` 4칸(17개 시·도 방문 / 1:1 / 15분 / 0원), 좌측 `레슨안내` side-nav.
+- `.prose`(margin-top:16px) → `.callout`(margin-top:22px) 간격은 그대로 두어 위아래 여백이 자연스럽습니다.
+- `D.sidos` 는 `#/lessons` 지역 필터와 `#/teacher-register` 지역 선택에서 계속 쓰므로 데이터는 남겨 두었습니다(이 화면에서만 미사용).
+
+### 2) `#/process` 연결절차 — `새로 들어온 레슨` 버튼 제거 (`pageProcess`)
+- 제거: `[새로 들어온 레슨]`(btn-ghost → `#/lessons`) 한 개. 남은 버튼은 `[레슨신청]`(`#/request`) 하나입니다.
+- 유지: 4단계 `.step-grid`, `레슨비 안내` `.prose`, 좌측 `사용안내` side-nav, 버튼 줄(`margin-top:22px`).
+
+### 3) `#/guide/teacher` 선생님안내 — `새로 들어온 레슨` 버튼 제거 (`pageGuideTeacher`)
+- 제거: `[새로 들어온 레슨]`(btn-ghost → `#/lessons`) 한 개. 남은 버튼은 `[선생님 등록 바로가기]`(`#/teacher-register`) 하나입니다.
+- 유지: `.feature-list` 2개, `.callout`(“새로 들어온 레슨 게시판에서 … 댓글(리플)을 달아주세요” 문구는 브리프대로 그대로 둠), `등록 전 확인해주세요` `.prose` 5문단.
+
+### 4) `#/lessons` 새로 들어온 레슨 — 검색 바·악기 필터 칩 제거 (`pageLessons` / `initLessons` / 액션 핸들러)
+- 제거: `.filter-bar`(`#lesson-q` 검색 입력 + `#lesson-sido` 시·도 셀렉트)와 `#lesson-instruments` 악기별 칩 14종(+`전체 악기`).
+- 유지: 상태 필터 `#lesson-status`(전체·진행 중·매칭완료), 정렬 `#lesson-sort`(최신 등록순·지원 많은 순), `[레슨 신청하기]`(`#/request`), `#lesson-list` 전체 목록·페이지 이동, 하단 안내 `.callout`.
+- 코드 정리: `initLessons()` 에서 `#lesson-q`·`#lesson-sido` 조회와 입력/변경 리스너, 220ms 디바운스 타이머를 없애고 정렬 리스너만 남겼습니다(없는 DOM 참조 0). `case 'lesson-instrument'` 핸들러와 `LESSON_CHIPS` 상수도 함께 제거했습니다.
+- `pageLessons()` 진입 시 `lessonState.q`·`sido`·`instrument` 를 항상 `''` 로 되돌립니다. 그래서 URL 쿼리나 이전 상태가 남아 있어도 **필터 없이 전체 목록**이 뜹니다. `filterLessons()`/`lessonFilter()` 는 값이 빈 문자열이면 아무 조건도 붙이지 않으므로 손대지 않았습니다(방어용으로 남김).
+- 목록이 비었을 때 안내도 `지역이나 악기 필터를 바꿔서…` → `다른 상태를 선택해서 다시 찾아보세요.` 로 바꿨습니다(없어진 필터를 가리키지 않도록).
+
+### 5) 버전·배포
+- `index.html` 자산 버전 `?v=20261212c` (앞선 3건은 `v=20261212b` 로 먼저 배포했고, 4번째 묶음에서 c로 올렸습니다).
+- `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
+
+### 6) 검증 (실DB 쓰기 0 · 메일 0)
+- 로컬 모의(`_test/areas-clean-20261212.py`, REST·RPC·Storage·Auth 전부 가로채 모의 응답, 레슨 목록은 12행 모의 응답): **100/100 통과**, 콘솔 오류 0, PC 1280×900 · 모바일 390×844 양쪽.
+  - `#/areas`: `시·도별로 선생님 찾기` 문구 0, `#/teachers?region=` 링크 0, 유지 요소(eyebrow·h2·prose 2문단·카카오 callout·stat 4칸·side-nav) 전부 존재, 카드 자식 = eyebrow·h2·prose·callout.
+  - `#/process`: `새로 들어온 레슨` 문구·`#/lessons` 링크 0, `레슨신청` 주 버튼 1, 4단계 step-grid·레슨비 안내 유지.
+  - `#/guide/teacher`: `#/lessons` 링크 0, `선생님 등록 바로가기` 1, feature 2개·callout·등록 전 확인 prose 유지.
+  - `#/lessons`: `#lesson-q`·`#lesson-sido`·`#lesson-instruments` 0개, 악기 칩·`.filter-bar` 0개, 상태 필터 3개(기본 전체)·정렬 2개·`레슨 신청하기` 유지, 목록 12행 렌더·페이지 2쪽, 상태 필터 클릭·정렬 변경 정상 동작, 하단 callout 유지.
+  - 회귀: `#/teacher-register` 시·도 선택 칩, `#/teachers?region=서울` 목록 정상.
+- 스크린샷(JPEG): `previews/2026-12-12-areas-clean/` — `pc1280-areas`·`pc1280-areas-card`·`pc1280-process`·`pc1280-process-body`·`pc1280-guide-teacher`·`pc1280-guide-teacher-body`·`pc1280-lessons`, 같은 이름의 `mobile390-*`, 그리고 라이브 `live-pc1280-*`·`live-mobile390-*`.
