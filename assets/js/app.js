@@ -2666,17 +2666,6 @@
         '<p>' + (pending
           ? '매니저가 인증 자료를 확인한 뒤 배지를 등록해 드립니다. 보통 1~2 영업일 걸려요.'
           : '간편 등록이 끝났습니다. 아래에서 서류 사진 1장만 올리면 ‘✓ 인증 선생님’ 배지로 학부모님께 1순위 우선 추천돼요.') + '</p>' +
-        '<div class="success-meta">' +
-          '<span>접수번호 <b>' + esc(app.id) + '</b></span>' +
-          '<span>공개 표시명 <b>' + esc(D.maskName(app.name)) + '</b> · ' + esc(app.subject) + '</span>' +
-          '<span>레슨 가능지역 <b>' + esc(groupsLabel(appAreaGroups(app))) + '</b></span>' +
-          '<span>전공 인증 <b>' + (pending ? '검토 중' : '미신청 (30초 인증 가능)') + '</b></span>' +
-        '</div>' +
-        '<div style="display:flex;gap:8px;justify-content:center;margin-top:26px;flex-wrap:wrap">' +
-          '<a class="btn btn-primary" href="#/lessons">새로 들어온 레슨 보기</a>' +
-          '<a class="btn btn-ghost" href="#/teachers">선생님 목록 보기</a>' +
-          (pending ? '' : '<button class="btn btn-soft" type="button" data-action="reg-verify-later">' + ICON.badge + '다른 방법(웹메일·영상·카톡)으로 인증</button>') +
-        '</div>' +
       '</div>' +
       (pending ? verifyDoneCard() : verifyNudgeCard(app)) +
       '<div class="reg-layout" style="margin-top:16px">' +

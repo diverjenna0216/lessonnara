@@ -1293,3 +1293,28 @@ lessonnara-renewal/
 ### 9) anon 실행 권한 메모 (2026-12-11)
 - 공개 뷰 `public_teachers_view`·`public_lessons_view` 는 조회자(anon) 권한으로 `ln_mask_name` 을 평가합니다. 그래서 `ln_mask_name` 의 **`anon`·`authenticated` 실행 권한을 회수하면 공개 목록 API 가 `42501 permission denied for function ln_mask_name` (HTTP 401)** 로 실패하고, 화면은 예시 데이터로 대체됩니다.
 - 마이그레이션에 `grant execute on function public.ln_mask_name(text) to anon, authenticated;` 를 명시해 두었습니다. 이후 마스킹 함수를 고칠 때도 이 권한을 꼭 유지하세요. (적용 직후 이 권한이 빠져 약 30분간 공개 목록이 예시 데이터로 떴고, 바로 권한을 복구해 정상화했습니다.)
+
+## 33) 선생님 등록 완료 화면 정리 — 접수번호 요약·이동 버튼 3개 제거 (2026-12-12, v=20261212a)
+제이(@jei338) 님 요청으로 `#/teacher-register` 완료 화면(`renderRegisterFinish`)에서 완료 카드 안의 두 블록만 걷어냈습니다. 등록을 막 마친 선생님에게 확인 사항을 다시 나열하거나 다른 화면으로 보내지 않고, **바로 아래 서류 인증 카드로 시선이 가게** 하려는 정리입니다.
+
+### 1) 제거한 것 (`assets/js/app.js` `renderRegisterFinish`)
+- `.success-meta` 요약 박스 — `접수번호`·`공개 표시명 + 과목`·`레슨 가능지역`·`전공 인증(검토 중 / 미신청)` 4줄.
+- 버튼 3개 영역 — `[새로 들어온 레슨 보기]`(`#/lessons`)·`[선생님 목록 보기]`(`#/teachers`)·`[다른 방법(웹메일·영상·카톡)으로 인증]`(`data-action="reg-verify-later"`).
+
+### 2) 유지한 것
+- 상단 단계 배너 `regBanner`(등록 직후 = 1단계 완료, 인증 접수 = 2단계 완료 / 미신청 = ‘나중에 신청 가능’), 체크 아이콘·제목·안내 문구.
+- 서류 인증 카드: 미신청이면 `verifyNudgeCard`(지금 바로 30초 인증하기 · 내 전용 인증 링크 복사), 접수 후면 `verifyDoneCard`.
+- `내 프로필 미리보기`(`regProfilePreview`)와 `다음에 하실 일`(`regNextSteps`).
+
+### 3) 참조 점검
+- `data-action="reg-verify-later"` 는 이 화면의 버튼이 유일한 발생 지점이었습니다. 핸들러(`case 'reg-verify-later'` → `renderRegisterStep2`)와 `renderRegisterStep2` 는 남겨 두었지만, 지금은 화면에서 그 버튼이 사라져 **Step 2(전공 인증 배지 신청) 화면으로 가는 UI 경로가 없습니다.** 인증은 완료 화면의 넛지 카드(`reg-verify-now` → `reg-verify-upload`)와 프로필 수정 링크(`#/profile-update?token=…`)로 그대로 할 수 있고, 서버 RPC(`ln_profile_update`)·알림 흐름은 바뀐 것이 없습니다. 되살리려면 완료 카드에 버튼 한 줄을 다시 넣으면 됩니다.
+- `.success-meta` CSS 와 `successView()`(레슨신청·문의 완료 카드)는 다른 화면에서 계속 쓰므로 그대로 두었습니다.
+- 완료 화면에 남은 버튼의 `data-action` 은 전부 `app.js` 에 핸들러가 있는지 자동 대조했습니다(누락 0).
+
+### 4) 검증 (실DB 쓰기 0 · 메일 0)
+- 로컬 모의(`_test/reg-finish-clean-20261212.py`, REST·RPC·Storage·Auth 전부 가로채 모의 응답): **107/107 통과**, 외부 요청 0·콘솔 오류 0. PC 1280×900 · 모바일 390×844 두 화면에서 세 상태를 실제 클릭으로 확인했습니다.
+  - A 등록 직후 → B `reg-skip`(건너뛰기) → C 넛지 카드에서 서류 사진 업로드(인증 접수): 세 상태 모두 `.success-meta` 0개, `#/lessons`·`#/teachers` 링크 0개, `reg-verify-later` 0개, 문구 `접수번호`·`새로 들어온 레슨 보기`·`선생님 목록 보기`·`다른 방법(웹메일·영상·카톡)으로 인증` 0회.
+  - 유지 확인: 배너·아이콘·제목·안내문·넛지 카드(또는 접수 완료 카드)·프로필 미리보기 1개·다음에 하실 일, 접수 후 미리보기의 `인증 심사 중` 배지, 가로 넘침 없음.
+  - 완료 카드 자식 노드가 `success-icon`·`h2`·`p` 3개뿐임을 DOM 으로 확인(요약·버튼 잔여 없음).
+- 스크린샷(JPEG): `previews/2026-12-12-register-finish/` — `pc1280-A-registered`·`pc1280-A-registered-card`·`pc1280-B-skipped`·`pc1280-C-pending`·`pc1280-C-pending-card`, 같은 이름의 `mobile390-*`.
+- 라이브(`_test/reg-finish-clean-live-20261212.py`, 읽기 전용): `?v=20261212a` 반영·완료 화면 마크업에 `.success-meta` 없음·콘솔 오류 0·Supabase 쓰기 0.
