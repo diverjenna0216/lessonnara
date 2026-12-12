@@ -1319,8 +1319,8 @@ lessonnara-renewal/
 - 스크린샷(JPEG): `previews/2026-12-12-register-finish/` — `pc1280-A-registered`·`pc1280-A-registered-card`·`pc1280-B-skipped`·`pc1280-C-pending`·`pc1280-C-pending-card`, 같은 이름의 `mobile390-*`.
 - 라이브(`_test/reg-finish-clean-live-20261212.py`, 읽기 전용): `?v=20261212a` 반영·완료 화면 마크업에 `.success-meta` 없음·콘솔 오류 0·Supabase 쓰기 0.
 
-## 34) 공개 화면 링크·필터 정리 묶음 — 레슨가능지역 시·도 찾기 / 연결절차·선생님안내 버튼 / 레슨 목록 검색·악기 필터 (2026-12-12, v=20261212c)
-제이(@jei338) 님 요청 4건을 한 번에 묶어 정리했습니다. 공개 화면에서 **다른 화면으로 보내는 링크와 필터를 줄이고, 남은 내용(안내문·단계·목록)으로 바로 읽히게** 하려는 정리입니다. 4건 모두 화면에서 요소만 걷어냈고 DB·API·알림 흐름은 그대로입니다.
+## 34) 공개 화면 링크·필터 정리 묶음 — 레슨가능지역 시·도 찾기 / 연결절차·선생님안내 버튼 / 레슨·선생님 목록 검색·필터 (2026-12-12, v=20261212d)
+제이(@jei338) 님 요청 5건을 한 번에 묶어 정리했습니다. 공개 화면에서 **다른 화면으로 보내는 링크와 필터를 줄이고, 남은 내용(안내문·단계·목록)으로 바로 읽히게** 하려는 정리입니다. 5건 모두 화면에서 요소만 걷어냈고 DB·API·알림 흐름은 그대로입니다.
 
 ### 1) `#/areas` 레슨가능지역 — `시·도별로 선생님 찾기` 제거 (`pageAreas`)
 - 제거: `시·도별로 선생님 찾기` 라벨 + 17개 시·도 칩 링크(`#/teachers?region=…`) 블록.
@@ -1343,15 +1343,24 @@ lessonnara-renewal/
 - `pageLessons()` 진입 시 `lessonState.q`·`sido`·`instrument` 를 항상 `''` 로 되돌립니다. 그래서 URL 쿼리나 이전 상태가 남아 있어도 **필터 없이 전체 목록**이 뜹니다. `filterLessons()`/`lessonFilter()` 는 값이 빈 문자열이면 아무 조건도 붙이지 않으므로 손대지 않았습니다(방어용으로 남김).
 - 목록이 비었을 때 안내도 `지역이나 악기 필터를 바꿔서…` → `다른 상태를 선택해서 다시 찾아보세요.` 로 바꿨습니다(없어진 필터를 가리키지 않도록).
 
-### 5) 버전·배포
-- `index.html` 자산 버전 `?v=20261212c` (앞선 3건은 `v=20261212b` 로 먼저 배포했고, 4번째 묶음에서 c로 올렸습니다).
+### 5) `#/teachers` 레슨나라선생님 — 검색·필터·과목 칩 제거 (`pageTeachers` / `initTeachers`)
+- 부제 변경: `등록된 선생님을 과목·지역으로 찾아보세요. 전공 인증 배지와 …` → `레슨나라에 등록된 음악 선생님 목록입니다. 전공 인증 배지와 레슨 가능 지역을 확인할 수 있습니다.`
+- `.tabs-row` 안의 `전체 선생님을 한 목록에서 찾아보세요` `<p>` 삭제 → `선생님 등록` 버튼만 오른쪽 정렬(`style="justify-content:flex-end"`, 모바일에서는 기존 CSS대로 전체 폭).
+- 제거: `.filter-bar`(`#teacher-q` 검색 + `#teacher-sido` + `#teacher-gu` + `#teacher-instrument`)와 `#teacher-subjects` 과목·악기 칩 11종(+`전체 과목`).
+- 유지: `[선생님 등록]`(`#/teacher-register`), `#teacher-list` 전체 카드 목록, `[선생님 더 보기]`(`#teacher-more`), 하단 이름 마스킹·방문 가능 지역 안내 문구.
+- 코드 정리: `teacherState` 의 `q`/`subject`/`sido`/`gu`/`instrument` 는 진입 시 항상 `''` 로 초기화하고, URL 의 `?region=`·`?sido=`·`?gu=`·`?subject=` 를 상태로 옮기던 파싱을 없앴습니다(예전 시·도 칩 주소로 들어와도 **전체 목록**). `initTeachers()` 는 목록 렌더만 하고, 없어진 입력의 리스너(검색 디바운스·시·도/구·군/악기 change)를 제거했습니다. 쓰이지 않게 된 `teacherGuOptions`·`loadGuOptions`·`instrumentSelectOptions`·`TEACHER_CHIPS`·`guCache` 와 `case 'teacher-subject'` 핸들러도 함께 지웠습니다.
+- 목록이 비었을 때 안내도 `조건에 맞는 선생님이 없습니다 / 다른 지역이나 과목으로 검색해 보세요.` → `등록된 선생님이 없습니다 / 잠시 후 다시 확인해 주세요.` 로 바꿨습니다.
+
+### 6) 버전·배포
+- `index.html` 자산 버전 `?v=20261212d` (앞선 3건은 `v=20261212b`, 4번째 묶음은 `v=20261212c` 로 먼저 배포했고, 5번째 묶음에서 d로 올렸습니다).
 - `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
 
-### 6) 검증 (실DB 쓰기 0 · 메일 0)
-- 로컬 모의(`_test/areas-clean-20261212.py`, REST·RPC·Storage·Auth 전부 가로채 모의 응답, 레슨 목록은 12행 모의 응답): **100/100 통과**, 콘솔 오류 0, PC 1280×900 · 모바일 390×844 양쪽.
+### 7) 검증 (실DB 쓰기 0 · 메일 0)
+- 로컬 모의(`_test/areas-clean-20261212.py`, REST·RPC·Storage·Auth 전부 가로채 모의 응답, 레슨 12행·선생님 24행 모의 응답): **126/126 통과**, 콘솔 오류 0, PC 1280×900 · 모바일 390×844 양쪽.
   - `#/areas`: `시·도별로 선생님 찾기` 문구 0, `#/teachers?region=` 링크 0, 유지 요소(eyebrow·h2·prose 2문단·카카오 callout·stat 4칸·side-nav) 전부 존재, 카드 자식 = eyebrow·h2·prose·callout.
   - `#/process`: `새로 들어온 레슨` 문구·`#/lessons` 링크 0, `레슨신청` 주 버튼 1, 4단계 step-grid·레슨비 안내 유지.
   - `#/guide/teacher`: `#/lessons` 링크 0, `선생님 등록 바로가기` 1, feature 2개·callout·등록 전 확인 prose 유지.
   - `#/lessons`: `#lesson-q`·`#lesson-sido`·`#lesson-instruments` 0개, 악기 칩·`.filter-bar` 0개, 상태 필터 3개(기본 전체)·정렬 2개·`레슨 신청하기` 유지, 목록 12행 렌더·페이지 2쪽, 상태 필터 클릭·정렬 변경 정상 동작, 하단 callout 유지.
-  - 회귀: `#/teacher-register` 시·도 선택 칩, `#/teachers?region=서울` 목록 정상.
-- 스크린샷(JPEG): `previews/2026-12-12-areas-clean/` — `pc1280-areas`·`pc1280-areas-card`·`pc1280-process`·`pc1280-process-body`·`pc1280-guide-teacher`·`pc1280-guide-teacher-body`·`pc1280-lessons`, 같은 이름의 `mobile390-*`, 그리고 라이브 `live-pc1280-*`·`live-mobile390-*`.
+  - `#/teachers`: 부제 변경, `#teacher-q`·`#teacher-sido`·`#teacher-gu`·`#teacher-instrument`·`#teacher-subjects`·과목 칩·`.filter-bar` 0개, `전체 선생님을 한 목록에서 찾아보세요` 0회, `선생님 등록` 버튼 1, 카드 12명·`선생님 더 보기` 노출·클릭 후 24명, 마스킹 안내 유지, `#/teachers?region=서울` 로 진입하면 주소가 `#/teachers` 로 정리되고 필터 없이 12명.
+  - 회귀: `#/teacher-register` 시·도 선택 칩 정상.
+- 스크린샷(JPEG): `previews/2026-12-12-areas-clean/` — `pc1280-areas`·`pc1280-areas-card`·`pc1280-process`·`pc1280-process-body`·`pc1280-guide-teacher`·`pc1280-guide-teacher-body`·`pc1280-lessons`·`pc1280-teachers`, 같은 이름의 `mobile390-*`, 그리고 라이브 `live-pc1280-*`·`live-mobile390-*`.
