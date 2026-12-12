@@ -1410,9 +1410,7 @@
   /* 공개 화면은 성별 구분 없이 전체 선생님을 통합 목록으로 보여 줍니다.
      (관리자 페이지 #/admin 과 등록 폼 #/teacher-register 의 성별 입력·필터는 매칭 관리용으로 유지) */
   const teacherState = { subject: '', q: '', sido: '', gu: '', instrument: '', shown: 12 };
-  const TEACHER_CHIPS = ['클래식피아노', '실용음악피아노', '클래식악기', '국악', '실용음악', '음악이론', '리코더', '오카리나', '칼림바', '단소', '우쿨렐레'];
   const teacherLive = { rows: [], total: 0, loading: false, reqId: 0, fallback: false };
-  const guCache = {};
 
   function teacherFilter() {
     const f = [];
@@ -1435,72 +1433,24 @@
     return API.topAnd(f);
   }
 
-  function teacherGuOptions(sido, selected) {
-    if (!sido) return '<option value="">구·군 선택</option>';
-    const list = guCache[sido] || D.districtList(sido);
-    return '<option value="">구·군 전체</option>' + list.map((gu) => '<option value="' + esc(gu) + '"' + (selected === gu ? ' selected' : '') + '>' + esc(gu) + '</option>').join('');
-  }
-
-  function loadGuOptions(sido) {
-    if (!sido || guCache[sido] || !API || !API.select) return Promise.resolve();
-    return API.select('public_teachers_view', {
-      select: 'sigungu',
-      filter: API.topAnd([API.eq('sido', sido)]),
-      limit: 1000,
-    }).then((res) => {
-      const set = [];
-      res.rows.forEach((r) => { if (r.sigungu && set.indexOf(r.sigungu) < 0) set.push(r.sigungu); });
-      set.sort((a, b) => a.localeCompare(b, 'ko'));
-      if (set.length) guCache[sido] = set;
-      const gu = document.getElementById('teacher-gu');
-      if (gu && teacherState.sido === sido) gu.innerHTML = teacherGuOptions(sido, teacherState.gu);
-    }).catch(() => {});
-  }
-
-  function instrumentSelectOptions(selected) {
-    return '<option value="">악기 전체</option>' + Object.keys(D.instruments).map((g) =>
-      '<optgroup label="' + esc(g) + '">' + D.instruments[g].map((i) => '<option value="' + esc(i) + '"' + (selected === i ? ' selected' : '') + '>' + esc(i) + '</option>').join('') + '</optgroup>'
-    ).join('');
-  }
-
   function pageTeachers() {
-    const q = currentQuery();
-    /* 예전 성별 목록 주소(#/teachers/male, #/teachers/female, #/teachers?gender=M)는 통합 목록으로 자연스럽게 보냅니다. */
+    /* 예전 성별 목록 주소(#/teachers/male, #/teachers/female, #/teachers?gender=M)·검색 파라미터는
+       통합 목록 주소로 자연스럽게 보내고, 필터는 걸지 않고 전체 목록을 보여 줍니다. */
     if (location.hash !== '#/teachers') {
       try { history.replaceState(null, '', location.pathname + location.search + '#/teachers'); } catch (e) {}
     }
+    /* 2026-12-12 제이(@jei338) 요청 — 검색 바·시·도/구·군/악기 셀렉트·과목 칩을 걷어냈습니다.
+       값은 항상 빈 문자열로 두어 URL 에 남은 ?region=·?sido=·?gu=·?subject= 도 목록을 좁히지 않습니다. */
     teacherState.q = '';
     teacherState.subject = '';
     teacherState.sido = '';
     teacherState.gu = '';
     teacherState.instrument = '';
     teacherState.shown = 12;
-    if (q.region) {
-      if (D.pickerSidos.indexOf(q.region) >= 0) teacherState.sido = q.region;
-      else teacherState.q = q.region;
-    }
-    if (q.sido) teacherState.sido = q.sido;
-    if (q.gu) teacherState.gu = q.gu;
-    if (q.subject) teacherState.subject = q.subject;
-    const html = pageHead('레슨나라선생님', '등록된 선생님을 과목·지역으로 찾아보세요. 전공 인증 배지와 레슨 가능 지역을 확인할 수 있습니다.', [['레슨신청'], ['레슨나라선생님']]) +
+    const html = pageHead('레슨나라선생님', '레슨나라에 등록된 음악 선생님 목록입니다. 전공 인증 배지와 레슨 가능 지역을 확인할 수 있습니다.', [['레슨신청'], ['레슨나라선생님']]) +
       '<div class="page-body"><div class="container">' +
-        '<div class="tabs-row">' +
-          '<p style="font-size:13.5px;font-weight:700;color:var(--ink-2)">전체 선생님을 한 목록에서 찾아보세요</p>' +
+        '<div class="tabs-row" style="justify-content:flex-end">' +
           '<a class="btn btn-primary btn-sm" href="#/teacher-register">선생님 등록</a>' +
-        '</div>' +
-        '<div class="filter-bar" style="margin-bottom:12px">' +
-          '<div class="field-inline grow">' + ICON.search + '<input class="input" id="teacher-q" type="search" placeholder="지역·악기 검색 (예: 서초구, 리코더)" value="' + esc(teacherState.q) + '" aria-label="지역·악기 검색" /></div>' +
-          '<select class="input" id="teacher-sido" aria-label="시·도 선택" style="max-width:112px">' +
-            '<option value="">시·도 전체</option>' + D.pickerSidos.map((s) => '<option value="' + esc(s) + '"' + (teacherState.sido === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('') +
-          '</select>' +
-          '<select class="input" id="teacher-gu" aria-label="구·군 선택" style="max-width:124px"' + (teacherState.sido ? '' : ' disabled') + '>' +
-            teacherGuOptions(teacherState.sido, teacherState.gu) +
-          '</select>' +
-          '<select class="input full" id="teacher-instrument" aria-label="악기 선택" style="max-width:154px">' + instrumentSelectOptions(teacherState.instrument) + '</select>' +
-        '</div>' +
-        '<div class="chip-row scroll-x" id="teacher-subjects" style="margin-bottom:16px">' +
-          '<button class="chip' + (!teacherState.subject && !teacherState.instrument ? ' active' : '') + '" data-action="teacher-subject" data-value="">전체 과목</button>' +
-          TEACHER_CHIPS.map((name) => '<button class="chip' + ((teacherState.subject === name || teacherState.instrument === name) ? ' active' : '') + '" data-action="teacher-subject" data-value="' + esc(name) + '">' + esc(name) + '</button>').join('') +
         '</div>' +
         /* 2026-12-06 제이(@jei338) 요청 — 공개 선생님 목록의 인원수(전체·조건·표시)는 노출하지 않는다. */
         '<div id="teacher-list" class="teacher-grid"><div class="list-loading" style="grid-column:1/-1">선생님 목록을 불러오는 중…</div></div>' +
@@ -1569,7 +1519,7 @@
     if (!list) return;
     list.innerHTML = teacherLive.rows.length
       ? teacherLive.rows.map(teacherCard).join('')
-      : '<div class="empty" style="grid-column:1/-1"><span class="ic">' + ICON.users + '</span><h3>조건에 맞는 선생님이 없습니다</h3><p>다른 지역이나 과목으로 검색해 보세요.</p></div>';
+      : '<div class="empty" style="grid-column:1/-1"><span class="ic">' + ICON.users + '</span><h3>등록된 선생님이 없습니다</h3><p>잠시 후 다시 확인해 주세요.</p></div>';
     const more = document.getElementById('teacher-more');
     if (more) more.style.display = teacherLive.total > teacherLive.rows.length ? '' : 'none';
     if (teacherLive.fallback) {
@@ -1582,41 +1532,7 @@
 
   function initTeachers() {
     renderTeacherList();
-    if (teacherState.sido) loadGuOptions(teacherState.sido);
-    const q = document.getElementById('teacher-q');
-    let t = null;
-    if (q) q.addEventListener('input', () => {
-      clearTimeout(t);
-      t = setTimeout(() => { teacherState.q = q.value.trim(); teacherState.shown = 12; renderTeacherList(); }, 220);
-    });
-    const sido = document.getElementById('teacher-sido');
-    const gu = document.getElementById('teacher-gu');
-    if (sido) sido.addEventListener('change', () => {
-      teacherState.sido = sido.value;
-      teacherState.gu = '';
-      teacherState.shown = 12;
-      if (gu) {
-        gu.innerHTML = teacherGuOptions(sido.value);
-        gu.disabled = !sido.value;
-      }
-      loadGuOptions(sido.value);
-      renderTeacherList();
-    });
-    if (gu) gu.addEventListener('change', () => {
-      teacherState.gu = gu.value;
-      teacherState.shown = 12;
-      renderTeacherList();
-    });
-    const ins = document.getElementById('teacher-instrument');
-    if (ins) ins.addEventListener('change', () => {
-      teacherState.instrument = ins.value;
-      teacherState.shown = 12;
-      if (ins.value && D.subjectGroupOf[ins.value]) {
-        teacherState.subject = D.subjectGroupOf[ins.value];
-        document.querySelectorAll('[data-action="teacher-subject"]').forEach((el) => el.classList.toggle('active', el.dataset.value === teacherState.subject));
-      }
-      renderTeacherList();
-    });
+    /* 검색·시·도·구·군·악기·과목 필터는 2026-12-12 걷어냈으므로 그 입력의 리스너도 두지 않습니다(null 참조 없음). */
   }
 
   /* =========================================================
@@ -3607,21 +3523,6 @@
             () => toast('복사가 차단되었습니다. 아이디: ' + D.company.kakaoId));
         } else { toast('채널 아이디: ' + D.company.kakaoId); }
         break;
-      case 'teacher-subject': {
-        const v = el.dataset.value;
-        const isInstrumentChip = D.extraInstruments.indexOf(v) >= 0;
-        teacherState.subject = isInstrumentChip ? '' : v;
-        teacherState.instrument = isInstrumentChip ? v : '';
-        teacherState.shown = 12;
-        document.querySelectorAll('[data-action="teacher-subject"]').forEach((t) => {
-          const val = t.dataset.value;
-          t.classList.toggle('active', isInstrumentChip ? val === v : (val === v && !teacherState.instrument));
-        });
-        const insSel = document.getElementById('teacher-instrument');
-        if (insSel) insSel.value = isInstrumentChip ? v : '';
-        renderTeacherList();
-        break;
-      }
       case 'teacher-more':
         teacherState.shown += 12;
         renderTeacherList();
