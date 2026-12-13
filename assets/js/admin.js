@@ -155,9 +155,9 @@ window.LNAdmin = (function () {
        · 내부 갱신(저장 후 다시 그리기)은 replaceState로 표시만 바꿔 항목을 더 쌓지 않는다.
        · 상세의 ✕ 버튼은 history.back()으로 쌓아 둔 항목을 소비해, 뒤로가기 한 번에 목록으로 간다.
        · 해시가 바뀌는 이동(#/home ↔ #/admin)은 app.js의 hashchange가 화면을 다시 그리므로 손대지 않는다. */
-  const DETAIL_FOR_TAB = { teachers: 'teacher', lessons: 'lesson', members: 'member' };
-  const DETAIL_BOX = { teacher: 'adm-teacher-detail', lesson: 'adm-lesson-detail', member: 'adm-member-detail' };
-  const DETAIL_KINDS = ['teacher', 'lesson', 'member'];
+  const DETAIL_FOR_TAB = { teachers: 'teacher', lessons: 'lesson', members: 'member', notices: 'notice' };
+  const DETAIL_BOX = { teacher: 'adm-teacher-detail', lesson: 'adm-lesson-detail', member: 'adm-member-detail', notice: 'adm-notice-detail' };
+  const DETAIL_KINDS = ['teacher', 'lesson', 'member', 'notice'];
   let detailHist = null;   /* 지금 열려 있는 상세가 쌓아 둔 항목 — { kind, id, scrollY } */
   let viewHref = location.href;  /* 지금 화면이 그려진 주소 — popstate가 해시 이동인지 구분하는 기준 */
 
@@ -197,6 +197,7 @@ window.LNAdmin = (function () {
     /* 선생님 상세를 닫으면 감춰 두었던 목록 영역을 그대로 다시 보여 준다(다시 그리지 않으므로 검색·필터·페이지 유지) */
     if (kind === 'teacher') setTeacherDetailMode(false);
     if (kind === 'lesson') setLessonDetailMode(false);
+    if (kind === 'notice') markNoticeRowOpen();
   }
   function clearAllDetails() {
     DETAIL_KINDS.forEach(clearDetailBox);
@@ -220,6 +221,7 @@ window.LNAdmin = (function () {
     if (kind === 'teacher') openTeacher(id, { history: false });
     else if (kind === 'lesson') openLesson(id, { history: false });
     else if (kind === 'member') openMember(id, { history: false });
+    else if (kind === 'notice') openAdminNotice(id, { history: false });
   }
   /* ---------- 선생님 상세 전용 화면 — 2026-12-11 ----------
      ‘선생님 관리’에서 선생님을 누르면 목록 영역(검색·크기·필터·요약·목록·페이저)을 감추고 상세만 보여 준다.
@@ -263,6 +265,7 @@ window.LNAdmin = (function () {
     setTeacherDetailMode(false);
     setLessonDetailMode(false);
     state.teacher.open = null;
+    if (state.notice) state.notice.open = null;
     if (detailHist) {
       try {
         const st = Object.assign({}, (window.history && window.history.state) || {});
@@ -2550,7 +2553,7 @@ window.LNAdmin = (function () {
   const NOTICE_CATS = ['레슨안내', '고객지원', '사용안내', '이벤트'];
 
   function noticeStateObj() {
-    if (!state.notice) state.notice = { rows: null, error: '', draft: null };
+    if (!state.notice) state.notice = { rows: null, error: '', draft: null, open: null };
     return state.notice;
   }
   function kstTodayIso() {
@@ -2564,6 +2567,7 @@ window.LNAdmin = (function () {
         '<span class="adm-dim">작성·수정·삭제한 내용은 공개 화면 <a href="#/notices" target="_blank" rel="noopener">#/notices</a> 에 바로 반영됩니다.</span>' +
       '</div>' +
       '<div id="adm-notice-form"></div>' +
+      '<div id="adm-notice-detail"></div>' +
       '<div class="adm-list" id="adm-notice-list"><div class="list-loading">불러오는 중…</div></div>' +
       '<p class="adm-hint-line">새 공지는 맨 위에 새 번호로 올라갑니다(기존 번호 3171 … 42 는 그대로). 조회수는 공개 화면에서 공지를 열 때마다 자동으로 올라갑니다.</p>';
   }
@@ -2581,6 +2585,8 @@ window.LNAdmin = (function () {
       s.error = err.message || '목록을 불러오지 못했습니다.';
     }
     paintAdminNotices();
+    /* 열어 둔 상세가 있으면 고친 내용·상태를 그 자리에서 다시 그린다 */
+    paintNoticeDetail();
   }
 
   function noticePreview(n) {
@@ -2588,11 +2594,115 @@ window.LNAdmin = (function () {
     return line.length > 46 ? line.slice(0, 46) + '…' : line;
   }
 
+  /* 2026-12-13 (v=20261213b) 제이(@jei338) 님 피클 요청 — 공지 본문의 글자 주소를 링크로.
+     app.js와 같은 규칙: 원문을 URL 토큰과 나머지로 나눠 각각 esc() 한 뒤 http(s):// 토큰만 <a> 로 감싼다. */
+  const NOTICE_URL_RE = new RegExp("https?://[A-Za-z0-9_.~:/?#\\[\\]@!$&'()*+,;=%\\-]+", 'gi');
+  const NOTICE_URL_TAIL = /[.,;:!?'"\u201d\u2019\u00bb\u2026]+$/;
+
+  function trimNoticeUrl(u) {
+    let s = u;
+    for (;;) {
+      const tail = s.match(NOTICE_URL_TAIL);
+      if (tail) { s = s.slice(0, -tail[0].length); continue; }
+      const close = s.match(/[)\]}]$/);
+      if (!close) break;
+      const ch = close[0];
+      const open = ch === ')' ? '(' : ch === ']' ? '[' : '{';
+      if (s.split(ch).length - 1 > s.split(open).length - 1) { s = s.slice(0, -1); continue; }
+      break;
+    }
+    return s;
+  }
+
+  function linkifyNoticeText(text) {
+    const raw = String(text == null ? '' : text);
+    let out = '';
+    let last = 0;
+    let m;
+    NOTICE_URL_RE.lastIndex = 0;
+    while ((m = NOTICE_URL_RE.exec(raw)) !== null) {
+      const url = trimNoticeUrl(m[0]);
+      if (url.slice(url.indexOf('://') + 3).replace(/[^A-Za-z0-9]/g, '') === '') continue;
+      out += esc(raw.slice(last, m.index)) +
+        '<a class="notice-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(url) + '</a>';
+      last = m.index + url.length;
+    }
+    return out + esc(raw.slice(last));
+  }
+
+  /* 제목을 누르면 열리는 상세 보기 — 목록에 이미 불러온 행으로만 그린다(추가 DB 요청 없음).
+     상세 안에서 수정·공개/비공개 전환·삭제·닫기가 모두 동작하고, 저장 뒤에는 목록과 함께 다시 그려진다. */
+  function noticeReadHtml(n) {
+    const body = (n.body || []).filter((p) => String(p).trim() !== '');
+    if (!body.length) return '<p class="adm-dim">본문이 비어 있습니다.</p>';
+    return body.map((p) => '<p>' + linkifyNoticeText(p) + '</p>').join('');
+  }
+
+  function noticeDetailPanelHtml(n) {
+    return '<div class="adm-detail card adm-notice-detail" id="adm-notice-detail-box">' +
+      '<div class="adm-detail-head"><div>' +
+        '<span class="adm-detail-kicker">NOTICE #' + esc(n.id) + '</span>' +
+        '<h2>' + esc(n.title) + '</h2>' +
+        '<p>' + esc(n.date) + ' · 조회 ' + num(n.hits) + '</p>' +
+      '</div>' +
+      '<button class="adm-close" type="button" data-admin-action="notice-close" aria-label="공지 상세 닫기">✕</button></div>' +
+      '<div class="adm-notice-meta">' +
+        '<span class="adm-st ' + (n.published ? 'adm-done' : 'adm-mute') + '">' + (n.published ? '공개' : '비공개') + '</span>' +
+        '<span class="adm-st ' + (n.cat === '고객지원' ? 'adm-web' : 'adm-ing') + '">' + esc(n.cat || '-') + '</span>' +
+        '<span class="adm-dim">' + esc(n.date) + ' · 조회 ' + num(n.hits) + (n.published ? ' · 공개 화면에 보임' : ' · 공개 화면에서 숨김') + '</span>' +
+      '</div>' +
+      '<div class="adm-notice-read">' + noticeReadHtml(n) + '</div>' +
+      '<div class="adm-notice-actions">' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="notice-edit" data-id="' + esc(n.id) + '">수정</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="notice-publish" data-id="' + esc(n.id) + '" data-on="' + (n.published ? '1' : '0') + '">' + (n.published ? '비공개로 전환' : '공개로 전환') + '</button>' +
+        '<button class="btn btn-ghost btn-sm adm-danger" type="button" data-admin-action="notice-delete" data-id="' + esc(n.id) + '">삭제</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="notice-close">닫기</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function paintNoticeDetail() {
+    const box = document.getElementById('adm-notice-detail');
+    if (!box) return;
+    const s = noticeStateObj();
+    if (s.open == null || s.error) { box.innerHTML = ''; return; }
+    const n = (s.rows || []).find((x) => Number(x.id) === Number(s.open));
+    if (!n) { s.open = null; box.innerHTML = ''; return; }
+    box.innerHTML = noticeDetailPanelHtml(n);
+    markNoticeRowOpen();
+  }
+
+  function markNoticeRowOpen() {
+    const id = (state.notice && state.notice.open != null) ? String(state.notice.open) : '';
+    document.querySelectorAll('#adm-notice-list .adm-row-notice[data-id]').forEach((row) => {
+      row.classList.toggle('is-open', !!id && row.dataset.id === id);
+    });
+  }
+
+  function openAdminNotice(id, opt) {
+    const s = noticeStateObj();
+    const n = (s.rows || []).find((x) => Number(x.id) === Number(id));
+    if (!n) { toastAdmin('공지를 찾지 못했습니다. 목록을 다시 불러와 주세요.'); return; }
+    s.open = Number(id);
+    markDetailOpen('notice', id, opt);
+    paintNoticeDetail();
+    const box = document.getElementById('adm-notice-detail-box');
+    if (box && (!opt || opt.scroll !== false)) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closeAdminNotice() {
+    const s = noticeStateObj();
+    s.open = null;
+    const box = document.getElementById('adm-notice-detail');
+    if (box) box.innerHTML = '';
+    markNoticeRowOpen();
+  }
+
   function noticeAdminRow(n) {
-    return '<div class="adm-row adm-row-notice' + (n.published ? '' : ' is-hidden') + '">' +
+    return '<div class="adm-row adm-row-notice' + (n.published ? '' : ' is-hidden') + '" data-id="' + esc(n.id) + '">' +
         '<span class="adm-mono">#' + esc(n.id) + '</span>' +
         '<span><span class="adm-st ' + (n.cat === '고객지원' ? 'adm-web' : 'adm-ing') + '">' + esc(n.cat || '-') + '</span></span>' +
-        '<span class="adm-cell2"><b>' + esc(n.title) + '</b><span>' + esc(noticePreview(n)) + '</span></span>' +
+        '<span class="adm-cell2"><button class="adm-notice-titlebtn" type="button" data-admin-action="notice-view" data-id="' + esc(n.id) + '" aria-label="' + esc(n.title) + ' 본문 열기"><b>' + esc(n.title) + '</b><span>' + esc(noticePreview(n)) + '</span></button></span>' +
         '<span class="adm-date">' + esc(n.date) + '</span>' +
         '<span class="adm-mono">' + num(n.hits) + '</span>' +
         '<span><button class="adm-st ' + (n.published ? 'adm-done' : 'adm-mute') + ' adm-notice-pub" type="button"' +
@@ -2622,6 +2732,7 @@ window.LNAdmin = (function () {
     list.innerHTML = '<div class="adm-row adm-row-head adm-row-notice">' +
         '<span>번호</span><span>분류</span><span>제목</span><span>날짜</span><span>조회</span><span>상태</span><span class="adm-rowselcell-head">관리</span>' +
       '</div>' + rows.map(noticeAdminRow).join('');
+    markNoticeRowOpen();
   }
 
   function noticeFormHtml(d) {
@@ -4344,6 +4455,16 @@ window.LNAdmin = (function () {
         break;
       }
       /* 공지사항 (2026-12-13) */
+      case 'notice-view':
+        openAdminNotice(el.dataset.id);
+        break;
+      case 'notice-close':
+        /* 쌓아 둔 히스토리 항목을 되돌려 닫는다 — 뒤로가기 한 번에 목록으로 */
+        if (detailHist && detailHist.kind === 'notice') {
+          try { window.history.back(); break; } catch (e) { /* 히스토리를 못 쓰면 아래에서 직접 닫는다 */ }
+        }
+        closeAdminNotice();
+        break;
       case 'notice-new':
         openNoticeForm(null);
         break;

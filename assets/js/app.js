@@ -1626,13 +1626,54 @@
     return { title: '공지사항 — 레슨나라', html: html, after: loadNotices };
   }
 
+  /* 2026-12-13 (v=20261213b) 제이(@jei338) 님 피클 요청 — 공지 본문에 글자로 적힌 주소를
+     누를 수 있는 링크로 바꾼다.
+     · 순서가 중요하다: 원문을 URL 토큰과 나머지 글자로 먼저 나누고, 두 쪽 모두 esc() 한 뒤
+       http(s):// 로 시작한 토큰만 <a> 로 감싼다. javascript:·data: 같은 다른 스킴은 글자 그대로 남는다.
+     · 주소 뒤에 붙은 문장부호(.,!? 등)·닫는 괄호·한글 조사는 주소에서 떼어 본문 글자로 돌려준다.
+       (URL 문자 집합에 한글이 없으므로 ‘…com입니다’ 는 …com 에서 끊긴다.) */
+  const NOTICE_URL_RE = new RegExp("https?://[A-Za-z0-9_.~:/?#\\[\\]@!$&'()*+,;=%\\-]+", 'gi');
+  const NOTICE_URL_TAIL = /[.,;:!?'"\u201d\u2019\u00bb\u2026]+$/;
+
+  function trimNoticeUrl(u) {
+    let s = u;
+    for (;;) {
+      const tail = s.match(NOTICE_URL_TAIL);
+      if (tail) { s = s.slice(0, -tail[0].length); continue; }
+      const close = s.match(/[)\]}]$/);
+      if (!close) break;
+      const ch = close[0];
+      const open = ch === ')' ? '(' : ch === ']' ? '[' : '{';
+      if (s.split(ch).length - 1 > s.split(open).length - 1) { s = s.slice(0, -1); continue; }
+      break;
+    }
+    return s;
+  }
+
+  function linkifyNoticeText(text) {
+    const raw = String(text == null ? '' : text);
+    let out = '';
+    let last = 0;
+    let m;
+    NOTICE_URL_RE.lastIndex = 0;
+    while ((m = NOTICE_URL_RE.exec(raw)) !== null) {
+      const url = trimNoticeUrl(m[0]);
+      /* ‘http://’ 만 남은 경우처럼 주소 알맹이가 없으면 링크로 만들지 않는다 */
+      if (url.slice(url.indexOf('://') + 3).replace(/[^A-Za-z0-9]/g, '') === '') continue;
+      out += esc(raw.slice(last, m.index)) +
+        '<a class="notice-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(url) + '</a>';
+      last = m.index + url.length;
+    }
+    return out + esc(raw.slice(last));
+  }
+
   function noticeDetailHtml(n, prev, next) {
     return '<article class="card" style="padding:clamp(20px,3vw,32px)">' +
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="' + noticePill(n.cat) + '">' + esc(n.cat) + '</span>' +
         '<span id="notice-hits" style="font-size:12.5px;color:var(--muted)">' + esc(n.date) + ' · 조회 ' + num(n.hits) + '</span></div>' +
         '<h2 style="font-size:clamp(20px,2.5vw,26px);font-weight:800;letter-spacing:-.03em;margin-top:12px;line-height:1.45">' + esc(n.title) + '</h2>' +
         '<hr class="hr" style="margin:18px 0" />' +
-        '<div class="prose">' + (n.body || []).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div>' +
+        '<div class="prose">' + (n.body || []).map(function (p) { return '<p>' + linkifyNoticeText(p) + '</p>'; }).join('') + '</div>' +
       '</article>' +
       '<div style="display:grid;gap:8px;margin-top:14px">' +
         (prev ? '<a class="notice-row" style="background:#fff;border:1px solid var(--line);border-radius:12px" href="#/notice/' + prev.id + '"><span class="pill pill-gray">이전</span><span class="title">' + esc(prev.title) + '</span></a>' : '') +
