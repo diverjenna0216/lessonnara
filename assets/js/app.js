@@ -613,7 +613,7 @@
         '</div>' +
       '</div></section>';
 
-    return { title: '레슨나라 — 전국 음악 방문레슨 매칭', html: hero + eventBanner() + quick + trust + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
+    return { title: '레슨나라 | 유아·성인 피아노 방문레슨 · 바이올린 1:1 개인레슨 (월 10만 원~)', html: hero + eventBanner() + quick + trust + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
   }
 
   /* 홈 배너 1단계(신청자 기본정보 · 4개 모두 필수) — 인라인이 시작되는 폼. [다음]은 openInlineRequest()로 이어진다.
