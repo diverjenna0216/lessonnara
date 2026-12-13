@@ -401,18 +401,18 @@ window.LNApi = (function () {
        (RLS: is_lessonnara_admin() — anon 은 INSERT/UPDATE/DELETE 권한 자체가 없다)
      · 조회수는 ln_notice_hit(id) RPC 로만 +1
      ========================================================= */
-  const NOTICE_SELECT = 'id,cat,title,date,hits,is_published,sort_no,created_at,updated_at';
+  const NOTICE_SELECT = 'id,cat,title,date,hits,body,is_published,sort_no,created_at,updated_at';
 
   /* DB 행 → 화면 모델. body 는 줄바꿈으로 나눈 문단 배열(예전 data.js 의 body 배열과 같은 모양) */
   function noticeFromRow(r) {
-    const body = String(r.body == null ? '' : r.body).replace(/\r\n/g, '\n');
+    const raw = String(r.body == null ? '' : r.body).replace(/\r\n?/g, '\n');
     return {
       id: r.id,
       cat: r.cat || '',
       title: r.title || '',
       date: r.date ? String(r.date).slice(0, 10) : '',
       hits: Number(r.hits || 0),
-      body: body.split('\n').map((s) => s.trim()).filter((s) => s.length > 0),
+      body: raw.split('\n').map((line) => line.trim()).filter((line) => line.length > 0),
       published: r.is_published !== false,
       sortNo: r.sort_no == null ? null : Number(r.sort_no),
       createdAt: r.created_at || '',

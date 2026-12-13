@@ -1355,7 +1355,7 @@ lessonnara-renewal/
 - `index.html` 자산 버전 `?v=20261212d` (앞선 3건은 `v=20261212b`, 4번째 묶음은 `v=20261212c` 로 먼저 배포했고, 5번째 묶음에서 d로 올렸습니다).
 - `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
 
-### 7) 검증 (실DB 쓰기 0 · 메일 0)
+### 6) 검증 (실DB 쓰기 0 · 메일 0)
 - 로컬 모의(`_test/areas-clean-20261212.py`, REST·RPC·Storage·Auth 전부 가로채 모의 응답, 레슨 12행·선생님 24행 모의 응답): **126/126 통과**, 콘솔 오류 0, PC 1280×900 · 모바일 390×844 양쪽.
   - `#/areas`: `시·도별로 선생님 찾기` 문구 0, `#/teachers?region=` 링크 0, 유지 요소(eyebrow·h2·prose 2문단·카카오 callout·stat 4칸·side-nav) 전부 존재, 카드 자식 = eyebrow·h2·prose·callout.
   - `#/process`: `새로 들어온 레슨` 문구·`#/lessons` 링크 0, `레슨신청` 주 버튼 1, 4단계 step-grid·레슨비 안내 유지.
@@ -1398,14 +1398,21 @@ lessonnara-renewal/
 - 정렬은 `done`·`done_unverified` 일 때만 현행화 날짜 최신순, `undone`·`전체` 는 기존 기본 정렬(최근 접속 순) 유지.
 - 안내바(`adm-activebar-chip`) `현행화 미완료` + `프로필을 아직 현행화하지 않은 선생님 N명 · 최근 접속 순` + `[현행화 필터 해제]`.
 
-### 5) 버전·배포
+### 5) 선생님 관리 하단 `✓ 인증 요청 카톡 문구 복사` — 30명씩 페이지 (제이 3차 요청)
+- 지금까지 `rows.slice(0, 30)` 으로 30명까지만 보이고 다음으로 넘어갈 버튼이 없어, 미인증 선생님이 많으면 뒤쪽 사람에게는 문구를 복사할 수 없었습니다.
+- 30명 기준 페이지네이션을 붙였습니다: `1~30 / 65명`·`1 / 3페이지` 표시 + `‹ 이전`/`다음 ›` 버튼(끝 페이지에서는 비활성), 마지막 사람까지 도달 가능.
+- 검색어·필터로 대상이 바뀌면 1페이지로 초기화하고, 페이지를 넘겨도 `<details open>` 펼친 상태를 유지합니다(렌더 전 `details[open]` 을 읽어 그대로 다시 붙임).
+- 목록 행 그리드를 5칸으로 맞춰 `상세` 버튼이 아래로 떨어지지 않게 했고, 모바일에서는 이름 한 줄 + 버튼 3개 한 줄로 정리했습니다.
+
+### 6) 버전·배포
 - `index.html` 자산 버전 `?v=20261213a`.
 - `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
 
-### 6) 검증 (실DB 쓰기 0 · 메일 0)
+### 7) 검증 (실DB 쓰기 0 · 메일 0)
 - DB: 마이그레이션 **드라이런(begin…rollback)** 으로 표·정책 3종·트리거 2종·권한·새 번호(3172)·정렬·조회수 RPC 동작 확인 후 실제 적용 → `9건/공개 9/최대 id 3171`. 적용 후 `anon` 으로 INSERT·UPDATE·DELETE 호출 → **401(권한 없음)**, 공개 SELECT 9건, `ln_notice_hit` 호출 시 `hits+1`·`updated_at` 불변(검증 후 원래 값 복구).
-- 로컬 모의(`_test/notices-crud-local-20261213.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase): **98/98 통과**, 콘솔 오류 0, 실서버 요청 0. PC 1280×900·모바일 390×844 양쪽에서 실제 클릭으로:
+- 로컬 모의(`_test/notices-crud-local-20261213.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase, `select` 컬럼까지 실제처럼 좁혀 응답): **118/118 통과**, 콘솔 오류 0, 실서버 요청 0. PC 1280×900·모바일 390×844 양쪽에서 실제 클릭으로:
   - 공개 `#/notices` 5건 + 2페이지 4건, 1번=레슨나라의 약속, 마지막=42, 가로 넘침 0 / `#/notice/3171` 제목·본문 6문단·breadcrumb·이전/다음·`조회 1`(+1 반영)·문서 제목 / 없는 공지 안내.
   - 관리자: 공지 탭 9건 → 새 공지(분류 이벤트·본문 2문단) 등록 시 **#3172·맨 위**로 저장되고 공개 목록 맨 위에 즉시 노출 → 제목 수정 반영 → 비공개 전환 시 공개 목록에서 사라짐 → 공개 복귀 → 삭제 확인창 후 9건 복귀. 다른 탭 회귀 정상.
   - 현행화 필터: 옵션 4개 · 전체 5명(모의) · `미완료` 2명(최근 접속 순) · `완료` 3명(현행화 날짜 최신순) · `완료·미인증` 1명 · 해제 시 5명 복귀, 안내바 라벨 확인.
-- 스크린샷(JPEG): `previews/2026-12-13-notices/` — `notices-01-list`·`notices-02-page2`·`notices-03-detail`·`admin-01-notice-list`·`admin-02-notice-form`·`admin-03-notice-new`·`admin-04-teacher-undone` 각 `-pc`(1280)·`-mobile`(390).
+  - 카톡 문구 복사 페이지: 미인증 65명(모의) → 1페이지 30명(`1~30 / 65명`·`1 / 3페이지`) → 다음 30명(`31~60`) → 마지막 5명(`61~65`)·`다음` 비활성·마지막 사람(미인증01)까지 도달 → 이전 30명, 페이지 이동 중 `details open` 유지, 필터 변경 시 1페이지 초기화.
+- 스크린샷(JPEG): `previews/2026-12-13-notices/` — `notices-01-list`·`notices-02-page2`·`notices-03-detail`·`admin-01-notice-list`·`admin-02-notice-form`·`admin-03-notice-new`·`admin-04-teacher-undone`·`admin-05-verify-req-page1`·`admin-06-verify-req-page3` 각 `-pc`(1280)·`-mobile`(390).

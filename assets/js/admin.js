@@ -1834,20 +1834,49 @@ window.LNAdmin = (function () {
   }
 
   /* 미인증 선생님 — 인증 요청 문구를 한 번에 복사할 수 있는 관리자 전용 목록 */
-  function paintVerifyReq() {
-    const box = document.getElementById('adm-verify-req');
-    if (!box) return;
+  /* ✓ 인증 요청 카톡 문구 복사 — 미인증 선생님 전체를 30명씩 페이지로 넘겨 본다.
+     2026-12-13 제이(@jei338) 요청: 30명에서 잘리던 목록에 이전/다음 페이지를 붙여 끝까지 볼 수 있게. */
+  const VERIFY_REQ_PAGE = 30;
+  let verifyReqPage = 1;
+  let verifyReqSig = '';
+
+  function verifyReqRows() {
     const all = state.teacher.all || [];
     /* 현재 걸린 필터(과목·지역·이름 등)에 맞는 미인증 선생님만 보여 준다 */
     const base = teacherFilterActive() ? all.filter(teacherMatches) : all;
-    const rows = base.filter((r) => !r.m_verified && !isInactive(r));
-    if (!rows.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<details class="adm-verify-req card">' +
+    return base.filter((r) => !r.m_verified && !isInactive(r));
+  }
+
+  function paintVerifyReq() {
+    const box = document.getElementById('adm-verify-req');
+    if (!box) return;
+    const rows = verifyReqRows();
+    if (!rows.length) { box.innerHTML = ''; verifyReqSig = ''; return; }
+    /* 검색·필터가 바뀌어 대상이 달라지면 1페이지부터. 같은 목록이면 보던 페이지를 유지한다. */
+    const sig = rows.length + '|' + rows.slice(0, 3).map((r) => r.m_user_no).join(',') + '|' +
+      rows.slice(-3).map((r) => r.m_user_no).join(',');
+    if (sig !== verifyReqSig) { verifyReqSig = sig; verifyReqPage = 1; }
+    const pages = Math.max(1, Math.ceil(rows.length / VERIFY_REQ_PAGE));
+    if (verifyReqPage > pages) verifyReqPage = 1;
+    if (verifyReqPage < 1) verifyReqPage = 1;
+    const start = (verifyReqPage - 1) * VERIFY_REQ_PAGE;
+    const shown = rows.slice(start, start + VERIFY_REQ_PAGE);
+    const wasOpen = !!box.querySelector('details[open]');
+    const pager = pages <= 1 ? '' :
+      '<div class="adm-verify-pager">' +
+        '<span class="adm-dim">' + num(start + 1) + '~' + num(start + shown.length) + ' / ' + num(rows.length) + '명</span>' +
+        '<span class="adm-dim">' + verifyReqPage + ' / ' + pages + '페이지</span>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="verify-req-page" data-page="' + (verifyReqPage - 1) + '"' +
+          (verifyReqPage === 1 ? ' disabled' : '') + '>‹ 이전</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="verify-req-page" data-page="' + (verifyReqPage + 1) + '"' +
+          (verifyReqPage === pages ? ' disabled' : '') + '>다음 ›</button>' +
+      '</div>';
+    box.innerHTML = '<details class="adm-verify-req card"' + (wasOpen ? ' open' : '') + '>' +
       '<summary><b>✓ 인증 요청 카톡 문구 복사</b> <span class="adm-st adm-wait">미인증 ' + num(rows.length) + '명</span>' +
         '<span class="adm-dim">— 선생님 이름·본인 전용 링크가 자동으로 채워집니다 (자동 발송 없음 · 복사·문자만)</span></summary>' +
       '<div class="adm-verify-req-body">' +
-        '<p class="adm-dim" style="margin:8px 0 4px;font-size:12px">목록의 검색·필터가 그대로 적용됩니다. [전공 인증 → 미인증]이나 이름 검색으로 좁혀서 한 분씩 보내 주세요.</p>' +
-        rows.slice(0, 30).map((r) => '<div class="adm-verify-req-row">' +
+        '<p class="adm-dim" style="margin:8px 0 4px;font-size:12px">목록의 검색·필터가 그대로 적용됩니다. 30명씩 페이지로 넘겨 보거나, [전공 인증 → 미인증]·이름 검색으로 좁혀 주세요.</p>' +
+        shown.map((r) => '<div class="adm-verify-req-row">' +
           '<span class="adm-name">' + esc(dash(r.m_name)) +
             (birthLine(birthOf(r)) ? ' <span class="adm-birth">' + esc(birthLine(birthOf(r))) + '</span>' : '') + '</span>' +
           '<span class="adm-dim">' + esc(teacherSubject(r)) + '</span>' +
@@ -1855,7 +1884,7 @@ window.LNAdmin = (function () {
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-verify-sms" data-id="' + esc(r.m_user_no) + '">문자</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-open" data-id="' + esc(r.m_user_no) + '">상세</button>' +
         '</div>').join('') +
-        (rows.length > 30 ? '<p class="adm-dim" style="margin:8px 0 0;font-size:12px">목록이 많아 30명까지만 보입니다. 검색어나 필터로 좁혀 주세요.</p>' : '') +
+        pager +
       '</div></details>';
   }
 
@@ -4374,6 +4403,20 @@ window.LNAdmin = (function () {
         const sel = document.getElementById('adm-t-verified');
         if (sel) sel.value = '';
         applyTeacherFilters(true);
+        break;
+      }
+      /* ✓ 인증 요청 카톡 문구 복사 목록 페이지 이동 (2026-12-13) */
+      case 'verify-req-page': {
+        const n = Number(el.dataset.page) || 1;
+        const box = document.getElementById('adm-verify-req');
+        const open = !!(box && box.querySelector('details[open]'));
+        verifyReqPage = n;
+        paintVerifyReq();
+        /* 페이지를 넘겨도 펼친 상태 유지 + 같은 위치에서 보이게 */
+        const box2 = document.getElementById('adm-verify-req');
+        const det = box2 && box2.querySelector('details');
+        if (det && open) det.open = true;
+        if (det) { det.scrollIntoView({ block: 'nearest' }); }
         break;
       }
       /* 현행화 안내바의 해제 → 현행화 필터만 해제(정렬도 기본으로 돌아간다) */

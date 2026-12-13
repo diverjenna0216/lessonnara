@@ -1163,9 +1163,9 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-verify-req[open]>summary::before{content:'▾'}
 .adm-verify-req>summary b{font-size:14px}
 .adm-verify-req>summary .adm-dim{font-size:12px}
-.adm-verify-req-row{display:grid;grid-template-columns:1.2fr 1.4fr auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line)}
+.adm-verify-req-row{display:grid;grid-template-columns:1.2fr 1.4fr auto auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line)}
 .adm-verify-req-row .adm-name{min-width:0}
-@media(max-width:680px){.adm-verify-req-row{grid-template-columns:1fr auto auto}.adm-verify-req-row>.adm-dim{display:none}}
+@media(max-width:680px){.adm-verify-req-row{grid-template-columns:1fr 1fr 1fr}.adm-verify-req-row .adm-name{grid-column:1/-1}.adm-verify-req-row>.adm-dim{display:none}.adm-verify-req-row .btn{width:100%}}
 .adm-mono{font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .adm-addr{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm-mail{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
@@ -1842,4 +1842,15 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .adm-row-notice .adm-notice-acts .adm-actbtn{flex:1 1 0;justify-content:center;min-height:34px;font-size:12.5px}
   .adm-notice-fields{grid-template-columns:1fr}
   .adm-notice-top .btn{width:100%}
+}
+
+/* ✓ 인증 요청 카톡 문구 복사 — 30명씩 페이지 (2026-12-13) */
+.adm-verify-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 2px;padding-top:10px;border-top:1px dashed var(--line)}
+.adm-verify-pager .adm-dim{font-size:12px;font-variant-numeric:tabular-nums}
+.adm-verify-pager .btn:first-of-type{margin-left:auto}
+.adm-verify-pager .btn[disabled]{opacity:.45;cursor:default}
+@media(max-width:520px){
+  .adm-verify-pager{gap:6px}
+  .adm-verify-pager .btn:first-of-type{margin-left:0}
+  .adm-verify-pager .btn{flex:1 1 0}
 }
