@@ -394,8 +394,110 @@ window.LNApi = (function () {
     };
   }
 
+  /* =========================================================
+     2026-12-13 (v=20261213a) — 공지사항 ln_notices
+     · 공개 읽기: anon 키로 공개된 공지만 (RLS: is_published)
+     · 관리자 쓰기: 로그인 액세스 토큰을 Authorization 으로 넘긴다
+       (RLS: is_lessonnara_admin() — anon 은 INSERT/UPDATE/DELETE 권한 자체가 없다)
+     · 조회수는 ln_notice_hit(id) RPC 로만 +1
+     ========================================================= */
+  const NOTICE_SELECT = 'id,cat,title,date,hits,is_published,sort_no,created_at,updated_at';
+
+  /* DB 행 → 화면 모델. body 는 줄바꿈으로 나눈 문단 배열(예전 data.js 의 body 배열과 같은 모양) */
+  function noticeFromRow(r) {
+    const body = String(r.body == null ? '' : r.body).replace(/\r\n/g, '\n');
+    return {
+      id: r.id,
+      cat: r.cat || '',
+      title: r.title || '',
+      date: r.date ? String(r.date).slice(0, 10) : '',
+      hits: Number(r.hits || 0),
+      body: body.split('\n').map((s) => s.trim()).filter((s) => s.length > 0),
+      published: r.is_published !== false,
+      sortNo: r.sort_no == null ? null : Number(r.sort_no),
+      createdAt: r.created_at || '',
+      updatedAt: r.updated_at || '',
+      raw: r,
+    };
+  }
+
+  /* 공개 목록 — 공개된 공지만, sort_no 큰 값이 위(새 공지가 맨 위) */
+  async function noticeList() {
+    const res = await select('ln_notices', {
+      select: NOTICE_SELECT,
+      filter: 'is_published=eq.true',
+      order: 'sort_no.desc,id.desc',
+    });
+    return res.rows.map(noticeFromRow);
+  }
+
+  /* 공개 단건 — 없거나 비공개면 null */
+  async function noticeGet(id) {
+    const safe = String(id == null ? '' : id).replace(/[^0-9]/g, '');
+    if (!safe) return null;
+    const res = await select('ln_notices', {
+      select: NOTICE_SELECT,
+      filter: 'is_published=eq.true&id=eq.' + safe,
+      limit: 1,
+    });
+    return res.rows.length ? noticeFromRow(res.rows[0]) : null;
+  }
+
+  /* 조회수 +1 — 실패해도 화면 동작에는 영향이 없도록 호출부에서 조용히 넘긴다 */
+  function noticeHit(id) { return rpc('ln_notice_hit', { p_id: Number(id) }); }
+
+  /* ---------- 관리자 CRUD (액세스 토큰 필요) ---------- */
+  async function noticeRequest(token, method, query, body) {
+    const res = await fetch(BASE + '/rest/v1/ln_notices' + (query || ''), {
+      method: method,
+      headers: {
+        apikey: KEY,
+        Authorization: 'Bearer ' + (token || KEY),
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    if (!res.ok) {
+      const err = new Error((data && (data.message || data.hint)) || ('HTTP ' + res.status));
+      err.status = res.status;
+      err.code = data && data.code;
+      throw err;
+    }
+    return Array.isArray(data) ? data.map(noticeFromRow) : data;
+  }
+
+  /* 관리자 목록 — 비공개 공지까지 모두 */
+  function noticeAdminList(token) {
+    return noticeRequest(token, 'GET', '?select=' + NOTICE_SELECT + '&order=sort_no.desc,id.desc');
+  }
+  /* 새 공지 — id·sort_no 는 DB 가 정한다(새 번호, 맨 위) */
+  function noticeCreate(token, n) {
+    return noticeRequest(token, 'POST', '', {
+      cat: n.cat, title: n.title, date: n.date, body: n.body, is_published: n.published !== false,
+    });
+  }
+  function noticeUpdate(token, id, n) {
+    const patch = { cat: n.cat, title: n.title, date: n.date, body: n.body, is_published: n.published !== false };
+    return noticeRequest(token, 'PATCH', '?id=eq.' + Number(id), patch);
+  }
+  function noticeSetPublished(token, id, on) {
+    return noticeRequest(token, 'PATCH', '?id=eq.' + Number(id), { is_published: on === true });
+  }
+  function noticeDelete(token, id) {
+    return noticeRequest(token, 'DELETE', '?id=eq.' + Number(id));
+  }
+
   return {
     BASE: BASE, KEY: KEY, select: select, count: count, rpc: rpc,
+    NOTICE_SELECT: NOTICE_SELECT, noticeFromRow: noticeFromRow,
+    noticeList: noticeList, noticeGet: noticeGet, noticeHit: noticeHit,
+    noticeAdminList: noticeAdminList, noticeCreate: noticeCreate, noticeUpdate: noticeUpdate,
+    noticeSetPublished: noticeSetPublished, noticeDelete: noticeDelete,
     SUBJECT: SUBJECT, KIND: KIND, CAREER: CAREER, TEACHER_TYPE: TEACHER_TYPE,
     SCHOLARSHIP: SCHOLARSHIP, SCHOLARSHIP_SHORT: SCHOLARSHIP_SHORT, PURPOSE: PURPOSE,
     STUDY_LEVEL: STUDY_LEVEL, DAYPART: DAYPART, LESSON_CNT: LESSON_CNT, LESSON_MIN: LESSON_MIN,

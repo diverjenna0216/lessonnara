@@ -352,6 +352,19 @@ window.LNAdmin = (function () {
     }
     return res.json();
   }
+  /* 공지사항 쓰기 — api.js 의 관리자 함수를 로그인 토큰으로 부르고,
+     토큰 만료(401)면 갱신해 한 번만 다시 시도한다. */
+  async function noticeWrite(fn, args) {
+    const token = (session && session.access_token) || '';
+    try {
+      return await fn.apply(null, [token].concat(args || []));
+    } catch (err) {
+      if (err && err.status === 401 && await refreshToken()) {
+        return fn.apply(null, [session.access_token].concat(args || []));
+      }
+      throw err;
+    }
+  }
 
   function sessionExpired() {
     session = null;
@@ -661,6 +674,8 @@ window.LNAdmin = (function () {
     if (s.verified === 'queue' && !verifyQueueRow(x)) return false;
     if (s.prof === 'done' && !hasProfileUpdate(x)) return false;
     if (s.prof === 'done_unverified' && !(hasProfileUpdate(x) && x.m_verified !== true)) return false;
+    /* 2026-12-13 제이(@jei338) 요청 — 아직 현행화하지 않은 선생님만 (m_profile_updated_at 이 빈값) */
+    if (s.prof === 'undone' && hasProfileUpdate(x)) return false;
     if (s.career && Number(x.m_career || 0) < Number(s.career)) return false;
     if (s.edu && !eduHit(x, s.edu)) return false;
     if (s.target && !targetHit(x, s.target)) return false;
@@ -886,6 +901,7 @@ window.LNAdmin = (function () {
         tabBtn('calendar', '📅 일정 캘린더') +
         tabBtn('members', '전체 회원') +
         tabBtn('sales', '💰 월 매출') +
+        tabBtn('notices', '📌 공지사항') +
       '</div>' +
       '<div id="adm-panel"></div>' +
       '<div id="adm-pwd"></div>';
@@ -959,12 +975,14 @@ window.LNAdmin = (function () {
       : tab === 'match' ? matchPanel()
       : tab === 'calendar' ? calendarPanel()
       : tab === 'sales' ? salesPanel()
+      : tab === 'notices' ? noticesPanel()
       : membersPanel();
     if (tab === 'lessons') { loadLessons(force); }
     else if (tab === 'teachers') { loadTeachers(force); }
     else if (tab === 'match') { loadMatchPanel(); }
     else if (tab === 'calendar') { loadCalendar(force); }
     else if (tab === 'sales') { loadSales(force); }
+    else if (tab === 'notices') { loadAdminNotices(); }
     else { loadMembers(force); }
     paintInactiveHints();
   }
@@ -1096,7 +1114,7 @@ window.LNAdmin = (function () {
         fcell('구·군', sigunguSelectHtml('adm-t-sigungu', 'teacher')) +
         fcell('동·지역명', '<input class="input adm-finput" id="adm-t-dong" type="search" value="' + esc(s.dong) + '" placeholder="예: 송도, 판교, 잠실" aria-label="동·지역명" />') +
         fcell('전공 인증', selectHtml('adm-t-verified', [['', '전체'], ['queue', '검토 대기'], ['y', '인증'], ['n', '미인증']], s.verified, 'adm-finput')) +
-        fcell('현행화 여부', selectHtml('adm-t-prof', [['', '전체'], ['done', '현행화 완료'], ['done_unverified', '현행화 완료 · 미인증']], s.prof, 'adm-finput')) +
+        fcell('현행화 여부', selectHtml('adm-t-prof', [['', '전체'], ['done', '현행화 완료'], ['done_unverified', '현행화 완료 · 미인증'], ['undone', '현행화 미완료']], s.prof, 'adm-finput')) +
         fcell('경력', selectHtml('adm-t-career', [['', '전체'], ['3', '3년 이상'], ['5', '5년 이상']], s.career, 'adm-finput')) +
         fcell('학력·구분', selectHtml('adm-t-edu', [['', '전체'], ['college', '대졸 이상'], ['grad', '대학원']], s.edu, 'adm-finput')) +
         fcell('레슨 대상', selectHtml('adm-t-target', [['', '전체'], ['kid', '유아·초등'], ['teen', '중·고등'], ['adult', '성인·취미'], ['exam', '입시·전공']], s.target, 'adm-finput')) +
@@ -1691,8 +1709,8 @@ window.LNAdmin = (function () {
     const s = state.teacher;
     if (resetPage) s.page = 1;
     const rows = (s.all || []).filter(teacherMatches);
-    /* 현행화 필터를 걸면 현행화 날짜 최신순 — ‘전체’일 때는 기존 기본 정렬(최근 접속 순) 유지 */
-    if (s.prof) {
+    /* 현행화 ‘완료’ 필터를 걸면 현행화 날짜 최신순 — ‘전체’·‘미완료’일 때는 기본 정렬(최근 접속 순) 유지 */
+    if (s.prof === 'done' || s.prof === 'done_unverified') {
       rows.sort((a, b) => {
         const ta = profileTime(a);
         const tb = profileTime(b);
@@ -1780,7 +1798,11 @@ window.LNAdmin = (function () {
         '<span class="adm-dim">서류 사진이 올라온 미인증 선생님 · 전체 ' + num((s.all || []).length) + '명 중 ' + num(s.total) + '명</span>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearbar">전체 보기</button>';
     }
-    if (s.prof) {
+    if (s.prof === 'undone') {
+      html += '<span class="adm-activebar-chip">현행화 미완료</span>' +
+        '<span class="adm-dim">프로필을 아직 현행화하지 않은 선생님 ' + num(s.total) + '명 · 최근 접속 순</span>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearprof">현행화 필터 해제</button>';
+    } else if (s.prof) {
       html += '<span class="adm-activebar-chip">' + (s.prof === 'done_unverified' ? '현행화 완료 · 미인증' : '현행화 완료') + ' 최신순</span>' +
         '<span class="adm-dim">프로필을 현행화한 선생님 ' + num(s.total) + '명 · 날짜 최신순으로 보는 중</span>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearprof">현행화 필터 해제</button>';
@@ -2488,6 +2510,202 @@ window.LNAdmin = (function () {
     html += '<span class="adm-page-info">' + cur + ' / ' + pages + '</span>';
     el.innerHTML = html;
     el.dataset.reload = '';
+  }
+
+  /* =========================================================
+     2026-12-13 (v=20261213a) · 공지사항 관리
+     제이(@jei338) 님 피클 요청 — #/admin 에서 공지를 직접 쓰고·고치고·지운다.
+     · 표 public.ln_notices (RLS: anon 은 공개된 공지만 읽기, 쓰기는 is_lessonnara_admin 만)
+     · 목록은 비공개 공지까지 보이고, [공개/비공개] 배지를 눌러 바로 전환한다.
+     ========================================================= */
+  const NOTICE_CATS = ['레슨안내', '고객지원', '사용안내', '이벤트'];
+
+  function noticeStateObj() {
+    if (!state.notice) state.notice = { rows: null, error: '', draft: null };
+    return state.notice;
+  }
+  function kstTodayIso() {
+    const t = kstToday();
+    return t.y + '-' + ('0' + t.m).slice(-2) + '-' + ('0' + t.d).slice(-2);
+  }
+
+  function noticesPanel() {
+    return '<div class="adm-notice-top">' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="notice-new">＋ 새 공지 작성</button>' +
+        '<span class="adm-dim">작성·수정·삭제한 내용은 공개 화면 <a href="#/notices" target="_blank" rel="noopener">#/notices</a> 에 바로 반영됩니다.</span>' +
+      '</div>' +
+      '<div id="adm-notice-form"></div>' +
+      '<div class="adm-list" id="adm-notice-list"><div class="list-loading">불러오는 중…</div></div>' +
+      '<p class="adm-hint-line">새 공지는 맨 위에 새 번호로 올라갑니다(기존 번호 3171 … 42 는 그대로). 조회수는 공개 화면에서 공지를 열 때마다 자동으로 올라갑니다.</p>';
+  }
+
+  async function loadAdminNotices() {
+    const list = document.getElementById('adm-notice-list');
+    if (!list) return;
+    const s = noticeStateObj();
+    if (!s.rows) list.innerHTML = '<div class="list-loading">불러오는 중…</div>';
+    try {
+      const rows = await noticeWrite(API.noticeAdminList, []);
+      s.rows = rows || [];
+      s.error = '';
+    } catch (err) {
+      s.error = err.message || '목록을 불러오지 못했습니다.';
+    }
+    paintAdminNotices();
+  }
+
+  function noticePreview(n) {
+    const line = (n.body && n.body.length) ? n.body[0] : '';
+    return line.length > 46 ? line.slice(0, 46) + '…' : line;
+  }
+
+  function noticeAdminRow(n) {
+    return '<div class="adm-row adm-row-notice' + (n.published ? '' : ' is-hidden') + '">' +
+        '<span class="adm-mono">#' + esc(n.id) + '</span>' +
+        '<span><span class="adm-st ' + (n.cat === '고객지원' ? 'adm-web' : 'adm-ing') + '">' + esc(n.cat || '-') + '</span></span>' +
+        '<span class="adm-cell2"><b>' + esc(n.title) + '</b><span>' + esc(noticePreview(n)) + '</span></span>' +
+        '<span class="adm-date">' + esc(n.date) + '</span>' +
+        '<span class="adm-mono">' + num(n.hits) + '</span>' +
+        '<span><button class="adm-st ' + (n.published ? 'adm-done' : 'adm-mute') + ' adm-notice-pub" type="button"' +
+          ' data-admin-action="notice-publish" data-id="' + esc(n.id) + '" data-on="' + (n.published ? '1' : '0') + '"' +
+          ' title="눌러서 공개/비공개를 바꿉니다">' + (n.published ? '공개' : '비공개') + '</button></span>' +
+        '<span class="adm-actcell adm-notice-acts">' +
+          '<button class="adm-actbtn" type="button" data-admin-action="notice-edit" data-id="' + esc(n.id) + '">수정</button>' +
+          '<button class="adm-actbtn" type="button" data-admin-action="notice-delete" data-id="' + esc(n.id) + '">삭제</button>' +
+        '</span>' +
+      '</div>';
+  }
+
+  function paintAdminNotices() {
+    const list = document.getElementById('adm-notice-list');
+    if (!list) return;
+    const s = noticeStateObj();
+    if (s.error) {
+      list.innerHTML = '<div class="adm-empty">' + esc(s.error) +
+        '<div style="margin-top:12px"><button class="btn btn-ghost btn-sm" type="button" data-admin-action="notice-reload">다시 시도</button></div></div>';
+      return;
+    }
+    const rows = s.rows || [];
+    if (!rows.length) {
+      list.innerHTML = '<div class="adm-empty">등록된 공지사항이 없습니다. [＋ 새 공지 작성]으로 첫 공지를 써 보세요.</div>';
+      return;
+    }
+    list.innerHTML = '<div class="adm-row adm-row-head adm-row-notice">' +
+        '<span>번호</span><span>분류</span><span>제목</span><span>날짜</span><span>조회</span><span>상태</span><span class="adm-rowselcell-head">관리</span>' +
+      '</div>' + rows.map(noticeAdminRow).join('');
+  }
+
+  function noticeFormHtml(d) {
+    const isNew = !d.id;
+    const cats = (d.cat && NOTICE_CATS.indexOf(d.cat) < 0) ? NOTICE_CATS.concat([d.cat]) : NOTICE_CATS;
+    return '<div class="adm-detail card adm-notice-form" id="adm-notice-form-box">' +
+      '<div class="adm-detail-head"><div>' +
+        '<span class="adm-detail-kicker">' + (isNew ? 'NEW NOTICE' : 'NOTICE #' + esc(d.id)) + '</span>' +
+        '<h2>' + (isNew ? '새 공지 작성' : '공지 수정') + '</h2>' +
+        '<p>' + (isNew ? '저장하면 공개 화면 맨 위에 새 번호로 올라갑니다.' : '고친 내용은 저장하는 즉시 공개 화면에 반영됩니다.') + '</p>' +
+      '</div>' +
+      '<button class="adm-close" type="button" data-admin-action="notice-cancel" aria-label="닫기">✕</button></div>' +
+      '<div class="adm-notice-fields">' +
+        '<label class="adm-notice-field"><span>분류</span><select class="input" id="adm-notice-cat">' +
+          cats.map((c) => '<option value="' + esc(c) + '"' + (c === d.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
+        '</select></label>' +
+        '<label class="adm-notice-field"><span>날짜</span><input class="input" id="adm-notice-date" type="date" value="' + esc(d.date || '') + '" /></label>' +
+        '<label class="adm-notice-field full"><span>제목</span><input class="input" id="adm-notice-title" type="text" maxlength="120" value="' + esc(d.title) + '" placeholder="예) 12월 레슨 안내" /></label>' +
+        '<label class="adm-notice-field full"><span>본문</span><textarea class="input adm-notice-body" id="adm-notice-body" rows="12" placeholder="문단은 줄바꿈(Enter)으로 나눕니다.">' + esc(d.body) + '</textarea></label>' +
+        '<label class="adm-notice-check"><input type="checkbox" id="adm-notice-pub"' + (d.published ? ' checked' : '') + ' /> <span>공개 (체크를 풀면 공개 목록에서 숨깁니다)</span></label>' +
+      '</div>' +
+      '<div class="adm-notice-actions">' +
+        '<button class="btn btn-primary" type="button" data-admin-action="notice-save">' + (isNew ? '공지 등록' : '저장') + '</button>' +
+        '<button class="btn btn-ghost" type="button" data-admin-action="notice-cancel">취소</button>' +
+        (isNew ? '' : '<button class="btn btn-ghost adm-danger" type="button" data-admin-action="notice-delete" data-id="' + esc(d.id) + '">삭제</button>') +
+      '</div>' +
+    '</div>';
+  }
+
+  function openNoticeForm(id) {
+    const s = noticeStateObj();
+    const box = document.getElementById('adm-notice-form');
+    if (!box) return;
+    if (id == null) {
+      s.draft = { id: null, cat: '레슨안내', title: '', date: kstTodayIso(), body: '', published: true };
+    } else {
+      const n = (s.rows || []).find((x) => Number(x.id) === Number(id));
+      if (!n) { toastAdmin('공지를 찾지 못했습니다. 목록을 다시 불러와 주세요.'); return; }
+      s.draft = { id: n.id, cat: n.cat, title: n.title, date: n.date, body: (n.body || []).join('\n'), published: n.published };
+    }
+    box.innerHTML = noticeFormHtml(s.draft);
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const t = document.getElementById('adm-notice-title');
+    if (t) setTimeout(() => { try { t.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 140);
+  }
+
+  function closeNoticeForm() {
+    const s = noticeStateObj();
+    s.draft = null;
+    const box = document.getElementById('adm-notice-form');
+    if (box) box.innerHTML = '';
+  }
+
+  async function saveNotice(btn) {
+    const s = noticeStateObj();
+    const d = s.draft;
+    if (!d) return;
+    const val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+    const cat = val('adm-notice-cat') || d.cat;
+    const date = val('adm-notice-date');
+    const title = (val('adm-notice-title') || '').trim();
+    const body = val('adm-notice-body') || '';
+    const pubEl = document.getElementById('adm-notice-pub');
+    const published = pubEl ? !!pubEl.checked : true;
+    if (!title) { toastAdmin('제목을 입력해 주세요.'); return; }
+    if (!body.trim()) { toastAdmin('본문을 입력해 주세요.'); return; }
+    if (!date) { toastAdmin('날짜를 골라 주세요.'); return; }
+    const isNew = !d.id;
+    const payload = { cat: cat, title: title, date: date, body: body.trim(), published: published };
+    if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+    try {
+      const saved = isNew
+        ? await noticeWrite(API.noticeCreate, [payload])
+        : await noticeWrite(API.noticeUpdate, [d.id, payload]);
+      const one = Array.isArray(saved) ? saved[0] : saved;
+      closeNoticeForm();
+      await loadAdminNotices();
+      toastAdmin(isNew
+        ? '공지를 등록했습니다.' + (one && one.id ? ' (#' + one.id + ')' : '')
+        : '공지를 저장했습니다. 공개 화면에 바로 반영됩니다.');
+    } catch (err) {
+      toastAdmin(err.message || '저장하지 못했습니다.');
+      if (btn) { btn.disabled = false; btn.textContent = isNew ? '공지 등록' : '저장'; }
+    }
+  }
+
+  async function deleteNotice(id, btn) {
+    const n = (noticeStateObj().rows || []).find((x) => Number(x.id) === Number(id));
+    const label = n ? '‘' + n.title + '’' : '#' + id;
+    if (!window.confirm('공지 ' + label + '을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다. 잠시 감추려면 상태를 [비공개]로 바꿔 주세요.')) return;
+    if (btn) { btn.disabled = true; btn.textContent = '삭제 중…'; }
+    try {
+      await noticeWrite(API.noticeDelete, [id]);
+      const s = noticeStateObj();
+      if (s.draft && Number(s.draft.id) === Number(id)) closeNoticeForm();
+      await loadAdminNotices();
+      toastAdmin('공지를 삭제했습니다.');
+    } catch (err) {
+      toastAdmin(err.message || '삭제하지 못했습니다.');
+      if (btn) { btn.disabled = false; btn.textContent = '삭제'; }
+    }
+  }
+
+  async function toggleNoticePublish(id, on, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      await noticeWrite(API.noticeSetPublished, [id, on]);
+      await loadAdminNotices();
+      toastAdmin(on ? '공개로 바꿨습니다. 공개 화면에 보입니다.' : '비공개로 바꿨습니다. 공개 화면에서 사라집니다.');
+    } catch (err) {
+      toastAdmin(err.message || '상태를 저장하지 못했습니다.');
+      if (btn) btn.disabled = false;
+    }
   }
 
   /* ---------- password ---------- */
@@ -4096,6 +4314,28 @@ window.LNAdmin = (function () {
         }).catch((err) => toastAdmin(err.message || '변경하지 못했습니다.'));
         break;
       }
+      /* 공지사항 (2026-12-13) */
+      case 'notice-new':
+        openNoticeForm(null);
+        break;
+      case 'notice-edit':
+        openNoticeForm(el.dataset.id);
+        break;
+      case 'notice-cancel':
+        closeNoticeForm();
+        break;
+      case 'notice-save':
+        saveNotice(el);
+        break;
+      case 'notice-delete':
+        deleteNotice(el.dataset.id, el);
+        break;
+      case 'notice-publish':
+        toggleNoticePublish(el.dataset.id, el.dataset.on !== '1', el);
+        break;
+      case 'notice-reload':
+        loadAdminNotices();
+        break;
       case 'adm-lesson-search':
         state.lesson.q = (document.getElementById('adm-lesson-q') || {}).value || '';
         applyLessonFilters(true);

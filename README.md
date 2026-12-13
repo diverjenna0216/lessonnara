@@ -1369,3 +1369,43 @@ lessonnara-renewal/
   - 라이브 `app.js` 함수 본문: `pageAreas` 에 `시·도별로 선생님 찾기`·`#/teachers?region=` 없음, `pageProcess`·`pageGuideTeacher` 에 `#/lessons` 없음, `pageLessons` 에 `#lesson-q`·`#lesson-sido`·`#lesson-instruments`·`LESSON_CHIPS` 없음(상태·정렬·신청 버튼·목록은 유지), `pageTeachers` 부제 변경·필터 마크업 없음, `initTeachers`/`initLessons` 에 없어진 입력 참조 0.
   - 라이브 화면(PC 1280·모바일 390, 5개 페이지 × 2 = 10회): 콘솔 오류 0·가로 넘침 0, `#/areas` 시·도 칩 0, `#/process`·`#/guide/teacher` 에 `#/lessons` 링크 0, `#/lessons` 실데이터 10행·상태 필터·정렬 동작, `#/teachers` 실데이터 12명·`선생님 더 보기` 노출.
   - `jenna-office` 경로(`https://diverjenna0216.github.io/jenna-office/lessonnara/index.html?v=20261212d`)도 브라우저로 확인: `#/teachers` 12명·`#/lessons` 10행·제거 요소 0·콘솔 오류 0·가로 넘침 0·Supabase 쓰기 0.
+
+## 35) 공지사항 실DB 전환 + 관리자 공지 CRUD / 선생님 `현행화 미완료` 필터 (2026-12-13, v=20261213a)
+제이(@jei338) 님 피클 요청 2건입니다. ① 공지를 `data.js` 정적 배열에서 **실DB(`public.ln_notices`)** 로 옮기고 `#/admin` 에서 직접 쓰고·고치고·지울 수 있게 했고, ② 선생님 관리의 `현행화 여부` 필터에 **`현행화 미완료`** 를 추가했습니다.
+
+### 1) DB — `public.ln_notices` (`db/migrations/ln_notices_20261213.sql`)
+- 컬럼: `id`(bigint, 기존 공지 번호 3171…42 유지 · 새 공지는 3172 부터 자동) `cat` `title` `date` `hits` `body`(문단=줄바꿈) `is_published` `sort_no` `created_at` `updated_at`.
+- `sort_no` 는 목록 노출 순서(큰 값이 위). 새 공지는 `BEFORE INSERT` 트리거가 `max+1` 로 **맨 위**에 올리고, `updated_at` 은 내용이 바뀔 때만 갱신(조회수만 바뀌는 UPDATE 는 트리거 `WHEN new.hits = old.hits` 로 제외).
+- RLS: `anon` 은 `is_published=true` 만 SELECT(테이블 UPDATE 권한 없음), `authenticated` 는 관리자(`is_lessonnara_admin()`)만 INSERT/UPDATE/DELETE. `service_role` 은 운영·백업용으로 전체 권한.
+- 조회수는 공개 RPC **`ln_notice_hit(p_id)`**(SECURITY DEFINER)로만 `hits+1`.
+- 시드: `data.js` 의 `D.notices` **9건**(3171 레슨나라의 약속 … 42 전국 모든 지역…)을 `db/seed/ln_notices_seed_20261213.json` 으로 그대로 뽑아 `on conflict (id) do nothing` 으로 이관 — 공개 9/9, 화면 순서 동일. 실DB에 테스트 행 0건.
+- 되돌리기: `db/migrations/ln_notices_20261213_rollback.sql`.
+
+### 2) 프론트 — 공개 화면 (`assets/js/api.js` · `assets/js/app.js`)
+- `api.js`: `noticeList()`(공개 목록) `noticeGet(id)`(공개 단건) `noticeHit(id)`(조회수) + 관리자용 `noticeAdminList` `noticeCreate` `noticeUpdate` `noticeSetPublished` `noticeDelete`(액세스 토큰 사용) 추가.
+- `pageNotices()`: DB에서 읽어 **5개씩 페이지네이션 유지**. `pageNoticeDetail()`: 목록을 받아 해당 공지를 찾고 이전/다음 글·조회수(**열 때 +1**)를 그립니다. 제목·breadcrumb 도 실제 공지로 채웁니다.
+- DB가 응답하지 않으면 예전 정적 공지를 대신 띄우지 않고 `공지사항을 불러오지 못했습니다 + [다시 시도]` 로 상태를 분명히 알립니다(지운 공지가 되살아나 보이는 일 방지). 없는/비공개 공지는 `공지사항을 찾을 수 없습니다` + 목록 버튼.
+- 홈 화면 공지 섹션은 2026-12-11 이후 계속 숨김 상태라 손대지 않았습니다.
+
+### 3) 관리자 — `#/admin › 📌 공지사항` (`assets/js/admin.js` · `assets/css/style.css`)
+- 탭 추가: 목록(번호·분류·제목+첫 문단·날짜·조회·공개상태·관리), `＋ 새 공지 작성`, 행별 `수정`/`삭제`, `공개↔비공개` 배지 원클릭 전환.
+- 작성/수정 폼: 분류(레슨안내·고객지원·사용안내·이벤트 + 기존 값) · 날짜(기본 오늘) · 제목(120자) · 본문 textarea(줄바꿈=문단) · 공개 체크. 저장·삭제 후 목록 자동 갱신, 토큰 만료 시 갱신 후 1회 재시도.
+- 삭제는 확인창 1회(`되돌릴 수 없습니다. 잠시 감추려면 비공개로`), 목록에서 지우면 공개 화면에서도 즉시 사라집니다.
+- 모바일(≤860px)에서는 표가 카드형 2단으로 접히고 `조회 N` 라벨·`수정/삭제` 전폭 버튼으로 바뀝니다(가로 넘침 0).
+
+### 4) 선생님 관리 `현행화 여부 › 현행화 미완료` (제이 2차 요청)
+- 드롭다운에 `['undone', '현행화 미완료']` 추가, `teacherMatches()` 에 `s.prof === 'undone' && hasProfileUpdate(x) → 제외`(=`m_profile_updated_at` 빈값만).
+- 정렬은 `done`·`done_unverified` 일 때만 현행화 날짜 최신순, `undone`·`전체` 는 기존 기본 정렬(최근 접속 순) 유지.
+- 안내바(`adm-activebar-chip`) `현행화 미완료` + `프로필을 아직 현행화하지 않은 선생님 N명 · 최근 접속 순` + `[현행화 필터 해제]`.
+
+### 5) 버전·배포
+- `index.html` 자산 버전 `?v=20261213a`.
+- `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
+
+### 6) 검증 (실DB 쓰기 0 · 메일 0)
+- DB: 마이그레이션 **드라이런(begin…rollback)** 으로 표·정책 3종·트리거 2종·권한·새 번호(3172)·정렬·조회수 RPC 동작 확인 후 실제 적용 → `9건/공개 9/최대 id 3171`. 적용 후 `anon` 으로 INSERT·UPDATE·DELETE 호출 → **401(권한 없음)**, 공개 SELECT 9건, `ln_notice_hit` 호출 시 `hits+1`·`updated_at` 불변(검증 후 원래 값 복구).
+- 로컬 모의(`_test/notices-crud-local-20261213.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase): **98/98 통과**, 콘솔 오류 0, 실서버 요청 0. PC 1280×900·모바일 390×844 양쪽에서 실제 클릭으로:
+  - 공개 `#/notices` 5건 + 2페이지 4건, 1번=레슨나라의 약속, 마지막=42, 가로 넘침 0 / `#/notice/3171` 제목·본문 6문단·breadcrumb·이전/다음·`조회 1`(+1 반영)·문서 제목 / 없는 공지 안내.
+  - 관리자: 공지 탭 9건 → 새 공지(분류 이벤트·본문 2문단) 등록 시 **#3172·맨 위**로 저장되고 공개 목록 맨 위에 즉시 노출 → 제목 수정 반영 → 비공개 전환 시 공개 목록에서 사라짐 → 공개 복귀 → 삭제 확인창 후 9건 복귀. 다른 탭 회귀 정상.
+  - 현행화 필터: 옵션 4개 · 전체 5명(모의) · `미완료` 2명(최근 접속 순) · `완료` 3명(현행화 날짜 최신순) · `완료·미인증` 1명 · 해제 시 5명 복귀, 안내바 라벨 확인.
+- 스크린샷(JPEG): `previews/2026-12-13-notices/` — `notices-01-list`·`notices-02-page2`·`notices-03-detail`·`admin-01-notice-list`·`admin-02-notice-form`·`admin-03-notice-new`·`admin-04-teacher-undone` 각 `-pc`(1280)·`-mobile`(390).
