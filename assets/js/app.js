@@ -1539,31 +1539,56 @@
      NOTICES / FAQ / CONTACT
      ========================================================= */
   /* 2026-12-11 제이(@jei338) 님 피클 요청 — 공지사항 목록은 한 페이지 5개씩 잘라 보여 주고
-     이전/다음·페이지 번호(레슨 목록과 같은 .pager 스타일)로 넘긴다. */
+     이전/다음·페이지 번호(레슨 목록과 같은 .pager 스타일)로 넘긴다.
+     2026-12-13 — 공지는 실DB(ln_notices)에서 읽는다. 관리자(#/admin)가 쓰고 고친 공지가
+     새로고침·재방문하면 그대로 보인다. DB가 응답하지 않을 때 예전 정적 공지를 대신 띄우지 않고
+     ‘불러오지 못했습니다 + 다시 시도’로 상태를 분명히 알린다(지운 공지가 되살아나 보이는 일 방지). */
   const NOTICE_PER = 5;
-  const noticeState = { page: 1 };
+  const noticeState = { page: 1, rows: null, error: '' };
+  const noticeApi = function () { return window.LNApi || null; };
+  const noticePill = function (cat) { return 'pill ' + (cat === '고객지원' ? 'pill-violet' : 'pill-mint'); };
 
   function noticeRowHtml(n) {
     return '<a class="notice-row" href="#/notice/' + n.id + '">' +
-      '<span class="pill ' + (n.cat === '고객지원' ? 'pill-violet' : 'pill-mint') + '">' + esc(n.cat) + '</span>' +
+      '<span class="' + noticePill(n.cat) + '">' + esc(n.cat) + '</span>' +
       '<span class="title">' + esc(n.title) + '</span>' +
       '<span class="date">' + esc(n.date) + '</span>' +
       '<span class="hits">' + num(n.hits) + '</span>' +
     '</a>';
   }
 
+  /* DB를 못 읽었을 때 — 다시 시도 버튼(retryAction)이 붙은 안내 */
+  function noticeErrorHtml(retryAction, title) {
+    return '<div class="empty" style="padding:36px 20px">' +
+      '<h3>' + esc(title || '공지사항을 불러오지 못했습니다') + '</h3>' +
+      '<p>잠시 후 다시 시도해 주세요.</p>' +
+      '<div style="margin-top:16px"><button class="btn btn-ghost btn-sm" type="button" data-action="' + retryAction + '">다시 시도</button></div>' +
+    '</div>';
+  }
+
   function paintNotices() {
     const list = document.getElementById('notice-list');
     if (!list) return;
-    const pages = Math.max(1, Math.ceil(D.notices.length / NOTICE_PER));
+    const pager = document.getElementById('notice-pager');
+    if (noticeState.error) {
+      list.innerHTML = noticeErrorHtml('notice-retry');
+      if (pager) pager.innerHTML = '';
+      return;
+    }
+    const all = noticeState.rows;
+    if (!all) {
+      list.innerHTML = '<div class="list-loading">공지사항을 불러오는 중…</div>';
+      if (pager) pager.innerHTML = '';
+      return;
+    }
+    const pages = Math.max(1, Math.ceil(all.length / NOTICE_PER));
     if (noticeState.page > pages) noticeState.page = pages;
     if (noticeState.page < 1) noticeState.page = 1;
     const start = (noticeState.page - 1) * NOTICE_PER;
-    const rows = D.notices.slice(start, start + NOTICE_PER);
+    const rows = all.slice(start, start + NOTICE_PER);
     list.innerHTML = rows.length
       ? rows.map(noticeRowHtml).join('')
       : '<div class="empty"><h3>등록된 공지사항이 없습니다</h3></div>';
-    const pager = document.getElementById('notice-pager');
     if (!pager) return;
     if (pages <= 1) { pager.innerHTML = ''; return; }
     let btns = '<button type="button" data-action="notice-page" data-page="' + (noticeState.page - 1) + '"' + (noticeState.page === 1 ? ' disabled' : '') + ' aria-label="이전 페이지">‹</button>';
@@ -1574,40 +1599,95 @@
     pager.innerHTML = btns;
   }
 
+  function loadNotices() {
+    noticeState.error = '';
+    noticeState.rows = null;
+    paintNotices();
+    const api = noticeApi();
+    if (!api || typeof api.noticeList !== 'function') { noticeState.error = 'api'; paintNotices(); return; }
+    api.noticeList().then(function (rows) {
+      noticeState.rows = rows || [];
+      noticeState.error = '';
+      paintNotices();
+    }).catch(function () {
+      noticeState.error = 'fail';
+      paintNotices();
+    });
+  }
+
   function pageNotices() {
     noticeState.page = 1;
     const html = pageHead('공지사항', '레슨나라의 안내와 유의사항을 확인하세요.', [['고객지원'], ['공지사항']]) +
       '<div class="page-body"><div class="container narrow">' +
-        '<div class="notice-list" id="notice-list"></div>' +
+        '<div class="notice-list" id="notice-list"><div class="list-loading">공지사항을 불러오는 중…</div></div>' +
         '<div class="pager" id="notice-pager"></div>' +
         '<div class="callout" style="margin-top:18px">문의는 카카오톡 채널 <a class="kakao-inline" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">레슨나라</a>(' + esc(D.company.kakaoId) + ')로 남겨주세요. 상담시간 ' + esc(D.company.hours) + ' · ' + esc(D.company.hoursNote) + '</div>' +
       '</div></div>';
-    return { title: '공지사항 — 레슨나라', html: html, after: paintNotices };
+    return { title: '공지사항 — 레슨나라', html: html, after: loadNotices };
+  }
+
+  function noticeDetailHtml(n, prev, next) {
+    return '<article class="card" style="padding:clamp(20px,3vw,32px)">' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="' + noticePill(n.cat) + '">' + esc(n.cat) + '</span>' +
+        '<span id="notice-hits" style="font-size:12.5px;color:var(--muted)">' + esc(n.date) + ' · 조회 ' + num(n.hits) + '</span></div>' +
+        '<h2 style="font-size:clamp(20px,2.5vw,26px);font-weight:800;letter-spacing:-.03em;margin-top:12px;line-height:1.45">' + esc(n.title) + '</h2>' +
+        '<hr class="hr" style="margin:18px 0" />' +
+        '<div class="prose">' + (n.body || []).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div>' +
+      '</article>' +
+      '<div style="display:grid;gap:8px;margin-top:14px">' +
+        (prev ? '<a class="notice-row" style="background:#fff;border:1px solid var(--line);border-radius:12px" href="#/notice/' + prev.id + '"><span class="pill pill-gray">이전</span><span class="title">' + esc(prev.title) + '</span></a>' : '') +
+        (next ? '<a class="notice-row" style="background:#fff;border:1px solid var(--line);border-radius:12px" href="#/notice/' + next.id + '"><span class="pill pill-gray">다음</span><span class="title">' + esc(next.title) + '</span></a>' : '') +
+      '</div>' +
+      '<div style="margin-top:18px"><a class="btn btn-ghost" href="#/notices">목록으로</a></div>';
   }
 
   function pageNoticeDetail(id) {
-    const n = D.notices.find((x) => String(x.id) === String(id));
-    if (!n) return pageNotFound();
-    const idx = D.notices.findIndex((x) => x.id === n.id);
-    const prev = D.notices[idx - 1];
-    const next = D.notices[idx + 1];
-    const html = pageHead(n.title, '', [['고객지원'], ['공지사항', '#/notices'], [n.cat]]) +
-      '<div class="page-body"><div class="container narrow">' +
-        '<article class="card" style="padding:clamp(20px,3vw,32px)">' +
-          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + (n.cat === '고객지원' ? 'pill-violet' : 'pill-mint') + '">' + esc(n.cat) + '</span>' +
-          '<span style="font-size:12.5px;color:var(--muted)">' + esc(n.date) + ' · 조회 ' + num(n.hits) + '</span></div>' +
-          '<h2 style="font-size:clamp(20px,2.5vw,26px);font-weight:800;letter-spacing:-.03em;margin-top:12px;line-height:1.45">' + esc(n.title) + '</h2>' +
-          '<hr class="hr" style="margin:18px 0" />' +
-          '<div class="prose">' + n.body.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div>' +
-        '</article>' +
-        '<div style="display:grid;gap:8px;margin-top:14px">' +
-          (prev ? '<a class="notice-row" style="background:#fff;border:1px solid var(--line);border-radius:12px" href="#/notice/' + prev.id + '"><span class="pill pill-gray">이전</span><span class="title">' + esc(prev.title) + '</span></a>' : '') +
-          (next ? '<a class="notice-row" style="background:#fff;border:1px solid var(--line);border-radius:12px" href="#/notice/' + next.id + '"><span class="pill pill-gray">다음</span><span class="title">' + esc(next.title) + '</span></a>' : '') +
-        '</div>' +
-        '<div style="margin-top:18px"><a class="btn btn-ghost" href="#/notices">목록으로</a></div>' +
-      '</div></div>';
-    return { title: n.title + ' — 레슨나라', html: html };
+    const html = '<div id="notice-head">' + pageHead('공지사항', '레슨나라의 안내와 유의사항을 확인하세요.', [['고객지원'], ['공지사항', '#/notices']]) + '</div>' +
+      '<div class="page-body"><div class="container narrow"><div id="notice-detail" data-id="' + esc(id) + '">' +
+        '<div class="list-loading">공지사항을 불러오는 중…</div>' +
+      '</div></div></div>';
+    return { title: '공지사항 — 레슨나라', html: html, after: function () { loadNoticeDetail(id); } };
   }
+
+  function loadNoticeDetail(id) {
+    const box = document.getElementById('notice-detail');
+    if (!box) return;
+    box.dataset.id = String(id);
+    box.innerHTML = '<div class="list-loading">공지사항을 불러오는 중…</div>';
+    const api = noticeApi();
+    if (!api || typeof api.noticeList !== 'function') {
+      box.innerHTML = noticeErrorHtml('notice-retry-detail');
+      return;
+    }
+    api.noticeList().then(function (list) {
+      const rows = list || [];
+      const idx = rows.findIndex(function (x) { return String(x.id) === String(id); });
+      if (idx < 0) {
+        box.innerHTML = '<div class="empty" style="padding:42px 20px">' +
+            '<h3>공지사항을 찾을 수 없습니다</h3>' +
+            '<p>지워졌거나 비공개로 바뀐 공지일 수 있습니다.</p>' +
+            '<div style="margin-top:16px"><a class="btn btn-ghost btn-sm" href="#/notices">공지사항 목록</a></div>' +
+          '</div>';
+        document.title = '공지사항 — 레슨나라';
+        return;
+      }
+      const n = rows[idx];
+      box.innerHTML = noticeDetailHtml(n, rows[idx - 1], rows[idx + 1]);
+      document.title = n.title + ' — 레슨나라';
+      const head = document.getElementById('notice-head');
+      if (head) head.innerHTML = pageHead(n.title, '', [['고객지원'], ['공지사항', '#/notices'], [n.cat]]);
+      /* 조회수 +1 — 실패해도 화면은 그대로 둔다 */
+      try {
+        Promise.resolve(api.noticeHit(n.id)).then(function () {
+          const el = document.getElementById('notice-hits');
+          if (el) el.textContent = n.date + ' · 조회 ' + num(n.hits + 1);
+        }).catch(function () { /* 조회수 실패는 무시 */ });
+      } catch (e) { /* noop */ }
+    }).catch(function () {
+      box.innerHTML = noticeErrorHtml('notice-retry-detail');
+    });
+  }
+
 
   function pageQna() {
     const html = pageHead('질문과답변', '레슨 문의와 답변을 모아둔 게시판입니다. 개인정보가 포함된 문의는 비밀글로 처리됩니다.', [['고객지원'], ['질문과답변']]) +
@@ -3563,6 +3643,14 @@
         paintNotices();
         const list = document.getElementById('notice-list');
         if (list) scrollToEl(list);
+        break;
+      }
+      case 'notice-retry':
+        loadNotices();
+        break;
+      case 'notice-retry-detail': {
+        const box = document.getElementById('notice-detail');
+        if (box && box.dataset.id) loadNoticeDetail(box.dataset.id);
         break;
       }
       case 'reg-skip':
