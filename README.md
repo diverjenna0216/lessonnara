@@ -42,7 +42,7 @@ lessonnara-renewal/
 | 등록/신청 | `submit_lesson_request(...)`, `register_teacher(...)` — SECURITY DEFINER, anon은 EXECUTE만 |
 | 코드→라벨 | `work/lessonnara-db-export/CODE_LABEL_MAP.md` |
 | 보안 | 원본 테이블(t_member, t_bbs_type_formail 등)은 anon 접근 전면 차단(401). 상세주소·연락처·카카오ID·본문은 공개 뷰에서 제외 |
-| 캐시 버스팅 | `?v=20261211h` |
+| 캐시 버스팅 | `?v=20261213b` |
 
 ## 페이지 (해시 라우트)
 
@@ -1416,3 +1416,31 @@ lessonnara-renewal/
   - 현행화 필터: 옵션 4개 · 전체 5명(모의) · `미완료` 2명(최근 접속 순) · `완료` 3명(현행화 날짜 최신순) · `완료·미인증` 1명 · 해제 시 5명 복귀, 안내바 라벨 확인.
   - 카톡 문구 복사 페이지: 미인증 65명(모의) → 1페이지 30명(`1~30 / 65명`·`1 / 3페이지`) → 다음 30명(`31~60`) → 마지막 5명(`61~65`)·`다음` 비활성·마지막 사람(미인증01)까지 도달 → 이전 30명, 페이지 이동 중 `details open` 유지, 필터 변경 시 1페이지 초기화.
 - 스크린샷(JPEG): `previews/2026-12-13-notices/` — `notices-01-list`·`notices-02-page2`·`notices-03-detail`·`admin-01-notice-list`·`admin-02-notice-form`·`admin-03-notice-new`·`admin-04-teacher-undone`·`admin-05-verify-req-page1`·`admin-06-verify-req-page3` 각 `-pc`(1280)·`-mobile`(390).
+
+## 36) 공지 본문 URL 자동 링크 + 관리자 공지 목록 제목 클릭 상세 보기 (2026-12-13, v=20261213b)
+제이(@jei338) 님 피클 요청 2건입니다. ① 공지 본문에 글자로 적힌 주소를 누를 수 있는 링크로 바꾸고, ② 관리자 `📌 공지사항` 목록에서 **제목을 누르면** `수정` 버튼을 거치지 않고 전체 본문을 바로 읽을 수 있게 했습니다. 실DB 쓰기·테스트 행 0건입니다.
+
+### 1) 본문 `http(s)://` 자동 링크 (`app.js` · `admin.js`)
+- 공개 `#/notice/{id}`(`noticeDetailHtml`)와 관리자 공지 상세(`#adm-notice-detail-box`) 모두 같은 규칙의 `linkifyNoticeText()` 를 씁니다.
+- **순서**: 원문을 URL 토큰과 나머지 글자로 먼저 나누고 → 두 쪽 모두 `esc()` → `http(s)://` 로 시작한 토큰만 `<a href target="_blank" rel="noopener noreferrer">` 로 감쌉니다. 그래서 `<script>`·`javascript:`·`data:` 는 글자 그대로 남고 링크가 되지 않습니다.
+- **URL 경계**: URL 문자 집합은 `A-Za-z0-9 - _ . ~ : / ? # [ ] @ ! $ & ' ( ) * + , ; = %`. 문장 끝 구두점(`.` `,` `;` `:` `!` `?` `'` `"` `”` `’` `»` `…`)은 주소에서 떼고, 닫는 괄호는 짝이 안 맞을 때만(`)`>0`) 뗍니다 — `https://ko.wikipedia.org/wiki/Foo_(bar)` 처럼 짝이 맞는 괄호는 주소의 일부로 유지됩니다. URL 문자 집합에 한글이 없어 `https://lessonnara.com 입니다`·`…com에서` 의 조사는 자동으로 링크 밖에 남습니다.
+- 스타일(`style.css`): `.prose a.notice-link` / `.adm-notice-read a.notice-link` — 보라색 굵은 글씨 + 밑줄, `word-break:break-all`(모바일에서 긴 주소가 카드 밖으로 넘치지 않게), 키보드 포커스 링.
+
+### 2) 관리자 목록 제목 클릭 → 상세 보기 (`admin.js` · `style.css`)
+- `noticeAdminRow()` 의 제목+첫 문단을 `<button class="adm-notice-titlebtn" data-admin-action="notice-view">` 로 감쌌습니다. 밑줄은 마우스를 올리면 나타나고, 선택한 행은 왼쪽 보라색 띠(`is-open`)로 표시됩니다.
+- 상세 패널(`#adm-notice-detail` › `#adm-notice-detail-box`)은 목록에 이미 불러온 행으로만 그립니다(추가 DB 요청 0). 보이는 것: `NOTICE #번호` · 제목 · 날짜·조회수 · `공개/비공개`·분류 배지 · 전체 본문(URL 링크 포함) · 액션 4개.
+- 액션: `수정`(같은 공지의 수정 폼 열림) · `비공개로 전환`↔`공개로 전환`(목록·상세·공개 화면 즉시 반영) · `삭제`(확인창 1회) · `닫기`. 저장·상태 변경 뒤에는 목록을 다시 받아 상세도 같은 자리에서 갱신되고, 삭제하면 상세가 자동으로 닫힙니다.
+- 브라우저 **뒤로가기**로도 닫힙니다(선생님·레슨·회원 상세와 같은 `history` 방식, 탭을 옮기면 정리).
+- 모바일(≤860px): 상세 카드 여백·제목 크기를 줄이고 액션 버튼을 2열 전폭으로 — PC 1280·모바일 390 모두 가로 넘침 0.
+
+### 3) 버전·배포
+- `index.html` 자산 버전 `?v=20261213b`(css·js 5개 모두).
+- `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
+
+### 4) 검증 (실DB 쓰기 0)
+- 로컬 모의(`_test/notices-v2-local-20261213.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase, 모의 공지 #3173 은 URL·구두점·괄호·한글 조사·XSS 문자열이 든 6문단): **96/96 통과**, 콘솔 오류 0, 실서버 요청 0. PC 1280×900·모바일 390×844 양쪽.
+  - 공개 `#/notice/3173`: 본문 링크 5개, `href` 5개 정확(`https://lessonnara.com` · `http://pf.kakao.com/_ljyyb/chat` · `https://ko.wikipedia.org/wiki/Foo_(bar)` · `https://lessonnara.com/notices` · `https://lessonnara.com/faq?tab=1&from=notice`), 전부 `target="_blank" rel="noopener noreferrer"`, 링크 글자=주소(구두점 제외), `javascript:` 링크 0, `window.__xss` 미실행·`<script>` 태그 0, 링크 클릭 시 새 탭 열림.
+  - 관리자: 목록 10건 → 1번 제목 클릭 → 상세에 제목·`레슨안내`·날짜·`조회 7`·`공개`·본문 6문단·링크 5개·액션 4개, 선택 행 `is-open` → 상세 `수정`으로 폼에 6줄 채워짐 → 제목 저장 후 목록·상세 동시 갱신(링크 유지) → 상세 `비공개로 전환`(모의 DB `is_published=false`, 목록 `is-hidden`, 공개 목록에서 사라짐) → 다시 공개 → 뒤로가기로 닫힘(목록 10건 유지·`is-open` 해제) → 다시 열어 `닫기` → 다시 열어 `삭제`(확인창·9건·상세 자동 닫힘) → 다른 탭 회귀 정상.
+  - 기존 `_test/notices-crud-local-20261213.py` 회귀 **120/120 통과**(콘솔 오류 0).
+- 라이브 스모크(`_test/notices-v2-live-20261213.py`, 읽기 전용 — `ln_notice_hit` RPC 는 가로채 204 로 응답해 조회수 쓰기 0): 아래 결과 참고.
+- 스크린샷(JPEG): `previews/2026-12-13-notices-v2/` — `public-01-notice-url`·`admin-01-list`·`admin-02-detail` 각 `-pc`(1280)·`-mobile`(390).
