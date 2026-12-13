@@ -1447,3 +1447,35 @@ lessonnara-renewal/
   - 공개: `#/notices` 1페이지 5건, 최신 공지 = 제이가 새로 쓴 **`#3172` 홈페이지 리뉴얼 안내 🎶**(실DB 10건, 2026-12-13) → `#/notice/3172` 본문 11문단 중 **본문에 적힌 주소 4개가 모두 링크**(`lessonnara.com` · `blog.naver.com/lesson_nara` · `instagram.com/lesson_nara` · `pf.kakao.com/_ljyyb/chat`), 전부 `target="_blank" rel="noopener noreferrer"`, 링크 글자=주소, PC·모바일 가로 넘침 0 — **제이가 실제로 쓴 공지에서 바로 동작 확인**.
   - 관리자(배포 파일 + 모의 로그인·모의 응답): 목록 10건 → 1번(`#3172`) 제목 클릭 → 상세에 제목·`고객지원`·날짜·`조회`·`공개`·본문 12문단(실DB 11 + 검증용 1)·링크 6개(실DB 4 + 검증용 2)·액션 4개, `수정` 폼에 제목 채워짐, `닫기` 동작, PC·모바일 가로 넘침 0.
 - 스크린샷(JPEG): `previews/2026-12-13-notices-v2/` — `public-01-notice-url`·`admin-01-list`·`admin-02-detail` 각 `-pc`(1280)·`-mobile`(390).
+
+## 37) 신규 선생님 알림을 ‘2차 인증 완료 시 1통’으로 통합 (2026-12-13, DB·Edge Function, 프론트 무변경)
+제이(@jei338) 님 피클 요청입니다. ① 1차 `#/teacher-register` 간편 등록만 마친 시점에는 메일을 보내지 않고, ② 2차 학력증명·전공 인증까지 마친 선생님에 대해서만 1차 등록 정보와 2차 제출 내용을 **합쳐 메일 1통**만 보내며, ③ 2차를 하지 않고 이탈한 선생님은 알림 0통, ④ 기존 선생님이 `#/profile-update` 현행화에서 서류를 올리는 알림은 그대로 유지합니다. **프론트 코드·`?v=` 버전은 바뀌지 않았습니다.**
+
+### 1) DB — `db/migrations/ln_signup_mail_20261213.sql` (+ `_rollback.sql`)
+- 컬럼 추가: `t_member.m_reg_mail_pending boolean not null default false` — “아직 1차 등록 알림을 한 번도 보내지 않은 신규 등록” 표시. `t_member.m_reg_mail_at timestamptz` — 통합 메일 발송 판단 시각(감사용).
+- **1차 등록 알림 제거**: `ln_notify_teacher_insert`(AFTER INSERT → `ln_post_notify('teacher')`) 트리거를 없애고, `ln_mark_signup_mail_pending` **BEFORE INSERT** 트리거로 교체 — `m_lesson_yn = 1` 인 행이면 `m_reg_mail_pending := true` 만 하고 메일은 보내지 않습니다. (`ln_notify_new_teacher()` 함수는 롤백 대비로 남겨 둠 · 어디에도 붙어 있지 않음)
+- **2차 완료 알림**: `ln_notify_verify_doc` 트리거를 `AFTER UPDATE OF m_verify_status, m_verify_photo_path` 로 넓히고 함수를 두 갈래로 나눴습니다.
+  - `m_reg_mail_pending = true`(신규) 이고 2차가 새로 접수되면(`m_verify_status='requested'` 로 바뀜 **또는** 새 `verify/…` 경로 저장) → `ln_post_notify('teacher_new', …)` **1통** + `m_reg_mail_pending := false`, `m_reg_mail_at := now()`.
+  - 그 외(기존 선생님 현행화) 에 새 `verify/…` 경로가 저장되면 → 예전 그대로 `ln_post_notify('verify_doc', …)`.
+  - `m_status` 가 `탈퇴·탈퇴요청` 이면 무발송, `ln.verify_notify`/`ln.notify` 스위치 유지.
+- **신규 vs 현행화 구분 기준**: `ln_notify_log` 이력 추정이 아니라 **컬럼 플래그**입니다. INSERT 시점에만 true 가 되고, 이관 회원 2,185명을 포함한 기존 회원은 기본값 false 라 예전 흐름(`verify_doc`) 그대로입니다. 관리자 승인(`approved`/`rejected`)은 트리거 `WHEN` 조건(`new='requested'`)에 걸리지 않아 알림이 없습니다.
+- 되돌리기: `ln_signup_mail_20261213_rollback.sql` — 2026-12-06 상태(INSERT 알림 + `verify_doc` 전용 트리거)로 복구하고 컬럼을 지웁니다.
+
+### 2) Edge Function — `notify-new-entry` v21 (`supabase/functions/notify-new-entry/index.ts`)
+- 새 kind **`teacher_new`** (신규 선생님 2차 인증 완료 통합 1통). 기존 `lesson`·`apply`·`verify_doc`, 호환용 `teacher` 까지 5종 유지.
+- 메일 구성(HTML 4묶음 / 텍스트 동일): **1차 간편 등록**(이름(활동명)·성별·연락처·카카오톡·과목·레슨경력·학력구분·학교·전공·졸업년도·레슨가능지역·등록일시) · **자기소개** · **2차 전공 인증**(신청 방법/제출 내용/서류 사진 유무/신청 일시) · **확인 방법**(관리자 페이지 → 전공 인증 [검토 대기] → [✓ 인증 승인]) + 관리자 링크 + 회원번호.
+- 2차를 서류 사진 없이 `.ac.kr` 웹메일·연주 영상 링크·카카오톡으로 낸 경우도 “파일 없음 (웹메일·링크·카카오톡으로 신청)” 으로 같은 1통에 담깁니다(2차를 마친 선생님이 알림에서 빠지지 않게).
+- `ADMIN_URL`·`SITE_URL` 기본값을 옛 `diverjenna0216.github.io/lessonnara` → `https://lessonnara.com` 으로 정리(환경변수가 있으면 그 값 우선). `dryRun` 응답에 `html` 도 포함해 형식을 검증할 수 있게 했습니다.
+
+### 3) 검증 (실DB 쓰기 0 · 실발송 0통)
+- **트리거 로직**(`_test/trigger-check-20261213.sql`): 실DB 한 트랜잭션에서 `ln_post_notify` 를 기록용 스텁으로 교체(=pg_net 호출 자체가 없음)하고 9개 시나리오 실행 후 **ROLLBACK** — **9/9 통과**, 스텁 호출 3건(`teacher_new` 1 · `verify_doc` 2)만 기록.
+  - A 1차 등록(실제 `ln_register_teacher`) → 0통, `m_reg_mail_pending=true` / B 등록 직후 `activate`(요일 저장) → 0통 / **C 2차 서류 인증 → `teacher_new` 1통·pending 해제·`m_reg_mail_at` 기록** / D 2차 재업로드 → `verify_doc` 1통 / E 같은 경로 재저장 → 0통 / F 기존 선생님(pending=false) 현행화 서류 → `verify_doc` 1통 / G 관리자 승인 → 0통 / H 탈퇴요청 회원 서류 → 0통 / I 일반 컬럼(`m_name`) 수정 → 0통.
+  - 롤백 후: 회원 **2,221명·최대 회원번호 102,794 그대로**, 테스트 행 0, `ln_notify_log`(lesson 74·teacher 119·apply 7·verify_doc 18) 변동 없음, `ln_post_notify` 원본(`net.http_post`) 복구 확인.
+- **dryRun**(`_test/dryrun-notify-20261213.py`): `teacher_new`(서류 사진 / 웹메일 파일 없음) · `verify_doc` · `lesson` · `apply` 모두 `200`·`dryRun=true`·`transport=webhook` — **실발송 0통**.
+  - `teacher_new` 예시 제목: `[레슨나라] 새 선생님 2차 인증 완료 - 홍길동 (피아노 · 인천 연수구)`, 본문은 `[1차 간편 등록] … [자기소개] … [2차 전공 인증] 신청 방법·제출 내용·서류 사진·신청 일시 … [확인 방법]`, 관리자 링크 `https://lessonnara.com/#/admin`.
+- 배포: Management API `functions/deploy` → **v21 ACTIVE**.
+
+### 4) 배포·동기화
+- `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 에 이 README 와 `db/migrations/ln_signup_mail_20261213.sql`(+`_rollback.sql`) 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
+- Edge Function 소스는 두 저장소에 올리지 않았습니다 — 두 저장소 모두 GitHub Pages 로 그대로 공개 서빙되어(`/supabase/functions/notify-new-entry/index.ts` 가 누구나 열람 가능) 기본 수신자 개인 메일과 내부 구조가 드러나기 때문입니다. 소스는 워크스페이스 `work/lessonnara-renewal/supabase/functions/notify-new-entry/index.ts` 에 있고, 저장소에 올릴지는 운영자 판단으로 남겨 두었습니다.
+- 프론트 변경 없음 → `index.html` 자산 버전은 `?v=20261213b` 그대로입니다.
