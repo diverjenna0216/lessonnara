@@ -1217,7 +1217,10 @@ window.LNAdmin = (function () {
           '<span class="adm-date">' + esc(dateOf(r.bd_reg_date)) + '</span>' +
           '<span class="adm-actcell">' + actBadgeHtml(r) + '</span>' +
           '<span>' + (r.bd_hidden ? '<span class="adm-st adm-hold">숨김</span> ' : '') + (r.bd_companion_yn ? '<span class="adm-st adm-ref">동반</span> ' : '') + (isSampleLesson(r) ? '<span class="adm-st adm-ref" title="공개 화면에는 표시되지 않는 예시 글입니다">샘플</span> ' : '') + statusChip(statusOf(r)) + '</span>' +
-          '<span class="adm-rowselcell">' + inlineStatusSelect(statusOf(r), r.bd_idx) + '</span>' +
+          '<span class="adm-rowselcell">' + inlineStatusSelect(statusOf(r), r.bd_idx) +
+            '<button class="adm-rowdel adm-danger" type="button" data-admin-action="lesson-delete-row" data-id="' + esc(r.bd_idx) + '"' +
+              ' aria-label="레슨 신청 #' + esc(r.bd_idx) + ' 삭제" title="상세에 들어가지 않고 바로 삭제">삭제</button>' +
+          '</span>' +
           '</div>' + actPanelHtml(r.bd_idx) +
         '</div>';
       }).join('');
@@ -1454,6 +1457,15 @@ window.LNAdmin = (function () {
     }
   }
 
+  /* 2026-12-14 — 목록 행에서 바로 삭제 (상세 화면에 들어가지 않고)
+     상세 삭제와 같은 DELETE 호출을 쓰되, 실수 방지를 위해 한 번 더 확인한다. */
+  function askDeleteLessonRow(id, btn) {
+    const row = (state.lesson.all || []).find((x) => String(x.bd_idx) === String(id));
+    const who = row && row.bd_writer ? '‘' + row.bd_writer + '’ 님의 ' : '';
+    if (!window.confirm('레슨 신청 #' + id + ' (' + who + '신청)을(를) 완전히 삭제할까요?\n삭제한 글은 되돌릴 수 없습니다. 잠시 감추려면 신청 상세에서 ‘숨김 처리’를 사용하세요.')) return;
+    deleteLesson(id, btn);
+  }
+
   function askDeleteLesson(id) {
     const box = document.getElementById('adm-delete-confirm');
     if (!box) return;
@@ -1479,8 +1491,10 @@ window.LNAdmin = (function () {
       if (Array.isArray(rows) && rows.length === 0) throw new Error('이미 삭제되었거나 삭제 권한이 없습니다.');
       const s = state.lesson;
       s.all = (s.all || []).filter((x) => String(x.bd_idx) !== String(id));
-      const box = document.getElementById('adm-lesson-detail');
-      if (box) box.innerHTML = '';
+      delete lessonActOpen[String(id)];
+      delete lessonActCache[String(id)];
+      /* 지금 열려 있는 상세가 이 글이면 상세를 닫고 목록으로 돌아간다(다른 글의 상세는 그대로 둔다) */
+      if (String(s.open) === String(id)) clearDetailBox('lesson');
       applyLessonFilters();
       paintCounts();
       toastAdmin('레슨 신청 #' + id + '을(를) 삭제했습니다.');
@@ -4612,6 +4626,7 @@ window.LNAdmin = (function () {
       case 'lesson-edit-cancel': cancelLessonEdit(); break;
       case 'lesson-hide': toggleLessonHidden(el.dataset.id, el.dataset.next, el); break;
       case 'lesson-delete-ask': askDeleteLesson(el.dataset.id); break;
+      case 'lesson-delete-row': askDeleteLessonRow(el.dataset.id, el); break;
       case 'lesson-delete-ok': deleteLesson(el.dataset.id, el); break;
       case 'lesson-delete-cancel': {
         const box = document.getElementById('adm-delete-confirm');
