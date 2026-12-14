@@ -1501,8 +1501,11 @@ lessonnara-renewal/
 - `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
 
 ### 4) 검증 (실DB 쓰기 0 · 메일 0)
-- 로컬 모의(`_test/admin-list-delete-20261214.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase, 45건·3페이지, DELETE 는 모의 배열에서 실제로 제거): **31/31 통과**, 콘솔 오류 0, 4xx/5xx 0, Supabase 밖 요청 0.
+- 로컬 모의(`_test/admin-list-delete-20261214.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase, 45건·3페이지, DELETE 는 모의 배열에서 실제로 제거): **32/32 통과**, 콘솔 오류 0, 4xx/5xx 0, Supabase 밖 요청 0.
   - PC 1280: 행 20개 모두 버튼 · 셀렉트와 같은 줄·오른쪽 · 행 안에 들어감(높이 34) · 가로 넘침 0 / 취소 시 DELETE 0건·45건 유지 / 확인 시 `DELETE …bd_idx=eq.{id}` 1건·행 사라짐·`총 44건` 즉시 갱신·토스트 / 상세 삭제(삭제 확정) 회귀 정상(43건).
   - 모바일 390: 버튼 20개 · 셀렉트와 같은 줄 오른쪽 정렬(높이 38·넓이 62) · 가로 넘침 0 · 확인 후 삭제·총건수 1 감소.
-- 라이브 스모크(`_test/admin-list-delete-live-20261214.py`, **읽기 전용** — 모든 Supabase 요청은 route 로 가로챈 모의 응답, DELETE 는 가로채 200 만 반환하고 실서버로 보내지 않음): 아래 결과 참고.
+- 라이브 스모크(`_test/admin-list-delete-live-20261214.py`, **읽기 전용** — 모든 Supabase 요청은 route 로 가로챈 모의 응답, DELETE 는 가로채 200 만 반환하고 실서버로 보내지 않음): **60/60 통과**, 콘솔 오류 0, 4xx/5xx 0, Supabase 밖 외부 요청 0, 실서버로 나간 DELETE 0건.
+  - 세 주소(`lessonnara.com` · `github.io/lessonnara` · `github.io/jenna-office/lessonnara`) 모두 자산 6곳 `?v=20261214a`(이전 버전 문자열 0), 배포된 `admin.js` 에 `lesson-delete-row`·`askDeleteLessonRow`, `style.css` 에 `.adm-rowdel` 존재.
+  - 라이브 관리자(모의 로그인·모의 응답): PC·모바일·두 번째 주소 모두 행 20개·버튼 20개·`총 45건` → 클릭 시 `DELETE …bd_idx=eq.9001` 1건(가로챈 응답)·행 사라짐·`총 44건` 즉시 갱신, 가로 넘침 0, 콘솔 오류 0.
+  - 실DB DELETE 권한은 2026-12-04 적용 SQL(`work/lessonnara-db-export/out/lessons_hidden_20261204x4.sql`)의 `grant delete on public.t_bbs_type_formail to authenticated` + RLS 정책 `ln_admin_delete`(관리자만) 그대로이며, 이번 버튼은 기존 상세 삭제와 같은 함수를 호출합니다. 제이 님 실제 계정에서의 첫 클릭이 최종 확인입니다.
 - 스크린샷(PNG): `previews/2026-12-14-admin-list-delete/` — `pc-01-list-delete-button`·`pc-01b-row-closeup`·`pc-02-after-row-delete`·`pc-03-after-detail-delete`·`m-01-list-delete-button`·`m-01b-row-closeup`·`m-02-after-row-delete`.
