@@ -1544,3 +1544,28 @@ lessonnara-renewal/
 - `_test/kinfolk-routes-sweep-20261214b.py`: 공개 라우트 16곳 × PC/모바일 **32/32 통과**, 콘솔 오류 0·4xx/5xx 0·가로 넘침 0.
 - 스크린샷(PNG): `previews/2026-12-14-kinfolk-design/` — `pc-01-home-ko`·`pc-02-home-en`·`m-01-home-ko`·`m-02-home-en`·`pc-03-lessons`·`pc-04-fees`·`pc-05-teachers`·`pc-06-request`·`pc-07-teacher-register`·`admin-pc-list`·`admin-m-list`.
 - 남은 것: 영문 번역은 홈까지 — 다른 화면 영문은 다음 작업 후보입니다.
+
+## 40) 홈 02 약속 스트립 설명 문구 수정 — 전화상담·무료방문 상담 후 결정 (2026-12-14, v=20261214c)
+사용자 지시 — 홈(`#/home`) 히어로 아래 `01·02·03` 약속 스트립 중 **02번 설명**을 바꿨습니다. 제목과 01·03 카드, 아이콘·번호·배치는 그대로입니다.
+
+### 1) 바뀐 문구
+| 항목 | 이전 | 이후 |
+| --- | --- | --- |
+| 02 제목 | `15분 무료 방문상담` | `15분 무료 방문상담` (유지) |
+| 02 설명 | `전문 상담사가 직접 방문해 / 수업 계획과 선생님을 추천해 드려요.` | `레슨 연결 전, 선생님과 직접 전화상담과 무료방문 상담 진행 후 결정할 수 있어요.` |
+
+- `assets/js/app.js` `pageHome()` 의 `promise` 02번 항목 `T('…')` 키를 새 문장으로 교체했습니다. 기존 문장에 있던 `<br>` 은 새 문장이 한 문장이라 넣지 않고, 카드 폭(PC 3열·모바일 1열)에서 자연스럽게 두 줄로 감싸집니다. 결과 HTML 은 `<p>레슨 연결 전, 선생님과 직접 전화상담과 무료방문 상담 진행 후 결정할 수 있어요.</p>`.
+- `assets/js/i18n.js` 영문 사전도 같은 키로 교체: `Before lessons begin, you can talk with the teacher by phone and have a free visit, then decide.` (키는 한국어 원문 그대로 두는 방식이라 키·값을 함께 바꿨습니다.)
+- 옛 문구(`전문 상담사가 직접 방문해`)는 코드·화면 어디에도 남아 있지 않습니다(홈 본문 전체 검색 0). 레슨비 화면·요금표 안내·공지 본문의 `15분 무료 방문상담` 문구는 이번 지시 범위가 아니라 그대로입니다(`admin.js` 상담 안내 문구, `data.js` feeNotice·공지 3170/3171).
+
+### 2) 버전·배포
+- `index.html` 자산 7곳 `?v=20261214c`(css·i18n·data·api·match·admin·app).
+- `diverjenna0216/lessonnara` `main`(`0787490`)·`gh-pages`(`69f7b35`) — `CNAME` = `lessonnara.com` 유지.
+- `diverjenna0216/jenna-office` `main`(`aa1c95f`)·`gh-pages`(`2531869`) `lessonnara/` 동기화.
+- 배포 전 백업: `work/archive/lessonnara-renewal-backup-20261214c.tar.gz`(직전 `v=20261214b` 상태 — index.html·CNAME·robots·sitemap·assets·README).
+
+### 3) 검증 (실DB 쓰기 0 · 메일 0)
+- 로컬(`_test/home-promise-02-local-20261214c.py`, Supabase 쓰기 메서드 전부 차단·CDN 제외 외부 요청 차단): **88/88 통과** — PC 1440·PC 1280·모바일 390·모바일 360 네 폭에서 02 제목·새 문장 정확 일치, 옛 문구 0, 01·03 카드 그대로, 설명 2줄, 가로 넘침 0, 4xx/5xx 0, 콘솔 오류 0, `KO | EN` 전환 시 02 설명·제목 영문, `html lang`·`ln_lang_v1` 저장, KO 복귀 정상. 차단된 Supabase 쓰기 0건(쓰기 요청 자체가 없음).
+- 라이브(`_test/home-promise-02-live-20261214c.py`, 쓰기 가로채 차단): **78/78 통과** — 세 주소(`https://lessonnara.com/?v=20261214c` · `github.io/lessonnara`(301→apex) · `github.io/jenna-office/lessonnara`) PC 1440·모바일 390 모두 새 문장 렌더, 자산 `?v=20261214c`, 이전 버전 문자열 0, 콘솔 오류 0, 4xx/5xx 0(외부 폰트 CDN 포함), 가로 넘침 0, KO|EN 토글 정상. 실서버로 나간 쓰기 0건.
+- 스크린샷(PNG): `previews/2026-12-14-promise-02/` — `lessonnara.com-pc-10-home-ko`(라이브 PC 홈)·`lessonnara.com-mo-10-home-ko`·`gh-lessonnara-pc-10-home-ko`·`gh-jenna-office-pc-10-home-ko`·`…-11-home-en`(영문)·`pc-1440-01-home-ko`(로컬)·`live-pc-promise-band-ko`(02 스트립 확대).
+- 되돌리기: `app.js`·`i18n.js`·`index.html` 세 파일만 직전 커밋(`b9a10c9`)으로 되돌리면 됩니다(DB 변경 없음).
