@@ -504,7 +504,7 @@
           '<span class="promise-num">02</span>' +
           '<div class="promise-row"><span class="promise-ic">' + ICON.chat + '</span>' +
             '<div><h3>' + esc(T('15분 무료 방문상담')) + '</h3>' +
-            '<p>' + T('전문 상담사가 직접 방문해<br>수업 계획과 선생님을 추천해 드려요.') + '</p></div></div>' +
+            '<p>' + T('레슨 연결 전, 선생님과 직접 전화상담과 무료방문 상담 진행 후 결정할 수 있어요.') + '</p></div></div>' +
         '</div>' +
         '<div class="promise-item">' +
           '<span class="promise-num">03</span>' +

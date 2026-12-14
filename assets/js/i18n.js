@@ -70,7 +70,7 @@
     '전담 매니저 1:1 케어': 'Dedicated 1:1 care',
     '레슨 상담부터 수업 진행까지<br>전담 매니저가 1:1로 세심하게 케어해요.': 'From the first call to every lesson,<br>one manager looks after you.',
     '15분 무료 방문상담': 'Free 15-min visit',
-    '전문 상담사가 직접 방문해<br>수업 계획과 선생님을 추천해 드려요.': 'We visit your home,<br>then plan the lessons and the teacher.',
+    '레슨 연결 전, 선생님과 직접 전화상담과 무료방문 상담 진행 후 결정할 수 있어요.': 'Before lessons begin, you can talk with the teacher by phone and have a free visit, then decide.',
     '12월 첫 달 1만 원 지원': '₩10,000 off in December',
     '12월에 레슨을 시작하면<br>첫 달 수업료 1만 원을 지원해 드려요.': 'Start lessons in December<br>and we take ₩10,000 off the first month.',
 
