@@ -7,6 +7,9 @@
 
   const D = window.LN;
   const API = window.LNApi;   /* Supabase(공개키) 연동 — assets/js/api.js */
+  /* 2026-12-14 킨포크·에디토리얼 디자인 — KO/EN 전환(i18n.js). 사전에 없는 문장은 한국어 그대로 나온다. */
+  const T = window.T || ((s) => s);
+  const I18N = window.LNI18N || { lang: () => 'ko', setLang: () => {}, region: (s) => s, instrument: (s) => s, age: (s) => s };
   const app = document.getElementById('app');
   const headerEl = document.getElementById('site-header');
   const footerEl = document.getElementById('site-footer');
@@ -55,6 +58,7 @@
     reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.5 9.5 0 0 1-3.2-.6L3 21l1.7-4.8A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg>',
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V4a1 1 0 0 1 1-1h9"/></svg>',
     filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+    leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V9"/><path d="M12 13c-3.4 0-5.2-1.8-5.2-4.2 3 0 5.2 1.4 5.2 4.2Z"/><path d="M12 13c3.4 0 5.2-1.8 5.2-4.2-3 0-5.2 1.4-5.2 4.2Z"/><path d="M12 8.6c-2.5 0-3.9-1.4-3.9-3.2 2.4 0 3.9 1.1 3.9 3.2Z"/><path d="M12 8.6c2.5 0 3.9-1.4 3.9-3.2-2.4 0-3.9 1.1-3.9 3.2Z"/></svg>',
   };
 
   /* ---------- state ---------- */
@@ -163,17 +167,27 @@
     return -1;
   }
 
+  /* KO | EN 토글 — 헤더 우측·모바일 헤더·서랍에서 같은 마크업을 쓴다. */
+  function langToggle() {
+    const l = I18N.lang();
+    return '<div class="lang-toggle" role="group" aria-label="' + esc(T('언어 선택')) + '">' +
+      '<button type="button" class="lang-btn' + (l === 'ko' ? ' on' : '') + '" data-lang="ko" aria-pressed="' + (l === 'ko') + '">KO</button>' +
+      '<span class="lang-bar" aria-hidden="true"></span>' +
+      '<button type="button" class="lang-btn' + (l === 'en' ? ' on' : '') + '" data-lang="en" aria-pressed="' + (l === 'en') + '">EN</button>' +
+    '</div>';
+  }
+
   function renderHeader() {
     const path = currentPath();
     const active = navActive(path);
     const links = NAV.map((item, i) => {
       if (item.href) {
-        return '<div class="nav-item"><a class="nav-link' + (active === i ? ' active' : '') + '" href="' + item.href + '">' + esc(item.label) + '</a></div>';
+        return '<div class="nav-item"><a class="nav-link' + (active === i ? ' active' : '') + '" href="' + item.href + '">' + esc(T(item.label)) + '</a></div>';
       }
       return (
         '<div class="nav-item">' +
-          '<a class="nav-link' + (active === i ? ' active' : '') + '" href="' + item.links[0][1] + '">' + esc(item.label) + '<span class="caret">' + ICON.chevronDown + '</span></a>' +
-          '<div class="dropdown">' + item.links.map((l) => '<a href="' + l[1] + '">' + esc(l[0]) + '</a>').join('') + '</div>' +
+          '<a class="nav-link' + (active === i ? ' active' : '') + '" href="' + item.links[0][1] + '">' + esc(T(item.label)) + '<span class="caret">' + ICON.chevronDown + '</span></a>' +
+          '<div class="dropdown">' + item.links.map((l) => '<a href="' + l[1] + '">' + esc(T(l[0])) + '</a>').join('') + '</div>' +
         '</div>'
       );
     }).join('');
@@ -183,15 +197,16 @@
 
     headerEl.innerHTML =
       '<header class="site-header"><div class="container header-inner">' +
-        '<a class="logo" href="#/home" aria-label="레슨나라 홈">' +
+        '<a class="logo" href="#/home" aria-label="' + esc(T('레슨나라 홈')) + '">' +
           '<span class="logo-mark">' + ICON.note + '</span>' +
-          '<span class="logo-text"><b>레슨나라</b><span>전국 음악 방문레슨</span></span>' +
+          '<span class="logo-text"><b>레슨나라</b><span>' + esc(T('전국 음악 방문레슨')) + '</span></span>' +
         '</a>' +
-        '<nav class="main-nav" aria-label="주 메뉴">' + links + '</nav>' +
+        '<nav class="main-nav" aria-label="' + esc(T('주 메뉴')) + '">' + links + '</nav>' +
         '<div class="header-actions">' +
           auth +
-          '<a class="btn btn-primary btn-sm" href="#/request">레슨 신청</a>' +
-          '<button class="hamburger" data-action="open-drawer" aria-label="전체 메뉴 열기" aria-expanded="false">' + ICON.menu + '</button>' +
+          langToggle() +
+          '<a class="btn btn-primary btn-sm header-request" href="#/request">' + esc(T('레슨 신청')) + '</a>' +
+          '<button class="hamburger" data-action="open-drawer" aria-label="' + esc(T('전체 메뉴 열기')) + '" aria-expanded="false">' + ICON.menu + '</button>' +
         '</div>' +
       '</div></header>';
   }
@@ -199,15 +214,15 @@
   function renderBottomNav() {
     const path = currentPath();
     const items = [
-      { href: '#/home', label: '홈', icon: ICON.home, on: path === '#/home' || path === '#/' || path === '' },
-      { href: '#/request', label: '레슨신청', icon: ICON.doc, on: path === '#/request' },
-      { href: '#/lessons', label: '새 레슨', icon: ICON.bell, on: path === '#/lessons' || /^#\/lesson\//.test(path) },
-      { href: '#/teachers', label: '레슨나라선생님', icon: ICON.users, on: path === '#/teachers' },
+      { href: '#/home', label: T('홈'), icon: ICON.home, on: path === '#/home' || path === '#/' || path === '' },
+      { href: '#/request', label: T('레슨신청'), icon: ICON.doc, on: path === '#/request' },
+      { href: '#/lessons', label: T('새로 들어온 레슨'), icon: ICON.bell, on: path === '#/lessons' || /^#\/lesson\//.test(path) },
+      { href: '#/teachers', label: T('레슨나라선생님'), icon: ICON.users, on: path === '#/teachers' },
     ];
     bottomEl.innerHTML = '<div class="bottom-nav-inner">' + items.map((it) => (
       '<a class="bottom-link' + (it.on ? ' active' : '') + '" href="' + it.href + '"' + (it.on ? ' aria-current="page"' : '') + '>' + it.icon + '<span>' + it.label + '</span></a>'
     )).join('') +
-    '<button class="bottom-link" data-action="open-drawer">' + ICON.menu + '<span>전체메뉴</span></button>' +
+    '<button class="bottom-link" data-action="open-drawer">' + ICON.menu + '<span>' + T('전체메뉴') + '</span></button>' +
     '</div>';
   }
 
@@ -218,19 +233,19 @@
         '<div class="footer-top">' +
           '<div>' +
             '<div class="footer-brand"><span class="logo-mark">' + ICON.note + '</span><b>레슨나라</b></div>' +
-            '<p class="footer-desc">피아노·클래식악기·국악·실용음악·음악이론, 전국 어디나 방문하는 음악레슨 매칭. 2014년부터 선생님과 학생의 입장에서 연결해 왔습니다.</p>' +
+            '<p class="footer-desc">' + esc(T('피아노·클래식악기·국악·실용음악·음악이론, 전국 어디나 방문하는 음악레슨 매칭. 2014년부터 선생님과 학생의 입장에서 연결해 왔습니다.')) + '</p>' +
             '<div class="footer-contact">' +
-              '<a href="' + esc(c.kakaoUrl) + '" target="_blank" rel="noopener">' + ICON.chat + '카카오톡 ' + esc(c.kakaoId) + '</a>' +
+              '<a href="' + esc(c.kakaoUrl) + '" target="_blank" rel="noopener">' + ICON.chat + esc(T('카카오톡')) + ' ' + esc(c.kakaoId) + '</a>' +
               '<a href="mailto:' + esc(c.email) + '">' + ICON.mail + esc(c.email) + '</a>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="footer-bottom">' +
-          '<div class="biz"><span>상호 <b>' + esc(c.name) + '</b></span><span>대표자 <b>' + esc(c.ceo) + '</b></span>' +
-          '<span>사업자등록번호 <b>' + esc(c.bizNo) + '</b></span><span>카카오톡 아이디 <b>' + esc(c.kakaoId) + '</b></span>' +
-          '<span>이메일 <b>' + esc(c.email) + '</b></span></div>' +
-          '<div class="biz" style="margin-top:6px"><span>상담시간 <b>' + esc(c.hours) + '</b> (' + esc(c.hoursNote) + ')</span></div>' +
-          '<div class="footer-legal">© ' + new Date().getFullYear() + ' 레슨나라. 리뉴얼 프로토타입. <a class="footer-admin-link" href="#/admin">관리자</a></div>' +
+          '<div class="biz"><span>' + esc(T('상호')) + ' <b>' + esc(c.name) + '</b></span><span>' + esc(T('대표자')) + ' <b>' + esc(c.ceo) + '</b></span>' +
+          '<span>' + esc(T('사업자등록번호')) + ' <b>' + esc(c.bizNo) + '</b></span><span>' + esc(T('카카오톡 아이디')) + ' <b>' + esc(c.kakaoId) + '</b></span>' +
+          '<span>' + esc(T('이메일')) + ' <b>' + esc(c.email) + '</b></span></div>' +
+          '<div class="biz" style="margin-top:6px"><span>' + esc(T('상담시간')) + ' <b>' + esc(T(c.hours)) + '</b> (' + esc(T(c.hoursNote)) + ')</span></div>' +
+          '<div class="footer-legal">© ' + new Date().getFullYear() + ' 레슨나라. <a class="footer-admin-link" href="#/admin">' + esc(T('관리자')) + '</a></div>' +
         '</div>' +
       '</div></footer>';
   }
@@ -242,8 +257,8 @@
     const path = currentPath();
     const groups = NAV.map((item) => {
       const all = item.href ? [[item.label, item.href]] : item.links;
-      return '<div class="drawer-group"><p>' + esc(item.label) + '</p>' +
-        all.map((l) => '<a href="' + l[1] + '"' + (path === l[1] ? ' class="active"' : '') + '>' + esc(l[0]) + ICON.chevron + '</a>').join('') +
+      return '<div class="drawer-group"><p>' + esc(T(item.label)) + '</p>' +
+        all.map((l) => '<a href="' + l[1] + '"' + (path === l[1] ? ' class="active"' : '') + '>' + esc(T(l[0])) + ICON.chevron + '</a>').join('') +
       '</div>';
     }).join('');
 
@@ -251,14 +266,15 @@
     drawerEl.className = 'drawer';
     drawerEl.innerHTML =
       '<div class="drawer-backdrop" data-drawer-close></div>' +
-      '<div class="drawer-panel" role="dialog" aria-modal="true" aria-label="전체 메뉴">' +
+      '<div class="drawer-panel" role="dialog" aria-modal="true" aria-label="' + esc(T('전체 메뉴')) + '">' +
         '<div class="drawer-head">' +
           '<a class="logo" href="#/home"><span class="logo-mark">' + ICON.note + '</span><span class="logo-text"><b>레슨나라</b></span></a>' +
-          '<button class="modal-close" data-drawer-close aria-label="메뉴 닫기">' + ICON.close + '</button>' +
+          '<button class="modal-close" data-drawer-close aria-label="' + esc(T('메뉴 닫기')) + '">' + ICON.close + '</button>' +
         '</div>' +
+        '<div class="drawer-lang">' + langToggle() + '</div>' +
         '<div class="drawer-body">' + groups +
-          '<div class="drawer-group"><p>바로가기</p>' +
-            '<a href="#/home">홈' + ICON.chevron + '</a><a href="#/sitemap">사이트맵' + ICON.chevron + '</a><a href="#/terms">선생님 이용약관' + ICON.chevron + '</a>' +
+          '<div class="drawer-group"><p>' + esc(T('바로가기')) + '</p>' +
+            '<a href="#/home">' + esc(T('홈')) + ICON.chevron + '</a><a href="#/sitemap">' + esc(T('사이트맵')) + ICON.chevron + '</a><a href="#/terms">' + esc(T('선생님 이용약관')) + ICON.chevron + '</a>' +
           '</div>' +
         '</div>' +
 
@@ -316,30 +332,31 @@
   function lessonStageBadge(status) {
     const m = LESSON_STAGE[String(status == null ? '' : status).trim()];
     if (!m) return '<span class="lesson-stage"></span>';
-    return '<span class="lesson-stage"><span class="pill ' + m[1] + '">' + esc(m[0]) + '</span></span>';
+    return '<span class="lesson-stage"><span class="pill ' + m[1] + '">' + esc(T(m[0])) + '</span></span>';
   }
 
   /* 레슨 한 줄: 등록일 대신 진행 상태를 앞세우고, 지원이 있을 때만 ‘지원 N’을 보여 준다.
      (지원 0을 줄줄이 늘어놓지 않는다 — 실제 지원이 있는 레슨이 눈에 띄게) */
   function lessonRow(l) {
     const support = Number(l.comments || 0);
+    const ins = I18N.instrument(l.instrument);
     return '<a class="lesson-row" href="#/lesson/' + l.id + '">' +
-      '<span class="lesson-title">' + esc(l.instrument) + ' 레슨<span class="sub">' + esc(l.region) + (l.instrument2 ? ' · ' + esc(l.instrument2) : '') + '</span></span>' +
-      '<span class="lesson-meta"><span class="lesson-age">' + esc(l.age) + '</span>' + lessonStageBadge(l.status) + '</span>' +
+      '<span class="lesson-title">' + esc(ins) + esc(T(' 레슨')) + '<span class="sub">' + esc(I18N.region(l.region)) + (l.instrument2 ? ' · ' + esc(I18N.instrument(l.instrument2)) : '') + '</span></span>' +
+      '<span class="lesson-meta"><span class="lesson-age">' + esc(I18N.age(l.age)) + '</span>' + lessonStageBadge(l.status) + '</span>' +
       (support > 0
-        ? '<span class="lesson-reply has" title="선생님 지원 ' + support + '명">' + ICON.reply + '지원 ' + num(support) + '</span>'
+        ? '<span class="lesson-reply has" title="' + esc(T('지원 ') + num(support)) + '">' + ICON.reply + esc(T('지원 ') + num(support)) + '</span>'
         : '<span class="lesson-reply none" aria-hidden="true"></span>') +
     '</a>';
   }
 
   function groupsLabel(groups, opts) {
     opts = opts || {};
-    if (!groups || !groups.length) return '지역 협의';
+    if (!groups || !groups.length) return T('지역 협의');
     const hi = opts.highlight || '';
     const fmt = (g) => {
       let gus = g.gus.slice();
       if (hi && gus.indexOf(hi) >= 0) gus = [hi].concat(gus.filter((x) => x !== hi));
-      return g.sido + ' ' + (gus.length ? (opts.full ? gus.join(' · ') : gus.slice(0, 2).join(' · ')) : '전체');
+      return g.sido + ' ' + (gus.length ? (opts.full ? gus.join(' · ') : gus.slice(0, 2).join(' · ')) : T('전체'));
     };
     let ordered = groups;
     if (hi) {
@@ -371,9 +388,9 @@
     const clean = (v) => (API && API.eduClean ? API.eduClean(v) : String(v == null ? '' : v).trim());
     const parts = [];
     const under = clean(t.major);
-    if (under) parts.push('대학 ' + under);
+    if (under) parts.push(T('대학 ') + I18N.instrument(under));
     const gMajor = clean(t.gradMajor);
-    if (gMajor) parts.push('대학원 ' + gMajor);
+    if (gMajor) parts.push(T('대학원 ') + I18N.instrument(gMajor));
     return parts.join(' · ');
   }
 
@@ -383,12 +400,12 @@
     return '<article class="teacher-card teacher-card-static">' +
       '<span class="teacher-top">' +
         '<span class="avatar-lg">' + esc(name.slice(0, 1)) + '</span>' +
-        '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + ' 선생님</span>' + (t.verified ? regBadge('✓ 인증 선생님', 'sm') : '') + '</span>' +
-        '<span class="teacher-meta">' + esc(t.subject) + '</span></span>' +
+        '<span><span class="teacher-name-row"><span class="teacher-name">' + esc(name) + esc(T(' 선생님')) + '</span>' + (t.verified ? regBadge(T('✓ 인증 선생님'), 'sm') : '') + '</span>' +
+        '<span class="teacher-meta">' + esc(I18N.instrument(t.subject)) + '</span></span>' +
       '</span>' +
       (teacherEduLine(t) ? '<span class="teacher-edu">' + ICON.doc + '<span>' + esc(teacherEduLine(t)) + '</span></span>' : '') +
-      (extra.length ? '<span class="teacher-edu teacher-extra">' + ICON.note + '<span>추가 악기: ' + esc(extra.join(', ')) + '</span></span>' : '') +
-      '<span class="teacher-area">' + ICON.pin + ' 레슨 가능: ' + esc(areaLabel(t)) + '</span>' +
+      (extra.length ? '<span class="teacher-edu teacher-extra">' + ICON.note + '<span>' + esc(T('추가 악기: ') + extra.map(I18N.instrument).join(', ')) + '</span></span>' : '') +
+      '<span class="teacher-area">' + ICON.pin + esc(T(' 레슨 가능: ')) + esc(I18N.region(areaLabel(t))) + '</span>' +
     '</article>';
   }
 
@@ -438,9 +455,9 @@
   function eventMini(opts) {
     opts = opts || {};
     const line = opts.kind === 'teacher'
-      ? '<b>12월 내 등록 + 학력 인증</b> 완료 시 신규 매칭 1순위 추천과 ‘✓ 인증 선생님’ 배지를 우선 부여합니다. 전공자 친구를 추천하면 추천인·친구 모두 <b>첫 매칭 수수료 50% → 40%</b>.'
-      : '<b>12월 중 레슨 신청 후 정규 수업을 시작하면 첫 달 레슨비 1만 원</b>을 지원합니다. 가족·친구와 <b>동반 신청</b>하면 두 번째 분 첫 달 레슨비는 <b>2만 원</b> 지원.';
-    return '<div class="event-mini"><span class="event-mini-tag">12월 개편 기념 이벤트 · ~' + EVENT_END + '</span>' +
+      ? T('<b>12월 내 등록 + 학력 인증</b> 완료 시 신규 매칭 1순위 추천과 ‘✓ 인증 선생님’ 배지를 우선 부여합니다. 전공자 친구를 추천하면 추천인·친구 모두 <b>첫 매칭 수수료 50% → 40%</b>.')
+      : T('<b>12월 중 레슨 신청 후 정규 수업을 시작하면 첫 달 레슨비 1만 원</b>을 지원합니다. 가족·친구와 <b>동반 신청</b>하면 두 번째 분 첫 달 레슨비는 <b>2만 원</b> 지원.');
+    return '<div class="event-mini"><span class="event-mini-tag">' + esc(T('12월 개편 기념 이벤트')) + ' · ~' + EVENT_END + '</span>' +
       '<p>' + line + '</p></div>';
   }
 
@@ -453,97 +470,66 @@
     const latest = D.lessons.slice(0, 5);
     const notices = D.notices.slice(0, 4);
 
+    /* 2026-12-14 제이(@jei338) 님 시안 — 킨포크·에디토리얼 히어로.
+       왼쪽 글 / 오른쪽 생활 사진 2열. 사진은 images CLI로 만든 assets/img/hero-lifestyle.jpg. */
+    const years = new Date().getFullYear() - D.stats.since;
     const hero =
-      '<section class="hero"><div class="container"><div class="hero-panel">' +
-        '<div class="hero-grid">' +
-          '<div>' +
-            '<span class="hero-badge"><span class="dot">' + ICON.spark + '</span>' + (new Date().getFullYear() - D.stats.since) + '년째 전국 방문레슨 매칭</span>' +
-            '<h1>우리 집에서 만나는<br><em>음악 선생님</em></h1>' +
-            /* 2026-12-11 제이(@jei338) 요청 — 히어로 문구를 ‘전담 매니저 직접 배정 + 15분 무료 방문상담 후 결정’ 중심으로 보완. */
-            '<p class="hero-lead">피아노부터 국악까지, 전국 어디나 전공 선생님이 찾아갑니다. 신청 후 <b>전담 매니저가 성향·목표에 맞는 선생님을 직접 배정</b>해 드리고, <b>15분 무료 방문상담 후 만족하실 때</b> 수업을 시작합니다.</p>' +
-            '<div class="hero-cta">' +
-              '<a class="btn btn-primary btn-lg" href="#/request">' + ICON.note + '레슨 신청하기</a>' +
-              '<a class="btn btn-ghost btn-lg" href="#/teacher-register">' + ICON.user + '선생님 등록</a>' +
-            '</div>' +
-            '<div class="hero-meta">' +
-              '<span>' + ICON.checkCircle + '전담 매니저 책임 배정</span>' +
-              '<span>' + ICON.checkCircle + '방문상담 후 만족 시 결정</span>' +
-              '<span>' + ICON.checkCircle + '학부모 수수료 0원</span>' +
-            '</div>' +
-            /* 2026-12-11 제이(@jei338) 요청 — 히어로 하단 ‘새로 들어온 레슨 보러가기’ 링크는 첫 화면에서 노출하지 않는다. */
+      '<section class="hero"><div class="container hero-ed">' +
+        '<div class="hero-ed-copy">' +
+          '<span class="hero-pill">' + ICON.leaf + esc(T('{n}년째 전국 1:1 방문레슨', { n: years })) + '</span>' +
+          '<h1>' + T('가장 편안한 공간에서<br>음악을 배우는 일') + '</h1>' +
+          '<p class="hero-ed-lead">' + T('레슨나라는 {n}년째 이어온 1:1 방문레슨 매칭 서비스로<br>학생과 선생님 모두의 일상을 더 특별하게 만듭니다.', { n: years }) + '</p>' +
+          '<div class="hero-ed-cta">' +
+            '<a class="btn-ink" href="#/request">' + esc(T('레슨 신청하기')) + '<span aria-hidden="true">' + ICON.chevron + '</span></a>' +
+            '<a class="btn-line" href="#/teacher-register">' + esc(T('선생님 등록하기')) + '<span aria-hidden="true">' + ICON.chevron + '</span></a>' +
           '</div>' +
-          /* 2026-12-11 제이(@jei338) 요청 — 홈 히어로 오른쪽의 ‘새로 들어온 레슨’ 건수 카드(.hero-visual/.match-side)도 감춘다.
-             레슨 총 건수를 공개 화면에 두지 않는다. 히어로는 한 열 가운데 정렬로 두고 여백은 style.css의 .hero-grid가 잡는다.
-             다시 보이게 할 때는 이 자리에 카드 마크업을 넣고 .hero-grid의 max-width·text-align을 되돌리면 된다. */
         '</div>' +
-      '</div></div></section>';
-
-    const quick =
-      '<div class="container quick-wrap"><div class="quick-grid">' +
-        '<a class="quick-card" href="' + esc(D.company.kakaoUrl) + '" target="_blank" rel="noopener">' +
-          '<span class="quick-icon" style="background:#fff3d6;color:#b06d00">' + ICON.chat + '</span>' +
-          '<span class="quick-body"><span class="quick-title">카톡 상담 연결</span><span class="quick-sub">카카오톡 채널 ‘레슨나라’ 바로 열기</span></span>' +
-          '<span class="quick-arrow">' + ICON.chevron + '</span>' +
-        '</a>' +
-        '<a class="quick-card" href="#/fees">' +
-          '<span class="quick-icon" style="background:var(--violet-100);color:var(--violet-700)">' + ICON.tag + '</span>' +
-          '<span class="quick-body"><span class="quick-title">레슨과목 · 레슨비</span><span class="quick-sub">' + D.fees.length + '개 과목 평균 레슨비 보기</span></span>' +
-          '<span class="quick-arrow">' + ICON.chevron + '</span>' +
-        '</a>' +
-        '<a class="quick-card" href="#/areas">' +
-          '<span class="quick-icon" style="background:var(--mint-100);color:var(--mint-600)">' + ICON.map + '</span>' +
-          '<span class="quick-body"><span class="quick-title">레슨가능지역</span><span class="quick-sub">전국 어디나 방문 레슨</span></span>' +
-          '<span class="quick-arrow">' + ICON.chevron + '</span>' +
-        '</a>' +
-      '</div></div>';
-
-    /* 2026-12-11 제이(@jei338) 요청 — 히어로 아래 3단 신뢰 카드.
-       quick 카드와 같은 폭·간격으로 붙여 PC 3열 / 모바일 1열로 보여 준다.
-       인원수·건수 같은 숫자는 넣지 않는다(공개 화면 숫자 비노출 원칙).
-       2026-12-11 2차 요청 — 카드 1·2는 누를 곳이 없는 일반 카드(<div>)로 바꾸고 하단 링크 문구를 없앴다.
-       카드 3(레슨 신청, #/request)만 링크로 남긴다. */
-    const trust =
-      '<div class="container trust-wrap"><div class="trust-grid">' +
-        '<div class="trust-card">' +
-          '<span class="trust-icon" style="background:var(--violet-100);color:var(--violet-700)">' + ICON.badge + '</span>' +
-          '<span class="trust-title">선생님이 다릅니다</span>' +
-          '<span class="trust-text">음악 전공 확인을 거친 선생님을 전담 매니저가 성향·지역에 맞게 직접 배정합니다.</span>' +
-        '</div>' +
-        '<div class="trust-card">' +
-          '<span class="trust-icon" style="background:var(--mint-100);color:var(--mint-600)">' + ICON.piano + '</span>' +
-          '<span class="trust-title">원하는 악기 모두</span>' +
-          '<span class="trust-text">피아노·바이올린·성악부터 칼림바·국악까지, 유아·초등·성인 취미·입시 맞춤 레슨</span>' +
-        '</div>' +
-        '<a class="trust-card" href="#/request">' +
-          '<span class="trust-icon" style="background:var(--coral-100);color:var(--coral-600)">' + ICON.clock + '</span>' +
-          '<span class="trust-title">부담 없는 15분 무료 방문상담</span>' +
-          '<span class="trust-text">집으로 선생님이 직접 방문해 무료 상담 후, 만족하실 때만 레슨이 시작됩니다.</span>' +
-          '<span class="trust-more">레슨 신청하기' + ICON.arrow + '</span>' +
-        '</a>' +
-      '</div></div>';
-
-    const lessonSection =
-      '<section class="section"><div class="container">' +
-        '<div class="section-head"><div class="head-text"><span class="eyebrow">새로 들어온 레슨</span>' +
-          '<h2>최근 레슨과 매칭 현황</h2><p>선생님들은 원하는 레슨에 지원할 수 있습니다. 개인정보 보호를 위해 연락처는 남기지 않습니다.</p></div>' +
-          '<a class="link-more" href="#/lessons">전체 레슨 보기' + ICON.arrow + '</a></div>' +
-        '<div class="list-card" id="home-lesson-list">' +
-          '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
-          '<div class="list-loading">레슨 목록을 불러오는 중…</div>' +
+        '<div class="hero-ed-media">' +
+          '<img class="hero-ed-img" src="assets/img/hero-lifestyle.jpg" width="1200" height="1200" ' +
+            'alt="' + esc(T('따뜻한 햇살이 드는 거실, 안락의자와 악보대가 놓인 편안한 홈 레슨 공간')) + '" ' +
+            'fetchpriority="high" decoding="async" />' +
         '</div>' +
       '</div></section>';
 
-    const teacherSection =
-      '<section class="section" style="background:linear-gradient(180deg,#fff,#f8f5ff)"><div class="container">' +
-        '<div class="section-head"><div class="head-text"><span class="eyebrow">레슨나라선생님</span>' +
-          /* 2026-12-06 제이(@jei338) 요청 — 공개 화면에는 전체 선생님 인원수를 표시하지 않는다.
-             2026-12-11 제이 요청 — 큰 제목(h2)만 감추고 위 eyebrow·아래 설명은 그대로 둔다. */
-          '<p>레슨나라에 등록된 음악 선생님 프로필입니다.</p></div>' +
-          '<a class="link-more" href="#/teachers">전체 선생님' + ICON.arrow + '</a></div>' +
-        '<div style="display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">' +
-          '<span class="pill pill-verified">' + ICON.badge + '전공 인증 배지 운영</span>' +
+    /* 히어로 하단 01·02·03 — 번호 + 라인 아이콘 + 1px 세로 구분선 */
+    const promise =
+      '<section class="promise"><div class="container promise-grid">' +
+        '<div class="promise-item">' +
+          '<span class="promise-num">01</span>' +
+          '<div class="promise-row"><span class="promise-ic">' + ICON.user + '</span>' +
+            '<div><h3>' + esc(T('전담 매니저 1:1 케어')) + '</h3>' +
+            '<p>' + T('레슨 상담부터 수업 진행까지<br>전담 매니저가 1:1로 세심하게 케어해요.') + '</p></div></div>' +
         '</div>' +
-        '<div class="teacher-grid" id="home-teachers"><div class="list-loading" style="grid-column:1/-1">선생님 프로필을 불러오는 중…</div></div>' +
+        '<div class="promise-item">' +
+          '<span class="promise-num">02</span>' +
+          '<div class="promise-row"><span class="promise-ic">' + ICON.chat + '</span>' +
+            '<div><h3>' + esc(T('15분 무료 방문상담')) + '</h3>' +
+            '<p>' + T('전문 상담사가 직접 방문해<br>수업 계획과 선생님을 추천해 드려요.') + '</p></div></div>' +
+        '</div>' +
+        '<div class="promise-item">' +
+          '<span class="promise-num">03</span>' +
+          '<div class="promise-row"><span class="promise-ic">' + ICON.tag + '</span>' +
+            '<div><h3>' + esc(T('12월 첫 달 1만 원 지원')) + '</h3>' +
+            '<p>' + T('12월에 레슨을 시작하면<br>첫 달 수업료 1만 원을 지원해 드려요.') + '</p></div></div>' +
+        '</div>' +
+      '</div></section>';
+
+    /* 2026-12-14 사용자 지시 — 홈의 'OUR LESSONS / 지금 열려 있는 레슨' 섹션은 노출하지 않는다.
+       레슨 목록은 상단 메뉴·전체 메뉴의 `#/lessons`에서 그대로 본다(그 화면은 종전대로 유지). */
+
+    /* 선생님 섹션 — 실DB(public_teachers_view) 연동과 이니셜 아바타는 그대로 두고 톤만 바꾼다.
+       인원수·건수는 표시하지 않는다(공개 화면 원칙). */
+    const teacherSection =
+      '<section class="section ed-teachers"><div class="container">' +
+        '<div class="ed-head ed-head-row"><div>' +
+          '<p class="ed-eyebrow">' + esc(T('OUR TEACHERS')) + '</p>' +
+          '<h2>' + esc(T('함께하는 전공 선생님')) + '</h2>' +
+          '<p class="ed-sub">' + esc(T('전공과 교육 경력을 깐깐히 검증한 선생님과 함께합니다.')) + '</p></div>' +
+          '<div class="ed-head-side">' +
+            '<span class="pill pill-verified">' + ICON.badge + esc(T('전공 인증 배지 운영')) + '</span>' +
+            '<a class="arrow-link" href="#/teachers">' + esc(T('전체 선생님')) + ICON.arrow + '</a>' +
+          '</div></div>' +
+        '<div class="teacher-grid" id="home-teachers"><div class="list-loading" style="grid-column:1/-1">' + esc(T('선생님 프로필을 불러오는 중…')) + '</div></div>' +
       '</div></section>';
 
     /* 2026-12-05 제이(@jei338) 요청 — 홈 '왜 레슨나라인가요' 섹션은 노출하지 않는다.
@@ -554,7 +540,7 @@
        공지는 상단 메뉴·전체 메뉴·푸터의 `#/notices`로 들어갔을 때만 보인다.
        다시 홈에 보이게 하려면 아래 원본을 주석에서 풀어 noticeSection 을 html 에 넣으면 된다.
     const noticeSection =
-      '<section class="section tight" style="background:#f8f5ff"><div class="container">' +
+      '<section class="section tight" style="background:#fbfaf9"><div class="container">' +
         '<div class="section-head"><div class="head-text"><span class="eyebrow">공지사항</span><h2>레슨나라 소식</h2></div>' +
         '<a class="link-more" href="#/notices">공지 전체보기' + ICON.arrow + '</a></div>' +
         '<div class="notice-list">' + notices.map((n) => (
@@ -584,59 +570,59 @@
     */
     const promo = '';
 
-    /* 2026-12-11 제이(@jei338) 님 피클 요청 — 홈 하단 보라색 배너 안에서 레슨 신청 3단계를 그대로 이어서 한다.
-       1단계(이름·성별·출생연도·연락처)를 넣고 [다음 →]을 누르면 페이지 이동·해시 변경 없이(#/home 유지)
-       같은 배너 자리(.cta-slot[data-rq-mount="inline"])에서 2단계 → 3단계 → 접수 완료까지 인라인으로 바뀐다.
-       2026-12-11 (2차) — [선생님 등록]·[카톡 상담]은 배너 아래 별도 카드(.cta-split)로 분리된 상태를 유지한다.
-       배치: style.css 의 .cta-banner / .cta-slot / .cta-fields / .cta-btns / .cta-split / .rq-inline-card */
+    /* 2026-12-14 제이(@jei338) 님 시안 — 하단 CTA.
+       왼쪽 따뜻한 베이지 '12월 개편 혜택' 안내 박스 + 오른쪽 순백 카드형 인라인 신청 폼.
+       폼은 종전 그대로 1단계(이름·성별·출생연도·연락처)에서 [다음 →]을 누르면
+       #/home 안 같은 자리(.cta-slot[data-rq-mount="inline"])에서 2·3단계로 이어진다. */
     const cta =
-      '<section class="cta-band" style="padding:0 0 76px"><div class="container">' +
-        '<div class="cta-banner">' +
-          '<div class="cta-copy">' +
-            '<span class="cta-eyebrow">' + ICON.spark + '레슨 신청 · 3단계 · 약 1분</span>' +
-            '<h2 class="cta-title">레슨, 어디서부터 시작할지 모르겠다면</h2>' +
-            '<p class="cta-lead">이름·성별·출생연도와 연락처만 알려주세요. 이 자리에서 레슨 장소와 수업 조건까지 3단계로 마치면, 매니저가 가장 맞는 선생님을 찾아 연락드립니다.</p>' +
-          '</div>' +
-          '<div class="cta-slot" data-rq-mount="inline">' + homeRequestStart() + '</div>' +
+      '<section class="benefit-band"><div class="container benefit-grid">' +
+        '<div class="benefit-card">' +
+          '<p class="benefit-kicker">' + esc(T('12월 개편 기념')) + '</p>' +
+          '<h2 class="benefit-title">' + esc(T('12월 개편 혜택')) + '</h2>' +
+          '<p class="benefit-lead">' + esc(T('12월 한 달 동안 레슨을 신청하시면 특별한 혜택을 드립니다.')) + '</p>' +
+          '<ul class="benefit-list">' +
+            '<li><span class="bi">' + ICON.tag + '</span><span><b>' + esc(T('첫 달 레슨비 1만 원 지원')) + '</b><em>' + esc(T('12월 중 신청 후 정규 수업을 시작하면')) + '</em></span></li>' +
+            '<li><span class="bi">' + ICON.users + '</span><span><b>' + esc(T('동반 신청 두 번째 분 2만 원 지원')) + '</b><em>' + esc(T('가족·친구와 함께 신청할 때')) + '</em></span></li>' +
+            '<li><span class="bi">' + ICON.badge + '</span><span><b>' + esc(T('선생님 등록 수수료 50% → 40%')) + '</b><em>' + esc(T('12월 내 등록·인증 완료 시')) + '</em></span></li>' +
+          '</ul>' +
+          '<p class="benefit-period">' + esc(T('이벤트 기간')) + ' · 2026.12.1 – 12.31</p>' +
         '</div>' +
-        '<div class="cta-split">' +
-          '<div class="cta-split-item">' +
-            '<span class="cta-split-icon">' + ICON.users + '</span>' +
-            '<div class="cta-split-text"><h3>음악 선생님이신가요?</h3><p>1분 간편 등록으로 우리 동네 학생과 연결해 드립니다.</p></div>' +
-            '<a class="btn btn-soft cta-split-btn" href="#/teacher-register">선생님 등록' + ICON.arrow + '</a>' +
-          '</div>' +
-          '<div class="cta-split-item">' +
-            '<span class="cta-split-icon">' + ICON.chat + '</span>' +
-            '<div class="cta-split-text"><h3>궁금한 점이 있으신가요?</h3><p>카카오톡 채널에서 매니저가 바로 답해 드립니다.</p></div>' +
-            '<button class="btn btn-ghost cta-split-btn" type="button" data-action="kakao">카톡 상담</button>' +
-          '</div>' +
+        '<div class="benefit-form-card">' +
+          '<h2>' + esc(T('레슨을 요청해 주세요')) + '</h2>' +
+          '<p class="form-sub">' + esc(T('전담 매니저가 확인 후 연락드립니다.')) + '</p>' +
+          '<div class="cta-slot" data-rq-mount="inline">' + homeRequestStart() + '</div>' +
         '</div>' +
       '</div></section>';
 
-    return { title: '레슨나라 | 유아·성인 피아노 방문레슨 · 바이올린 1:1 개인레슨 (월 10만 원~)', html: hero + eventBanner() + quick + trust + lessonSection + teacherSection + features + noticeSection + promo + cta, after: initHome };
+    return {
+      title: I18N.lang() === 'en'
+        ? 'Lessonnara | 1:1 piano & violin lessons at home (from ₩100,000 a month)'
+        : '레슨나라 | 유아·성인 피아노 방문레슨 · 바이올린 1:1 개인레슨 (월 10만 원~)',
+      html: hero + promise + teacherSection + features + noticeSection + promo + cta, after: initHome,
+    };
   }
 
   /* 홈 배너 1단계(신청자 기본정보 · 4개 모두 필수) — 인라인이 시작되는 폼. [다음]은 openInlineRequest()로 이어진다.
      2026-12-11 (4차) — 이름·성별·출생연도에 연락처(휴대폰 번호)까지 1단계에서 받는다(연락처는 아래 한 줄 전체 폭). */
   function homeRequestStart() {
-    return '<form class="cta-form" data-form="home-request" novalidate aria-label="레슨 신청 1단계">' +
+    return '<form class="cta-form" data-form="home-request" novalidate aria-label="' + esc(T('레슨 신청')) + ' 1">' +
       '<div class="cta-fields">' +
-        '<div class="cta-field"><label class="cta-label" for="cta-name">이름<span class="cta-req">*</span></label>' +
-          '<input class="cta-input" id="cta-name" name="hcName" data-label="이름" required autocomplete="name" placeholder="수강생 이름" /></div>' +
-        '<div class="cta-field"><span class="cta-label" id="cta-gender-label">성별<span class="cta-req">*</span></span>' +
-          '<div class="cta-choices" role="group" aria-labelledby="cta-gender-label" data-label="성별">' +
-            '<label class="cta-choice"><input type="radio" name="hcGender" value="남자" required /><span>남자</span></label>' +
-            '<label class="cta-choice"><input type="radio" name="hcGender" value="여자" /><span>여자</span></label>' +
-          '</div><span class="err">성별을 선택해주세요.</span></div>' +
-        '<div class="cta-field"><label class="cta-label" for="cta-birth">출생연도<span class="cta-req">*</span></label>' +
-          '<select class="cta-input" id="cta-birth" name="hcBirth" data-label="출생연도" required>' + yearOptions(new Date().getFullYear(), 1960) + '</select></div>' +
-        '<div class="cta-field cta-field-wide"><label class="cta-label" for="cta-phone">연락처 (휴대폰 번호)<span class="cta-req">*</span></label>' +
-          '<input class="cta-input" id="cta-phone" name="phone" data-label="연락처" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="010-0000-0000" /></div>' +
+        '<div class="cta-field"><label class="cta-label" for="cta-name">' + esc(T('이름')) + '<span class="cta-req">*</span></label>' +
+          '<input class="cta-input" id="cta-name" name="hcName" data-label="' + esc(T('이름')) + '" required autocomplete="name" placeholder="' + esc(T('수강생 이름')) + '" /></div>' +
+        '<div class="cta-field"><span class="cta-label" id="cta-gender-label">' + esc(T('성별')) + '<span class="cta-req">*</span></span>' +
+          '<div class="cta-choices" role="group" aria-labelledby="cta-gender-label" data-label="' + esc(T('성별')) + '">' +
+            '<label class="cta-choice"><input type="radio" name="hcGender" value="남자" required /><span>' + esc(T('남자')) + '</span></label>' +
+            '<label class="cta-choice"><input type="radio" name="hcGender" value="여자" /><span>' + esc(T('여자')) + '</span></label>' +
+          '</div><span class="err">' + esc(T('성별을 선택해주세요.')) + '</span></div>' +
+        '<div class="cta-field"><label class="cta-label" for="cta-birth">' + esc(T('출생연도')) + '<span class="cta-req">*</span></label>' +
+          '<select class="cta-input" id="cta-birth" name="hcBirth" data-label="' + esc(T('출생연도')) + '" required>' + yearOptions(new Date().getFullYear(), 1960) + '</select></div>' +
+        '<div class="cta-field cta-field-wide"><label class="cta-label" for="cta-phone">' + esc(T('연락처 (휴대폰 번호)')) + '<span class="cta-req">*</span></label>' +
+          '<input class="cta-input" id="cta-phone" name="phone" data-label="' + esc(T('연락처')) + '" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="010-0000-0000" /></div>' +
       '</div>' +
       '<div class="cta-btns">' +
-        '<button class="btn btn-lg cta-btn-primary cta-next" type="submit">다음 →</button>' +
+        '<button class="btn btn-lg cta-btn-primary cta-next" type="submit">' + esc(T('다음 →')) + '</button>' +
       '</div>' +
-      '<p class="cta-note">입력한 내용은 이 자리에서 신청서 2단계로 그대로 이어지고, 사이트에는 공개되지 않습니다.</p>' +
+      '<p class="cta-note">' + esc(T('입력한 내용은 이 자리에서 신청서 2단계로 그대로 이어지고, 사이트에는 공개되지 않습니다.')) + '</p>' +
     '</form>';
   }
 
@@ -648,7 +634,7 @@
       wrap.innerHTML = D.teachers.slice(0, 3).map(teacherCard).join('');
     };
     if (!API || !API.select) { localCards(); return; }
-    wrap.innerHTML = '<div class="list-loading" style="grid-column:1/-1">선생님 프로필을 불러오는 중…</div>';
+    wrap.innerHTML = '<div class="list-loading" style="grid-column:1/-1">' + esc(T('선생님 프로필을 불러오는 중…')) + '</div>';
     API.select('public_teachers_view', {
       select: API.TEACHER_LIST_SELECT,
       order: 'reg_date.desc.nullslast,teacher_no.desc',
@@ -662,28 +648,8 @@
   }
 
   function initHome() {
-    if (!API || !API.select) return;
-    /* 레슨 총 건수는 공개 화면에 쓰지 않으므로 count 도 더 받지 않는다(2026-12-11). */
-    API.select('public_lessons_view', {
-      select: API.LESSON_LIST_SELECT,
-      order: 'reg_date.desc.nullslast,lesson_no.desc',
-      limit: 5,
-    }).then((res) => {
-      const box = document.getElementById('home-lesson-list');
-      if (box && box.isConnected) {
-        box.innerHTML = '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
-          (res.rows.length
-            ? res.rows.map((r) => lessonRow(API.lessonFromRow(r, D))).join('')
-            : '<div class="list-loading">등록된 레슨이 없습니다.</div>');
-      }
-    }).catch(() => {
-      const box = document.getElementById('home-lesson-list');
-      if (box && box.isConnected) {
-        box.innerHTML = '<div class="list-head"><span>레슨</span><span>학생</span><span>상태</span><span>지원</span></div>' +
-          D.lessons.slice(0, 5).map((l) => lessonRow({ id: l.id, instrument: l.instrument, region: l.region, instrument2: '', age: l.age, date: l.date, status: l.status, comments: l.comments })).join('') +
-          '<p style="font-size:12px;color:var(--muted);padding:10px 20px">실시간 레슨 정보를 불러오지 못해 예시 데이터를 보여드리고 있습니다.</p>';
-      }
-    });
+    /* 홈에서 '지금 열려 있는 레슨' 섹션을 없앴으므로 레슨 목록 조회는 하지 않는다(2026-12-14).
+       선생님 카드만 실DB에서 불러온다. */
     loadHomeTeachers();
   }
 
@@ -723,7 +689,7 @@
             '<option value="m4">월 4회</option><option value="m8">월 8회</option><option value="consult">월 8회 이상 (협의)</option>' +
           '</select></div>' +
         '</div>' +
-        '<div id="calc-result" style="margin-top:18px;background:var(--violet-50);border:1px solid #e8e0ff;border-radius:14px;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+        '<div id="calc-result" style="margin-top:18px;background:var(--violet-50);border:1px solid #f3f0ec;border-radius:14px;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
           '<div><span style="font-size:12.5px;color:var(--muted);display:block">예상 월 레슨비</span><b id="calc-price" style="font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--violet-800)">' + esc(first.rows[0].m4) + '</b></div>' +
           '<span class="pill pill-mint">학부모 수수료 0원</span>' +
         '</div>' +
@@ -1762,7 +1728,7 @@
     const icons = [ICON.spark, ICON.users, ICON.doc, ICON.checkCircle, ICON.map];
     const html = pageHead('지사개설안내', '레슨나라와 함께 지사를 운영하실 분을 모십니다. 별도 사무실 없이도 시작할 수 있습니다.', [['고객지원'], ['지사개설안내']]) +
       '<div class="page-body"><div class="container">' +
-        '<div class="card" style="padding:clamp(24px,4vw,40px);background:linear-gradient(140deg,#f7f4ff,#efe9ff);border-color:#e7ddff">' +
+        '<div class="card" style="padding:clamp(24px,4vw,40px);background:linear-gradient(140deg,#fbfaf8,#f6f4f2);border-color:#f2eeea">' +
           '<span class="eyebrow">Franchise</span>' +
           '<h2 style="font-size:clamp(23px,3vw,32px);font-weight:800;letter-spacing:-.04em;margin-top:10px;line-height:1.35">지사 운영으로<br>안정적인 수익을 만들어 가세요</h2>' +
           '<p style="color:var(--ink-2);font-size:15px;margin-top:12px;max-width:640px">레슨나라는 차별화된 콘텐츠로 학생과 선생님 모두 만족할 수 있는 시스템을 갖추고 있습니다.</p>' +
@@ -1842,8 +1808,8 @@
   function pageMusicchef() {
     const html = pageHead('뮤직쉐프', '어린이집·유치원 음악방문수업 교사를 모집합니다.', [['레슨나라'], ['뮤직쉐프']]) +
       '<div class="page-body"><div class="container">' +
-        '<div class="card" style="padding:clamp(24px,4vw,44px);background:linear-gradient(140deg,#f4f8ff,#eaf1ff);border-color:#dfe9ff">' +
-          '<span class="eyebrow" style="color:#2563eb">Music Chef</span>' +
+        '<div class="card" style="padding:clamp(24px,4vw,44px);background:linear-gradient(140deg,#fbfaf8,#f7f5f2);border-color:#f3efeb">' +
+          '<span class="eyebrow" style="color:#a28a6e">Music Chef</span>' +
           '<h2 style="font-size:clamp(24px,3vw,34px);font-weight:800;letter-spacing:-.04em;margin-top:10px;line-height:1.3">어린이집·유치원<br>음악방문수업 교사를 모집합니다</h2>' +
           '<p style="color:var(--ink-2);font-size:15px;margin-top:12px;max-width:640px">아이들과 음악으로 만나는 일, 레슨나라 뮤직쉐프에서 시작해 보세요. 음악 전공자·경력자 모두 지원할 수 있습니다.</p>' +
           '<div class="feature-list" style="margin-top:24px;max-width:720px">' +
@@ -1884,16 +1850,16 @@
      FORMS: 레슨신청 / 선생님 등록
      ========================================================= */
   function yearOptions(from, to, selected) {
-    let out = '<option value="">선택</option>';
+    let out = '<option value="">' + esc(T('선택')) + '</option>';
     for (let y = from; y >= to; y--) {
       out += '<option value="' + y + '"' + (selected && String(selected) === String(y) ? ' selected' : '') + '>' + y + '</option>';
     }
     return out;
   }
   function instrumentOptions() {
-    let out = '<option value="">선택</option>';
+    let out = '<option value="">' + esc(T('선택')) + '</option>';
     Object.keys(D.instruments).forEach((group) => {
-      out += '<optgroup label="' + esc(group) + '">' + D.instruments[group].map((i) => '<option value="' + esc(i) + '">' + esc(i) + '</option>').join('') + '</optgroup>';
+      out += '<optgroup label="' + esc(I18N.instrument(group)) + '">' + D.instruments[group].map((i) => '<option value="' + esc(i) + '">' + esc(I18N.instrument(i)) + '</option>').join('') + '</optgroup>';
     });
     return out;
   }
@@ -2010,28 +1976,28 @@
 
   function rqProgress(step) {
     const help = step === 1
-      ? '10초면 끝나는 신청자 정보입니다. 다음 단계에서 레슨 장소와 과목을 고릅니다.'
-      : '입력한 내용은 그대로 남아 있어요. [← 이전]으로 언제든 고칠 수 있습니다.';
+      ? T('10초면 끝나는 신청자 정보입니다. 다음 단계에서 레슨 장소와 과목을 고릅니다.')
+      : T('입력한 내용은 그대로 남아 있어요. [← 이전]으로 언제든 고칠 수 있습니다.');
     return '<div class="req-progress">' +
       '<div class="req-segs" aria-hidden="true">' + RQ_STEP_TITLES.map((t, i) =>
         '<span class="req-seg' + (i + 1 === step ? ' active' : (i + 1 < step ? ' done' : '')) + '"></span>').join('') + '</div>' +
       '<div class="req-progress-top">' +
         '<span class="req-progress-count"><b>' + step + '</b> / ' + RQ_STEP_TITLES.length + '</span>' +
-        '<h3 class="req-progress-title">' + esc(RQ_STEP_TITLES[step - 1]) + '</h3>' +
+        '<h3 class="req-progress-title">' + esc(T(RQ_STEP_TITLES[step - 1])) + '</h3>' +
       '</div>' +
       '<p class="req-progress-help">' + help + '</p>' +
     '</div>';
   }
 
   function rqNav(step) {
-    const prev = step > 1 ? '<button type="button" class="btn btn-ghost btn-lg" data-action="rq-prev">← 이전</button>' : '';
+    const prev = step > 1 ? '<button type="button" class="btn btn-ghost btn-lg" data-action="rq-prev">' + esc(T('← 이전')) + '</button>' : '';
     if (step < RQ_STEP_TITLES.length) {
       return '<div class="rq-nav' + (step === 1 ? ' one' : '') + '">' + prev +
-        '<button type="button" class="btn btn-primary btn-lg rq-next" data-action="rq-next">다음 →</button></div>';
+        '<button type="button" class="btn btn-primary btn-lg rq-next" data-action="rq-next">' + esc(T('다음 →')) + '</button></div>';
     }
     return '<div class="rq-nav last">' + prev +
-      '<button type="reset" class="btn btn-ghost btn-lg">다시 쓰기</button>' +
-      '<button type="submit" class="btn btn-primary btn-lg rq-submit">' + ICON.check + '레슨신청 접수하기</button></div>';
+      '<button type="reset" class="btn btn-ghost btn-lg">' + esc(T('다시 쓰기')) + '</button>' +
+      '<button type="submit" class="btn btn-primary btn-lg rq-submit">' + ICON.check + esc(T('레슨신청 접수하기')) + '</button></div>';
   }
 
   /* 2단계 상단의 1단계 입력 요약 — [수정]으로 1단계에 돌아간다 (이름·성별·출생연도·연락처) */
@@ -2041,7 +2007,7 @@
     return '<div class="rq-summary" id="rq-summary"' + (txt ? '' : ' hidden') + '>' +
       '<span class="rq-summary-ic">' + ICON.user + '</span>' +
       '<span class="rq-summary-text" data-role="rq-summary-text">' + esc(txt) + '</span>' +
-      '<button type="button" class="rq-summary-edit" data-action="rq-goto" data-step="1">수정</button>' +
+      '<button type="button" class="rq-summary-edit" data-action="rq-goto" data-step="1">' + esc(T('수정')) + '</button>' +
     '</div>';
   }
 
@@ -2111,43 +2077,44 @@
     const pf = rqState.prefill || {};
     const hide = (n) => (n === step ? '' : ' hidden');
     const gchk = (v) => (pf.gender === v ? ' checked' : '');
+    const times = ['오전 9시~12시', '오후 1시~3시', '오후 3시~6시', '오후 6시~9시', '저녁 9시 이후', '시간 협의'];
     return '<form class="form-card" data-form="request" novalidate>' +
       eventMini({ kind: 'request' }) +
       rqProgress(step) +
 
       /* ---------- 1단계 · 신청자 정보 (이름·성별·출생연도·연락처) ---------- */
       '<div class="form-section rq-panel step-panel" data-step="1"' + hide(1) + '>' +
-        '<p class="hint">학부모님이 대리 신청하시는 경우, 레슨을 받을 <b>학생(자녀)</b>의 정보를 적어주세요.</p>' +
-        '<div class="field"><label for="rq-name">이름' + req() + '</label><input class="input" id="rq-name" name="name" data-label="이름" required placeholder="수강생 이름" value="' + esc(pf.name || '') + '" /><span class="err">이름을 입력해주세요.</span></div>' +
+        '<p class="hint">' + T('학부모님이 대리 신청하시는 경우, 레슨을 받을 <b>학생(자녀)</b>의 정보를 적어주세요.') + '</p>' +
+        '<div class="field"><label for="rq-name">' + esc(T('이름')) + req() + '</label><input class="input" id="rq-name" name="name" data-label="' + esc(T('이름')) + '" required placeholder="' + esc(T('수강생 이름')) + '" value="' + esc(pf.name || '') + '" /><span class="err">' + esc(T('이름을 입력해주세요.')) + '</span></div>' +
         '<div class="grid-2">' +
-          '<div class="field"><label>성별' + req() + '</label><div class="check-row" data-label="성별" data-required-group="gender">' +
-            '<label class="check"><input type="radio" name="gender" value="남자" required' + gchk('남자') + ' />남자</label>' +
-            '<label class="check"><input type="radio" name="gender" value="여자"' + gchk('여자') + ' />여자</label></div><span class="err">성별을 선택해주세요.</span></div>' +
-          '<div class="field"><label for="rq-year">출생연도' + req() + '</label><select class="input" id="rq-year" name="birth" data-label="출생연도" required>' + yearOptions(new Date().getFullYear(), 1960, pf.birth) + '</select><span class="err">출생연도를 선택해주세요.</span></div>' +
+          '<div class="field"><label>' + esc(T('성별')) + req() + '</label><div class="check-row" data-label="' + esc(T('성별')) + '" data-required-group="gender">' +
+            '<label class="check"><input type="radio" name="gender" value="남자" required' + gchk('남자') + ' />' + esc(T('남자')) + '</label>' +
+            '<label class="check"><input type="radio" name="gender" value="여자"' + gchk('여자') + ' />' + esc(T('여자')) + '</label></div><span class="err">' + esc(T('성별을 선택해주세요.')) + '</span></div>' +
+          '<div class="field"><label for="rq-year">' + esc(T('출생연도')) + req() + '</label><select class="input" id="rq-year" name="birth" data-label="' + esc(T('출생연도')) + '" required>' + yearOptions(new Date().getFullYear(), 1960, pf.birth) + '</select><span class="err">' + esc(T('출생연도를 선택해주세요.')) + '</span></div>' +
         '</div>' +
-        '<div class="field"><label for="rq-phone">연락처 (휴대폰 번호)' + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="연락처" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="010-0000-0000" value="' + esc(pf.phone || '') + '" /><span class="err">휴대폰 번호 형식을 확인해주세요. (예: 010-0000-0000)</span>' +
-          '<p class="field-help">레슨 안내는 이 번호로 연락드립니다. 사이트에는 공개되지 않아요.</p></div>' +
+        '<div class="field"><label for="rq-phone">' + esc(T('연락처 (휴대폰 번호)')) + req() + '</label><input class="input" id="rq-phone" name="phone" data-label="' + esc(T('연락처')) + '" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="010-0000-0000" value="' + esc(pf.phone || '') + '" /><span class="err">' + esc(T('휴대폰 번호 형식을 확인해주세요. (예: 010-0000-0000)')) + '</span>' +
+          '<p class="field-help">' + esc(T('레슨 안내는 이 번호로 연락드립니다. 사이트에는 공개되지 않아요.')) + '</p></div>' +
         rqNav(1) +
       '</div>' +
 
       /* ---------- 2단계 · 연락·장소·과목 ---------- */
       '<div class="form-section rq-panel step-panel" data-step="2"' + hide(2) + '>' +
         rqSummaryCard(pf) +
-        '<div class="field"><label for="rq-kakao">카카오톡 아이디</label><input class="input" id="rq-kakao" name="kakaoId" data-label="카카오톡 아이디" autocomplete="off" placeholder="선택 입력 · 예: jenna_mom" /><p class="field-help"><strong>매니저가 카카오톡 메시지로 연락드립니다</strong> · 카카오톡으로 안내받으시려면 아이디를 적어주세요. 사이트에는 공개되지 않아요.</p></div>' +
+        '<div class="field"><label for="rq-kakao">' + esc(T('카카오톡 아이디')) + '</label><input class="input" id="rq-kakao" name="kakaoId" data-label="' + esc(T('카카오톡 아이디')) + '" autocomplete="off" placeholder="' + esc(T('선택 입력 · 예: jenna_mom')) + '" /><p class="field-help"><strong>' + esc(T('매니저가 카카오톡 메시지로 연락드립니다')) + '</strong> · ' + esc(T('카카오톡으로 안내받으시려면 아이디를 적어주세요. 사이트에는 공개되지 않아요.')) + '</p></div>' +
         '<div class="field">' +
-          '<label for="rq-zip">레슨받을 장소 주소' + req() + '</label>' +
+          '<label for="rq-zip">' + esc(T('레슨받을 장소 주소')) + req() + '</label>' +
           '<div class="zip-row">' +
-            '<input class="input" id="rq-zip" name="zip" data-label="주소" required inputmode="numeric" placeholder="우편번호" />' +
-            '<button class="btn btn-soft btn-sm" type="button" data-action="postcode-open">' + ICON.pin + '우편번호 검색</button>' +
+            '<input class="input" id="rq-zip" name="zip" data-label="' + esc(T('우편번호')) + '" required inputmode="numeric" placeholder="' + esc(T('우편번호')) + '" />' +
+            '<button class="btn btn-soft btn-sm" type="button" data-action="postcode-open">' + ICON.pin + esc(T('우편번호 검색')) + '</button>' +
           '</div>' +
-          '<input class="input" id="rq-addr2" name="addr2" data-label="도로명 주소" required placeholder="도로명 주소" style="margin-top:8px" />' +
-          '<input class="input" id="rq-addr3" name="addr3" placeholder="상세주소 (동·호수)" style="margin-top:8px" />' +
-          '<span class="err">우편번호와 도로명 주소를 입력해주세요.</span>' +
-          '<p class="field-help">‘우편번호 검색’을 누르면 주소 검색창이 열리고, 선택하면 우편번호와 기본주소가 자동 입력됩니다. 검색이 안 되면 직접 입력해도 됩니다.</p>' +
+          '<input class="input" id="rq-addr2" name="addr2" data-label="' + esc(T('도로명 주소')) + '" required placeholder="' + esc(T('도로명 주소')) + '" style="margin-top:8px" />' +
+          '<input class="input" id="rq-addr3" name="addr3" placeholder="' + esc(T('상세주소 (동·호수)')) + '" style="margin-top:8px" />' +
+          '<span class="err">' + esc(T('우편번호와 도로명 주소를 입력해주세요.')) + '</span>' +
+          '<p class="field-help">' + esc(T('‘우편번호 검색’을 누르면 주소 검색창이 열리고, 선택하면 우편번호와 기본주소가 자동 입력됩니다. 검색이 안 되면 직접 입력해도 됩니다.')) + '</p>' +
         '</div>' +
         '<div class="grid-2">' +
-          '<div class="field"><label for="rq-subject1">희망레슨과목' + req() + '</label><select class="input" id="rq-subject1" name="subject1" data-label="희망레슨과목" required>' + instrumentOptions() + '</select><span class="err">희망레슨과목을 선택해주세요.</span></div>' +
-          '<div class="field"><label for="rq-subject2">희망레슨과목 2 (선택)</label><select class="input" id="rq-subject2" name="subject2">' + instrumentOptions() + '</select></div>' +
+          '<div class="field"><label for="rq-subject1">' + esc(T('희망레슨과목')) + req() + '</label><select class="input" id="rq-subject1" name="subject1" data-label="' + esc(T('희망레슨과목')) + '" required>' + instrumentOptions() + '</select><span class="err">' + esc(T('희망레슨과목을 선택해주세요.')) + '</span></div>' +
+          '<div class="field"><label for="rq-subject2">' + esc(T('희망레슨과목 2 (선택)')) + '</label><select class="input" id="rq-subject2" name="subject2">' + instrumentOptions() + '</select></div>' +
         '</div>' +
         rqNav(2) +
       '</div>' +
@@ -2155,21 +2122,21 @@
       /* ---------- 3단계 · 수업 조건·동의 ---------- */
       '<div class="form-section rq-panel step-panel" data-step="3"' + hide(3) + '>' +
         '<div class="grid-2">' +
-          '<div class="field"><label for="rq-freq">레슨횟수' + req() + '</label><select class="input" id="rq-freq" name="freq" data-label="레슨횟수" required>' +
-            '<option value="">선택</option>' + [1, 2, 3, 4, 5, 6, 7].map((n) => '<option>주 ' + n + '회</option>').join('') + '</select><span class="err">레슨횟수를 선택해주세요.</span></div>' +
-          '<div class="field"><label for="rq-dur">수업시간' + req() + '</label><select class="input" id="rq-dur" name="duration" data-label="수업시간" required>' +
-            '<option value="">선택</option>' + [40, 50, 60, 70, 80, 90, 100, 110, 120].map((n) => '<option>' + n + '분</option>').join('') + '</select><span class="err">수업시간을 선택해주세요.</span></div>' +
+          '<div class="field"><label for="rq-freq">' + esc(T('레슨횟수')) + req() + '</label><select class="input" id="rq-freq" name="freq" data-label="' + esc(T('레슨횟수')) + '" required>' +
+            '<option value="">' + esc(T('선택')) + '</option>' + [1, 2, 3, 4, 5, 6, 7].map((n) => '<option value="주 ' + n + '회">' + esc(T('주 {n}회', { n: n })) + '</option>').join('') + '</select><span class="err">' + esc(T('레슨횟수를 선택해주세요.')) + '</span></div>' +
+          '<div class="field"><label for="rq-dur">' + esc(T('수업시간')) + req() + '</label><select class="input" id="rq-dur" name="duration" data-label="' + esc(T('수업시간')) + '" required>' +
+            '<option value="">' + esc(T('선택')) + '</option>' + [40, 50, 60, 70, 80, 90, 100, 110, 120].map((n) => '<option value="' + n + '분">' + esc(T('{n}분', { n: n })) + '</option>').join('') + '</select><span class="err">' + esc(T('수업시간을 선택해주세요.')) + '</span></div>' +
         '</div>' +
-        '<div class="field"><label>원하는 요일' + req() + '</label><div class="chip-row" data-required-group="days">' +
-          ['월', '화', '수', '목', '금', '토', '일'].map((d) => '<label class="chip"><input type="checkbox" name="days" value="' + d + '" style="display:none" />' + d + '</label>').join('') +
-        '</div><span class="err">원하는 요일을 하나 이상 선택해주세요.</span></div>' +
-        '<div class="field"><label for="rq-time">희망 레슨시간' + req() + '</label><select class="input" id="rq-time" name="time" data-label="희망 레슨시간" required>' +
-          '<option value="">선택</option>' + ['오전 9시~12시', '오후 1시~3시', '오후 3시~6시', '오후 6시~9시', '저녁 9시 이후', '시간 협의'].map((x) => '<option>' + esc(x) + '</option>').join('') + '</select><span class="err">희망 레슨시간을 선택해주세요.</span></div>' +
-        '<div class="field"><label for="rq-contacttime">연락가능시간대' + req() + '</label><input class="input" id="rq-contacttime" name="contactTime" data-label="연락가능시간대" required placeholder="예: 평일 오후 / 오후 3시 이후 / 상관없음" /><span class="err">연락가능시간대를 입력해주세요.</span></div>' +
-        '<div class="field"><label for="rq-note">희망사항 (선생님께 바라는 점)</label><textarea class="input" id="rq-note" name="note" data-label="희망사항" placeholder="선택 입력 · 예: 아이가 처음 배우는 거라 천천히 알려주셨으면 합니다. 집에 업라이트 피아노가 있습니다."></textarea><p class="field-help">적지 않으셔도 접수됩니다. 가족·친구와 함께 신청하시면 이곳에 함께 적어 주세요.</p></div>' +
-        '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="개인정보 수집 동의" required />레슨 연결을 위한 개인정보 수집·이용에 동의합니다. (이름, 성별·출생연도, 연락처, 주소, 레슨 정보)</label></div>' +
+        '<div class="field"><label>' + esc(T('원하는 요일')) + req() + '</label><div class="chip-row" data-required-group="days">' +
+          ['월', '화', '수', '목', '금', '토', '일'].map((d) => '<label class="chip"><input type="checkbox" name="days" value="' + d + '" style="display:none" />' + esc(T(d)) + '</label>').join('') +
+        '</div><span class="err">' + esc(T('원하는 요일을 하나 이상 선택해주세요.')) + '</span></div>' +
+        '<div class="field"><label for="rq-time">' + esc(T('희망 레슨시간')) + req() + '</label><select class="input" id="rq-time" name="time" data-label="' + esc(T('희망 레슨시간')) + '" required>' +
+          '<option value="">' + esc(T('선택')) + '</option>' + times.map((x) => '<option value="' + esc(x) + '">' + esc(T(x)) + '</option>').join('') + '</select><span class="err">' + esc(T('희망 레슨시간을 선택해주세요.')) + '</span></div>' +
+        '<div class="field"><label for="rq-contacttime">' + esc(T('연락가능시간대')) + req() + '</label><input class="input" id="rq-contacttime" name="contactTime" data-label="' + esc(T('연락가능시간대')) + '" required placeholder="' + esc(T('예: 평일 오후 / 오후 3시 이후 / 상관없음')) + '" /><span class="err">' + esc(T('연락가능시간대를 입력해주세요.')) + '</span></div>' +
+        '<div class="field"><label for="rq-note">' + esc(T('희망사항 (선생님께 바라는 점)')) + '</label><textarea class="input" id="rq-note" name="note" data-label="' + esc(T('희망사항')) + '" placeholder="' + esc(T('선택 입력 · 예: 아이가 처음 배우는 거라 천천히 알려주셨으면 합니다. 집에 업라이트 피아노가 있습니다.')) + '"></textarea><p class="field-help">' + esc(T('적지 않으셔도 접수됩니다. 가족·친구와 함께 신청하시면 이곳에 함께 적어 주세요.')) + '</p></div>' +
+        '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="' + esc(T('개인정보 수집 동의')) + '" required />' + esc(T('레슨 연결을 위한 개인정보 수집·이용에 동의합니다. (이름, 성별·출생연도, 연락처, 주소, 레슨 정보)')) + '</label></div>' +
         rqNav(3) +
-        '<p style="font-size:12px;color:var(--muted);margin-top:12px">접수 내용은 레슨나라 데이터베이스에 안전하게 저장되고, 새로 들어온 레슨 게시판(마스킹 처리)에 바로 등록됩니다. 조건에 맞는 선생님들께는 매니저가 연락드립니다.</p>' +
+        '<p style="font-size:12px;color:var(--muted);margin-top:12px">' + esc(T('접수 내용은 레슨나라 데이터베이스에 안전하게 저장되고, 새로 들어온 레슨 게시판(마스킹 처리)에 바로 등록됩니다. 조건에 맞는 선생님들께는 매니저가 연락드립니다.')) + '</p>' +
       '</div>' +
     '</form>';
   }
@@ -2205,12 +2172,12 @@
     const count = form.querySelector('.req-progress-count b');
     if (count) count.textContent = n;
     const title = form.querySelector('.req-progress-title');
-    if (title) title.textContent = RQ_STEP_TITLES[n - 1];
+    if (title) title.textContent = T(RQ_STEP_TITLES[n - 1]);
     const help = form.querySelector('.req-progress-help');
     if (help) {
       help.textContent = n === 1
-        ? '10초면 끝나는 신청자 정보입니다. 다음 단계에서 레슨 장소와 과목을 고릅니다.'
-        : '입력한 내용은 그대로 남아 있어요. [← 이전]으로 언제든 고칠 수 있습니다.';
+        ? T('10초면 끝나는 신청자 정보입니다. 다음 단계에서 레슨 장소와 과목을 고릅니다.')
+        : T('입력한 내용은 그대로 남아 있어요. [← 이전]으로 언제든 고칠 수 있습니다.');
     }
     form.querySelectorAll('.req-seg').forEach((s, i) => {
       s.classList.toggle('active', i + 1 === n);
@@ -2241,7 +2208,7 @@
     const panel = form.querySelector('.step-panel[data-step="' + step + '"]') || form;
     const bad = validateForm(form, panel);
     if (bad) {
-      toast('입력하지 않았거나 형식이 맞지 않는 항목이 있습니다.');
+      toast(T('입력하지 않았거나 형식이 맞지 않는 항목이 있습니다.'));
       scrollToEl(bad.closest('.field') || bad.closest('.agree-box') || bad);
       if (bad.focus) setTimeout(() => { try { bad.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 320);
       return;
@@ -2865,7 +2832,7 @@
         const s = panel ? Number(panel.dataset.step) : 0;
         if (s && s !== rqState.step) showRequestStep(form, s, { scroll: false });
       }
-      toast('입력하지 않았거나 형식이 맞지 않는 항목이 있습니다.');
+      toast(T('입력하지 않았거나 형식이 맞지 않는 항목이 있습니다.'));
       if (kind === 'request') {
         scrollToEl(bad.closest('.field') || bad.closest('.agree-box') || bad);
       } else {
@@ -3910,6 +3877,19 @@
     }
   });
 
+  /* KO | EN — 헤더·서랍 어디서 눌러도 같은 언어로 바뀌고, 화면을 다시 그린다 */
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]');
+    if (!b) return;
+    e.preventDefault();
+    const next = b.getAttribute('data-lang');
+    if (next !== I18N.lang()) I18N.setLang(next);
+  });
+  window.addEventListener('ln:lang', () => {
+    closeDrawer();
+    render();
+  });
+
   /* auth tab toggles (inside modal) */
   document.addEventListener('click', (e) => {
     const t1 = e.target.closest('[data-auth-type]');
@@ -3977,9 +3957,14 @@
   function render() {
     const v = route();
     const path = currentPath();
-    app.innerHTML = v.html;
+    /* 영문 번역은 지금 홈 화면까지 되어 있다 — 다른 화면에 들어왔을 때만 짧게 알린다 */
+    const scopeNote = (I18N.lang() === 'en' && path !== '#/home' && path !== '#/' && path !== '')
+      ? '<div class="lang-scope-note">' + esc(T('영문 번역은 준비 중입니다. 홈 화면은 영문으로 볼 수 있어요.')) + '</div>'
+      : '';
+    app.innerHTML = scopeNote + v.html;
     document.title = v.title;
     renderHeader();
+    renderFooter();
     renderBottomNav();
     if (path !== lastPath) {
       window.scrollTo(0, 0);
