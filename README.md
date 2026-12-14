@@ -42,7 +42,7 @@ lessonnara-renewal/
 | 등록/신청 | `submit_lesson_request(...)`, `register_teacher(...)` — SECURITY DEFINER, anon은 EXECUTE만 |
 | 코드→라벨 | `work/lessonnara-db-export/CODE_LABEL_MAP.md` |
 | 보안 | 원본 테이블(t_member, t_bbs_type_formail 등)은 anon 접근 전면 차단(401). 상세주소·연락처·카카오ID·본문은 공개 뷰에서 제외 |
-| 캐시 버스팅 | `?v=20261213b` |
+| 캐시 버스팅 | `?v=20261214a` |
 
 ## 페이지 (해시 라우트)
 
@@ -1479,3 +1479,30 @@ lessonnara-renewal/
 - `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 에 이 README 와 `db/migrations/ln_signup_mail_20261213.sql`(+`_rollback.sql`) 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
 - Edge Function 소스는 두 저장소에 올리지 않았습니다 — 두 저장소 모두 GitHub Pages 로 그대로 공개 서빙되어(`/supabase/functions/notify-new-entry/index.ts` 가 누구나 열람 가능) 기본 수신자 개인 메일과 내부 구조가 드러나기 때문입니다. 소스는 워크스페이스 `work/lessonnara-renewal/supabase/functions/notify-new-entry/index.ts` 에 있고, 저장소에 올릴지는 운영자 판단으로 남겨 두었습니다.
 - 프론트 변경 없음 → `index.html` 자산 버전은 `?v=20261213b` 그대로입니다.
+
+## 38) 관리자 `#/admin` › 레슨 신청 관리 목록 행에 `[삭제]` 버튼 (2026-12-14, v=20261214a)
+제이(@jei338) 님 피클 요청입니다. 상세 화면까지 들어가지 않고 목록에서 바로 정리할 수 있게, 각 행 `상태 변경` 셀렉트 오른쪽에 `[삭제]` 버튼을 붙였습니다. **실DB 쓰기 0건 · 테스트 행 0건 · 메일 0통**으로 검증했습니다.
+
+### 1) 동작 (`admin.js`)
+- `paintLessons()` 의 행 렌더에 `<button class="adm-rowdel adm-danger" data-admin-action="lesson-delete-row" data-id="{bd_idx}">삭제</button>` 를 추가했습니다. 셀렉트와 같은 셀(`.adm-rowselcell`) 안에 있어 열 수·헤더는 그대로입니다.
+- 클릭 → `askDeleteLessonRow()`: `window.confirm('레슨 신청 #{번호} (‘{신청자}’ 님의 신청)을(를) 완전히 삭제할까요?\n삭제한 글은 되돌릴 수 없습니다. 잠시 감추려면 신청 상세에서 ‘숨김 처리’를 사용하세요.')` 1회. **취소하면 요청 0건**.
+- 확인하면 기존 상세 삭제와 **같은 함수**(`deleteLesson`)를 씁니다 — `DELETE /rest/v1/t_bbs_type_formail?bd_idx=eq.{id}` + `Prefer: return=representation`, 반환 0행이면 “이미 삭제되었거나 삭제 권한이 없습니다.”
+- 삭제 후 `state.lesson.all` 에서 행을 빼고 `applyLessonFilters()` 로 목록·`총 N건`·페이저·탭 카운트를 즉시 다시 그립니다(토스트 “레슨 신청 #…을(를) 삭제했습니다.”). 지원 내역 펼침 캐시(`lessonActOpen`·`lessonActCache`)도 함께 정리합니다.
+- 지금 열려 있는 상세가 그 글일 때만 `clearDetailBox('lesson')` 로 상세를 닫습니다(다른 글의 상세는 유지) — 예전에는 열려 있는 상세를 무조건 비웠습니다.
+- 행 자체의 `data-admin-action="lesson-open"` 보다 안쪽 요소가 먼저 잡히는 위임 방식(`e.target.closest`)이라, 삭제 버튼을 눌러도 상세가 열리지 않습니다.
+
+### 2) 레이아웃 (`style.css`)
+- `.adm-row-lesson .adm-rowselcell{gap:6px;align-items:center}` + `.adm-row-lesson .adm-inline-status{flex:1 1 auto;width:auto;min-width:0}` — 셀렉트가 줄고 버튼은 고정폭.
+- `.adm-rowdel` — 높이 34px·좌우 11px·모서리 9px, 붉은 테두리/글자(#b42318), hover·focus-visible·disabled 상태. 8열 그리드(`1fr .92fr 1.02fr 1.05fr .68fr .78fr .92fr 1.28fr`)는 그대로.
+- 모바일(≤860px): 셀렉트(전폭, 38px) + `[삭제]`(62px, 38px) 한 줄, 위에 점선 구분선 — 터치 영역 확보, 가로 넘침 0.
+
+### 3) 버전·배포
+- `index.html` 자산 버전 `?v=20261214a`(css·js 5개 모두).
+- `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
+
+### 4) 검증 (실DB 쓰기 0 · 메일 0)
+- 로컬 모의(`_test/admin-list-delete-20261214.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase, 45건·3페이지, DELETE 는 모의 배열에서 실제로 제거): **31/31 통과**, 콘솔 오류 0, 4xx/5xx 0, Supabase 밖 요청 0.
+  - PC 1280: 행 20개 모두 버튼 · 셀렉트와 같은 줄·오른쪽 · 행 안에 들어감(높이 34) · 가로 넘침 0 / 취소 시 DELETE 0건·45건 유지 / 확인 시 `DELETE …bd_idx=eq.{id}` 1건·행 사라짐·`총 44건` 즉시 갱신·토스트 / 상세 삭제(삭제 확정) 회귀 정상(43건).
+  - 모바일 390: 버튼 20개 · 셀렉트와 같은 줄 오른쪽 정렬(높이 38·넓이 62) · 가로 넘침 0 · 확인 후 삭제·총건수 1 감소.
+- 라이브 스모크(`_test/admin-list-delete-live-20261214.py`, **읽기 전용** — 모든 Supabase 요청은 route 로 가로챈 모의 응답, DELETE 는 가로채 200 만 반환하고 실서버로 보내지 않음): 아래 결과 참고.
+- 스크린샷(PNG): `previews/2026-12-14-admin-list-delete/` — `pc-01-list-delete-button`·`pc-01b-row-closeup`·`pc-02-after-row-delete`·`pc-03-after-detail-delete`·`m-01-list-delete-button`·`m-01b-row-closeup`·`m-02-after-row-delete`.

@@ -1111,6 +1111,13 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .adm-row-sales .adm-rowselcell .btn{width:100%}
 }
 .adm-row-lesson{grid-template-columns:1fr .92fr 1.02fr 1.05fr .68fr .78fr .92fr 1.28fr}
+.adm-row-lesson .adm-rowselcell{justify-content:flex-end;gap:6px;align-items:center}
+.adm-row-lesson .adm-inline-status{flex:1 1 auto;width:auto;min-width:0}
+/* 목록 행에서 바로 지우는 [삭제] 버튼 (2026-12-14) — 상세에 들어가지 않고 확인 후 삭제 */
+.adm-rowdel{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 11px;border:1px solid #f3c0c0;border-radius:9px;background:#fff;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:-0.01em;color:#b42318;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.adm-rowdel:hover{background:#fef3f2;border-color:#e7a2a0;color:#912018}
+.adm-rowdel:focus-visible{outline:2px solid #b42318;outline-offset:1px}
+.adm-rowdel:disabled{opacity:.55;cursor:not-allowed}
 /* 레슨 카드 = 행 + 지원 내역 펼침 영역 (펼쳐도 카드 경계가 유지되도록 아이템 단위로 나눈다) */
 .adm-lesson-item{border-bottom:1px solid var(--line)}
 .adm-lesson-item:last-child{border-bottom:0}
@@ -1318,8 +1325,9 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .adm-docq-row{grid-template-columns:56px 1fr}
   .adm-docq-row .btn{grid-column:1/-1;width:100%}
   .adm-row-lesson{grid-template-columns:1fr 1fr}
-  .adm-row-lesson .adm-rowselcell{grid-column:1/-1;justify-content:stretch;margin-top:4px;padding-top:9px;border-top:1px dashed var(--line)}
+  .adm-row-lesson .adm-rowselcell{grid-column:1/-1;justify-content:stretch;gap:8px;margin-top:4px;padding-top:9px;border-top:1px dashed var(--line)}
   .adm-row-lesson .adm-inline-status{max-width:none;height:38px;font-size:12.5px}
+  .adm-row-lesson .adm-rowdel{height:38px;min-width:62px;padding:0 14px;font-size:12.5px}
   .adm-row-lesson .adm-actcell{grid-column:1/-1;margin-top:5px}
   .adm-row-lesson .adm-actbtn{width:100%;justify-content:flex-start;gap:6px;min-height:34px;padding:0 12px;font-size:12.5px;border-radius:10px}
   .adm-actbtn-word{display:inline}
