@@ -1493,7 +1493,7 @@ lessonnara-renewal/
 
 ### 2) 레이아웃 (`style.css`)
 - `.adm-row-lesson .adm-rowselcell{gap:6px;align-items:center}` + `.adm-row-lesson .adm-inline-status{flex:1 1 auto;width:auto;min-width:0}` — 셀렉트가 줄고 버튼은 고정폭.
-- `.adm-rowdel` — 높이 34px·좌우 11px·모서리 9px, 붉은 테두리/글자(#b42318), hover·focus-visible·disabled 상태. 8열 그리드(`1fr .92fr 1.02fr 1.05fr .68fr .78fr .92fr 1.28fr`)는 그대로.
+- `.adm-rowdel` — 높이 34px·좌우 11px·모서리 9px, 붉은 테두리/글자(#b42318), hover·focus-visible·disabled 상태. 8열 그리드는 `1fr .92fr 1.02fr .98fr .68fr .74fr .92fr 1.72fr` 로 마지막 칸을 넓혀(1.28→1.72fr) 셀렉트(최대 150px)와 `[삭제]` 가 함께 들어가고, **상태 글자가 잘리지 않습니다**(861~1920px 확인).
 - 모바일(≤860px): 셀렉트(전폭, 38px) + `[삭제]`(62px, 38px) 한 줄, 위에 점선 구분선 — 터치 영역 확보, 가로 넘침 0.
 
 ### 3) 버전·배포
@@ -1501,7 +1501,7 @@ lessonnara-renewal/
 - `diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 4개 브랜치 동기화(lessonnara `CNAME` = `lessonnara.com` 유지).
 
 ### 4) 검증 (실DB 쓰기 0 · 메일 0)
-- 로컬 모의(`_test/admin-list-delete-20261214.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase, 45건·3페이지, DELETE 는 모의 배열에서 실제로 제거): **32/32 통과**, 콘솔 오류 0, 4xx/5xx 0, Supabase 밖 요청 0.
+- 로컬 모의(`_test/admin-list-delete-20261214.py` — REST·RPC·Auth 전부 가로채 메모리 모의 Supabase, 45건·3페이지, DELETE 는 모의 배열에서 실제로 제거): **47/47 통과**, 콘솔 오류 0, 4xx/5xx 0, Supabase 밖 요청 0. 폭 스이프(1920·1680·1440·1200·1024·900·861px) 포함 가로 넘침 0·버튼 행 안·상태 셀렉트 잘림 0.
   - PC 1280: 행 20개 모두 버튼 · 셀렉트와 같은 줄·오른쪽 · 행 안에 들어감(높이 34) · 가로 넘침 0 / 취소 시 DELETE 0건·45건 유지 / 확인 시 `DELETE …bd_idx=eq.{id}` 1건·행 사라짐·`총 44건` 즉시 갱신·토스트 / 상세 삭제(삭제 확정) 회귀 정상(43건).
   - 모바일 390: 버튼 20개 · 셀렉트와 같은 줄 오른쪽 정렬(높이 38·넓이 62) · 가로 넘침 0 · 확인 후 삭제·총건수 1 감소.
 - 라이브 스모크(`_test/admin-list-delete-live-20261214.py`, **읽기 전용** — 모든 Supabase 요청은 route 로 가로챈 모의 응답, DELETE 는 가로채 200 만 반환하고 실서버로 보내지 않음): **60/60 통과**, 콘솔 오류 0, 4xx/5xx 0, Supabase 밖 외부 요청 0, 실서버로 나간 DELETE 0건.

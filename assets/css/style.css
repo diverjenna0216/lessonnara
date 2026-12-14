@@ -1110,9 +1110,9 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .adm-row-sales .adm-rowselcell{grid-column:1/-1;margin-top:4px;padding-top:9px;border-top:1px dashed var(--line)}
   .adm-row-sales .adm-rowselcell .btn{width:100%}
 }
-.adm-row-lesson{grid-template-columns:1fr .92fr 1.02fr 1.05fr .68fr .78fr .92fr 1.28fr}
+.adm-row-lesson{grid-template-columns:1fr .92fr 1.02fr .98fr .68fr .74fr .92fr 1.72fr}
 .adm-row-lesson .adm-rowselcell{justify-content:flex-end;gap:6px;align-items:center}
-.adm-row-lesson .adm-inline-status{flex:1 1 auto;width:auto;min-width:0}
+.adm-row-lesson .adm-inline-status{flex:1 1 auto;width:auto;min-width:0;max-width:150px}
 /* 목록 행에서 바로 지우는 [삭제] 버튼 (2026-12-14) — 상세에 들어가지 않고 확인 후 삭제 */
 .adm-rowdel{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 11px;border:1px solid #f3c0c0;border-radius:9px;background:#fff;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:-0.01em;color:#b42318;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .adm-rowdel:hover{background:#fef3f2;border-color:#e7a2a0;color:#912018}
