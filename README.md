@@ -1509,3 +1509,38 @@ lessonnara-renewal/
   - 라이브 관리자(모의 로그인·모의 응답): PC·모바일·두 번째 주소 모두 행 20개·버튼 20개·`총 45건` → 클릭 시 `DELETE …bd_idx=eq.9001` 1건(가로챈 응답)·행 사라짐·`총 44건` 즉시 갱신, 가로 넘침 0, 콘솔 오류 0.
   - 실DB DELETE 권한은 2026-12-04 적용 SQL(`work/lessonnara-db-export/out/lessons_hidden_20261204x4.sql`)의 `grant delete on public.t_bbs_type_formail to authenticated` + RLS 정책 `ln_admin_delete`(관리자만) 그대로이며, 이번 버튼은 기존 상세 삭제와 같은 함수를 호출합니다. 제이 님 실제 계정에서의 첫 클릭이 최종 확인입니다.
 - 스크린샷(PNG): `previews/2026-12-14-admin-list-delete/` — `pc-01-list-delete-button`·`pc-01b-row-closeup`·`pc-02-after-row-delete`·`pc-03-after-detail-delete`·`m-01-list-delete-button`·`m-01b-row-closeup`·`m-02-after-row-delete`.
+
+## 39) 킨포크·에디토리얼 디자인 운영 반영 — 홈 `지금 열려 있는 레슨` 제거 · KO|EN 토글 (2026-12-14, v=20261214b)
+제이(@jei338) 님 디자인 시안(`work/lessonnara-preview/`, `v=20261214preview5`)을 사용자가 확인한 뒤 **운영 반영을 지시**해, 디자인 변경점만 `work/lessonnara-renewal/`(운영 원본)로 병합했습니다. **실DB 쓰기 0건 · 테스트 행 0건 · 실메일 0통**으로 검증했습니다.
+
+### 1) 운영에 들어간 것
+- **색·타이포 토큰**: 보라·주황·민트 원색 → 크림 `#FAF8F5` / 순백 / 헤어라인 `#EAE6DF` / 차콜 `#24201E` / 샌드. 변수 이름(`--violet-*` 등)은 그대로 두고 값만 바꿔 `#/fees`·`#/lessons`·`#/teachers`·`#/request`·`#/notices`·`#/admin`까지 같은 톤입니다(`meta theme-color` `#FAF8F5`, 파비콘 차콜).
+- **홈**: 2열 히어로(좌 텍스트 / 우 생활 사진 `assets/img/hero-lifestyle.jpg`, 1200×1200 235KB) + `01·02·03` 약속 스트립 + 선생님 섹션(`OUR TEACHERS`) + 베이지 `12월 개편 혜택` 박스 & 순백 카드형 인라인 신청 폼 + 심플 푸터. 다크 보라 12월 이벤트 박스는 없앴습니다.
+- **KO | EN 토글**: 헤더·모바일 헤더·서랍(`.lang-toggle`), 선택은 `localStorage('ln_lang_v1')`. 사전은 `assets/js/i18n.js`(한국어 원문을 키로 쓰는 방식, 없는 문장은 한국어 그대로). **영문은 홈 화면까지 번역**되어 있고, 다른 화면에서 EN을 켜면 `영문 번역은 준비 중입니다. 홈 화면은 영문으로 볼 수 있어요.` 띠가 붙습니다(시안 문구를 운영용으로 다듬음).
+- **푸터 문구**: `© 2026 레슨나라. 리뉴얼 프로토타입.` → `© 2026 레슨나라.` (프로토타입 표기 제거), Pretendard 웹폰트 CDN 로드 추가.
+
+### 2) 사용자 지시 — 홈 `지금 열려 있는 레슨` 섹션 제거
+- 홈에서 `OUR LESSONS / 지금 열려 있는 레슨` 섹션과 `#home-lesson-list` 목록을 없앴고, `initHome()`의 레슨 목록 조회도 함께 뺐습니다(선생님 카드만 조회).
+- **`#/lessons`(새로 들어온 레슨)는 종전 그대로**입니다 — 상단 메뉴·전체 메뉴·하단 탭에서 들어가면 목록·탭·정렬·`지원 N`·상세가 모두 동작합니다.
+
+### 3) 운영에 넣지 않은 프리뷰 전용 요소
+- 상단 `디자인 프리뷰 · 실제 접수·저장은 되지 않습니다` 띠와 그 CSS(`.preview-note`) — 제거.
+- `assets/js/api.js`의 `PREVIEW_WRITE_RPC` 쓰기 차단 — **운영 api.js는 손대지 않았습니다**(프리뷰 파일을 복사하지 않음).
+- `app.js`의 `PREVIEW = true` 플래그와 그에 따른 신청 접수 차단·방문 집계 중단 — 제거(레슨 신청·선생님 등록·공지 CRUD·`#/admin` 목록 `[삭제]` 등 기존 기능 100% 유지).
+- `robots.txt`(`Allow: /` 유지)·`noindex` 메타 없음, 네이버·구글 서치어드바이저 소유확인 메타·canonical·`og:*`·`sitemap.xml` 그대로.
+
+### 4) 버전·배포
+- `index.html` 자산 6곳 `?v=20261214b`(css·i18n·data·api·match·admin·app).
+- `diverjenna0216/lessonnara` `main`(`3dc7bfd`)·`gh-pages`(`82b006f`), `diverjenna0216/jenna-office` `main`(`2700df5`)·`gh-pages`(`9c0c47f`) 동기화(lessonnara `CNAME` = `lessonnara.com` 유지). `jenna-office`의 `lessonnara-preview/`는 그대로 두었습니다.
+- 배포 전 백업: `work/archive/lessonnara-renewal-backup-20261214b.tar.gz`(직전 `v=20261214a` 상태).
+
+### 5) 라이브 검증 (실DB 쓰기 0 · 메일 0)
+- `_test/kinfolk-design-live-20261214b.py`: **113/113 통과**, 실서버로 나간 쓰기 0건, 외부 요청 0건.
+  - 세 주소(`lessonnara.com`·`github.io/lessonnara`·`github.io/jenna-office/lessonnara`) 모두 `?v=20261214b` 자산 6곳·이전 버전 문자열 0, `i18n.js`·`hero-lifestyle.jpg` 200, `robots.txt Allow: /`, `api.js`에 `PREVIEW_WRITE_RPC` 없음, `app.js`에 `PREVIEW`·`preview-note` 없음.
+  - 홈 PC 1440 / 모바일 390: 히어로·`01·02·03` 3개·선생님 섹션·`12월 개편 혜택`·인라인 폼 1단계·푸터(3단 메뉴 숨김 유지) 확인, **`지금 열려 있는 레슨`·`OUR LESSONS`·`#home-lesson-list` 0**, 배경 `rgb(250,248,245)`·글자 `rgb(36,32,30)`·잉크 버튼 차콜, 가로 넘침 0, 콘솔 오류 0, 4xx/5xx 0.
+  - `KO | EN` 클릭 → 히어로·네비 영문, `html lang=en`, `ln_lang_v1=en`, KO 복귀 정상(PC·모바일).
+  - `#/lessons`: 실제 공개 읽기로 행 렌더, 검색·필터 없음, 오류 0.
+  - `#/admin`(모의 세션·모의 응답): 레슨 목록 20행·행마다 `[삭제]` 20개·`data-admin-action="lesson-delete-row"` 그대로(PC·모바일), 오류 0.
+- `_test/kinfolk-routes-sweep-20261214b.py`: 공개 라우트 16곳 × PC/모바일 **32/32 통과**, 콘솔 오류 0·4xx/5xx 0·가로 넘침 0.
+- 스크린샷(PNG): `previews/2026-12-14-kinfolk-design/` — `pc-01-home-ko`·`pc-02-home-en`·`m-01-home-ko`·`m-02-home-en`·`pc-03-lessons`·`pc-04-fees`·`pc-05-teachers`·`pc-06-request`·`pc-07-teacher-register`·`admin-pc-list`·`admin-m-list`.
+- 남은 것: 영문 번역은 홈까지 — 다른 화면 영문은 다음 작업 후보입니다.
