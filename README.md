@@ -1569,3 +1569,32 @@ lessonnara-renewal/
 - 라이브(`_test/home-promise-02-live-20261214c.py`, 쓰기 가로채 차단): **78/78 통과** — 세 주소(`https://lessonnara.com/?v=20261214c` · `github.io/lessonnara`(301→apex) · `github.io/jenna-office/lessonnara`) PC 1440·모바일 390 모두 새 문장 렌더, 자산 `?v=20261214c`, 이전 버전 문자열 0, 콘솔 오류 0, 4xx/5xx 0(외부 폰트 CDN 포함), 가로 넘침 0, KO|EN 토글 정상. 실서버로 나간 쓰기 0건.
 - 스크린샷(PNG): `previews/2026-12-14-promise-02/` — `lessonnara.com-pc-10-home-ko`(라이브 PC 홈)·`lessonnara.com-mo-10-home-ko`·`gh-lessonnara-pc-10-home-ko`·`gh-jenna-office-pc-10-home-ko`·`…-11-home-en`(영문)·`pc-1440-01-home-ko`(로컬)·`live-pc-promise-band-ko`(02 스트립 확대).
 - 되돌리기: `app.js`·`i18n.js`·`index.html` 세 파일만 직전 커밋(`b9a10c9`)으로 되돌리면 됩니다(DB 변경 없음).
+
+## 41) 상단 [현행화 완료] 카드 · 선생님 최근 접속일(m_visit_date) 자동 갱신 (2026-12-15, v=20261215a)
+요청: 제이(@jei338) 님 피클 — 관리자 `선생님 관리` 목록의 `최근 접속일`이 현행화·로그인 뒤에도 옛 날짜로 남아, 실제로는 계속 활동 중인 선생님이 오래 접속하지 않은 것처럼 보이는 문제.
+
+### 1) 실DB — 최근 접속일 자동 갱신
+- 실DB 최신 정의를 `pg_get_functiondef()` 로 읽어 문구만 치환(그동안의 수정 — 12/10 추가악기, 12/11 세션 로그인 — 그대로 보존).
+  - `ln_profile_update`: 프로필 저장(`activate`)·휴식(`rest`)·탈퇴요청(`leave`)에서 `m_profile_updated_at = now()` 를 쓰는 3곳에 `m_visit_date` 도 함께 기록.
+  - `ln_teacher_login`: 이름+휴대폰 로그인 성공·세션 발급 직전 `update public.t_member set m_visit_date = ... where m_user_no = v_no;` 1곳 추가.
+  - `ln_register_teacher`: 실DB 정의 확인 결과 INSERT 에 `m_visit_date = v_kst` 가 **이미 있어 변경 없음**.
+- `m_visit_date`·`m_access_date` 는 `timestamp without time zone`(KST 값) 컬럼인데 DB 세션 TimeZone 이 `UTC` 라, `now()` 를 그대로 넣으면 9시간 이른 값이 됨 → `(now() at time zone 'Asia/Seoul')` 로 한국 시간 값을 넣는다(등록 RPC 의 `v_kst` 와 같은 기준).
+- 함수 권한(`anon`·`authenticated`·`service_role` EXECUTE) 유지 확인. 마이그레이션 `db/migrations/ln_visit_date_20261215.sql`, 되돌리기 `ln_visit_date_20261215_rollback.sql`.
+- 현행화 완료 선생님 백필: `m_profile_updated_at` 이 `m_visit_date` 보다 뒤인 행만 `greatest(coalesce(m_visit_date, prof_kst), prof_kst)` 로 올림(뒤로 돌리지 않음). **대상 44행 → 갱신 44행**, 적용 후 `m_visit_date < m_profile_updated_at` **0행**.
+  - 적용 전 값 44행: `db/backup-20261215/m_visit_date_before_20261215.csv`(개인 식별 정보 없음 — 회원번호·시각만, 저장소에는 올리지 않고 로컬 보관).
+- 알림 메일 0통: `t_member` 트리거는 `AFTER UPDATE OF m_verify_status, m_verify_photo_path` 일 때만 도는데 이번 갱신은 두 컬럼을 건드리지 않음. `ln_notify_log` 최근 30분 신규 0건 확인.
+
+### 2) 화면 — 상단 대시보드 [현행화 완료] 카드
+- `assets/js/admin.js` `dashboardHtml()`: `[서류 검토 대기]` 바로 옆에 `[현행화 완료]` 카드(`data-admin-action="tab-profile-done"`, `#adm-count-profile`).
+- **숫자 기준은 `선생님 관리` 탭 `현행화 여부 = 현행화 완료` 필터와 완전히 동일** — 목록 모집단(활성 `m_lesson_yn=1` 전체 + 비활성 중 `m_subject_1`·`m_teacher_type` 이 있는 계정)에서 `m_profile_updated_at` 이 있는 행. `paintCounts()` 가 같은 두 조건의 head count 를 더해 센다.
+  - 실DB 현재 값: 활성 47 + 비활성 1 = **48명**(이 중 탈퇴 상태 1명은 목록 필터에도 그대로 나오는 행이라 카드와 목록이 일치).
+- 카드 클릭 → `선생님 관리` 탭으로 이동해 `현행화 완료` 필터가 즉시 적용되고, 안내바(`현행화 완료 최신순 … N명`)로 스크롤. 필터 초기화로 원복.
+- 카드가 7장이 되어 `assets/css/style.css` `.adm-summary` 를 데스크톱 7칸, 861~1180px 4칸(4+3), ≤860px 2칸으로 정리.
+- `index.html` 자산 6곳 `?v=20261215a`.
+
+### 3) 검증 (실DB 쓰기 0 · 메일 0)
+- 로컬 모의(`_test/admin-profile-card-20261215.py`, Supabase 전면 가로채기): **29/29 통과** — 카드 존재·라벨·숫자(모의 9), 서류 검토 대기 옆 같은 줄, 카드 7장, 클릭 시 `현행화 여부=done`·총건수=카드 숫자·행마다 `현행화` 배지, 필터 해제 시 모집단 16명 복귀, 폭 1920·1680·1440·1200(7칸)/1180·1024·900·861(4칸) 가로 넘침 0·글자 잘림 0, 모바일 390(2칸) 동일, 콘솔 오류 0·4xx/5xx 0·외부 요청 0·쓰기 0.
+- 라이브(`_test/admin-profile-card-live-20261215.py`, rest/auth 전면 모의): **37/37 통과** — 세 주소(`lessonnara.com`·`github.io/lessonnara`·`github.io/jenna-office/lessonnara`) 모두 `?v=20261215a` 6곳, `admin.js`·`style.css` 바이트 로컬 일치, 라이브 관리자에서 카드 9·클릭 필터 9, 콘솔 오류 0·4xx/5xx 0·실서버 쓰기 0(PC·모바일 390).
+- 스크린샷(PNG): `previews/2026-12-15-profile-card/` — `pc-01-dashboard-card`, `pc-02-filter-applied`, `pc-03-filtered-list`, `m-01-dashboard-card`, `m-02-filter-applied`, `m-03-filtered-list`, `live-lessonnara.com-card`, `live-gh-lessonnara-card`, `live-gh-jenna-office-card`, `live-mobile-filter`.
+- 되돌리기: 화면은 `assets/js/admin.js`·`assets/css/style.css`·`index.html` 세 파일을 직전 커밋으로, DB 는 `ln_visit_date_20261215_rollback.sql`(백필은 백업 CSV 의 옛 값으로).
+- 남은 것: 실제 제이 님 계정에서 카드 클릭 1회 확인(관리자 비밀번호 없이 모의 세션으로만 검증).
