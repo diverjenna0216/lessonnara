@@ -1445,6 +1445,7 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .tk-list>div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .tk-list dt{font-size:11.5px;font-weight:800;color:var(--muted)}
 .tk-list dd{margin:0;font-size:14px;font-weight:700;color:var(--ink-2);word-break:keep-all}
+.tk-map-link{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:800;color:var(--violet-700);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 .tk-note{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.65}
 .tk-dim{color:var(--muted);font-size:12.5px}
 .tk-form{display:flex;flex-direction:column;gap:8px;margin-top:6px}
@@ -1555,6 +1556,32 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-cand-main p{font-size:12px;color:var(--muted);line-height:1.6;margin-top:3px}
 .adm-cand-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .adm-cand-actions .btn{font-size:11.5px;padding:7px 10px}
+/* 2026-12-15 제이 요청 — 후보 여러 명 통합 복사 · 후보별 상세 펼치기 · 후보 제외 */
+.adm-pickbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:9px 12px;border:1px dashed var(--line);border-radius:12px;background:#fff}
+.adm-pickbar .btn{font-size:11.5px;padding:7px 10px}
+.adm-pickbar .adm-dim{font-size:11.5px;line-height:1.5}
+.adm-cand-pick{display:flex;align-items:flex-start;padding-top:2px;cursor:pointer}
+.adm-cand-pick input{width:16px;height:16px;accent-color:var(--violet-600);cursor:pointer}
+.adm-cand-detail{flex:1 1 100%;min-width:0;margin-top:2px;padding-top:9px;border-top:1px dashed var(--line)}
+.adm-cand-detail[hidden]{display:none}
+.adm-cand-detail .list-loading{padding:6px 0;font-size:12px}
+.adm-cand-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin:0;padding:0}
+.adm-cand-dl>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.adm-cand-dl dt{font-size:11px;font-weight:800;color:var(--muted)}
+.adm-cand-dl dd{margin:0;font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
+.adm-rec-name{display:block;cursor:pointer}
+.adm-rec-more{margin-top:4px;font-size:11px;font-weight:800;color:var(--violet-700);background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.adm-rec-more:hover{text-decoration:underline}
+.adm-cand-actions .btn.adm-drop{color:#a8443a}
+.adm-cand-actions .btn.adm-drop:hover{border-color:#d9b3ae;background:#fdf5f4}
+/* 매칭 확정 후 보내기 전 문구 편집 (호칭 등) */
+.adm-msg-edit{margin-top:10px;border:1px dashed var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+.adm-msg-edit summary{cursor:pointer;font-size:12.5px;font-weight:800;color:var(--violet-800)}
+.adm-msg-edit .adm-ef{display:block;margin-top:10px}
+.adm-msg-edit .adm-ef>span{display:block;font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:4px}
+.adm-msg-area{width:100%;min-height:150px;font-family:inherit;font-size:12px;line-height:1.65;resize:vertical}
+.adm-msg-actions{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.adm-msg-actions .btn{font-size:11.5px;padding:7px 10px}
 .adm-rec{margin-top:14px;background:#fff;border:1px solid var(--line-2);border-radius:14px;padding:12px 14px}
 .adm-rec-head{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
 .adm-rec-head b{font-size:13px;color:var(--ink)}
@@ -1611,9 +1638,14 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-settle-empty-line{font-size:12.5px;color:var(--muted);padding:8px 0}
 .adm-settle-empty p{font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:6px}
 @media (max-width:640px){
-  .adm-cand{flex-direction:column}
-  .adm-cand-actions{width:100%;justify-content:flex-start}
+  .adm-cand{flex-direction:column;justify-content:flex-start;gap:10px}
+  .adm-cand-main{flex:0 1 auto;min-width:0}
+  .adm-cand-actions{width:100%;justify-content:flex-start;flex:0 1 auto}
+  .adm-cand-detail{flex:0 1 auto}
   .adm-rec-row{grid-template-columns:20px 34px 1fr}
+  .adm-cand-pick{order:-1}
+  .adm-cand-dl{grid-template-columns:1fr;gap:7px}
+  .adm-pickbar{gap:6px}
 }
 
 /* ===== 12월 개편 이벤트 반응형 (기본 규칙 뒤에 와야 적용됨) ===== */

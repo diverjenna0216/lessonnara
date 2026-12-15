@@ -18,6 +18,8 @@ window.LNAdmin = (function () {
      렌더링할 때만 stageText()가 줄인다. 저장·필터·자동 전환·<option value>는 모두 원문 문자열을 쓴다. */
   const STAGE_SHORT = { '선생님 응답대기': '응답대기', '학부모 선택대기': '선택대기' };
   const stageText = (s) => STAGE_SHORT[s] || (s === '예치금 대기' ? '방문상담 예정' : s);
+  /* 2026-12-06 예치금 폐지 — 옛 데이터의 ‘예치금 대기’는 ‘방문상담 예정’으로 읽는다 */
+  const stageKey = (s) => (s === '예치금 대기' ? '방문상담 예정' : s);
   /* 파이프라인 순서(STAGES)와 별개로, 목록·상세에서 고를 수 있는 상태에는 ‘취소’를 더한다.
      (매칭 자동 전환의 ‘다음 단계’는 STAGES 순서만 쓰므로 취소가 끼어들지 않는다) */
   const CANCEL = '취소';
@@ -354,6 +356,21 @@ window.LNAdmin = (function () {
       throw new Error('저장 실패 (HTTP ' + res.status + ')');
     }
     return res.json();
+  }
+  /* 행 삭제 (관리자 토큰) — 2026-12-15 후보 제외에 쓴다.
+     ln_match_candidates 는 RLS 정책 ln_admin_candidates(for all, is_lessonnara_admin())로
+     관리자에게 DELETE 권한이 열려 있다(ln_match_20261205_s2.sql). */
+  async function apiDelete(table, filter) {
+    const res = await authFetch('/rest/v1/' + table + '?' + filter, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+    if (!res.ok) {
+      if (res.status === 401) sessionExpired();
+      const t = await res.text().catch(() => '');
+      throw new Error('삭제 실패 (HTTP ' + res.status + ')' + (t ? ' ' + String(t).slice(0, 100) : ''));
+    }
+    return true;
   }
   /* 공지사항 쓰기 — api.js 의 관리자 함수를 로그인 토큰으로 부르고,
      토큰 만료(401)면 갱신해 한 번만 다시 시도한다. */
@@ -2997,21 +3014,36 @@ window.LNAdmin = (function () {
     return [subjText(l.subject_1, l.kind_1), [l.sido, l.sigungu].filter(Boolean).join(' '), gradeText(l.scholarship)].filter(Boolean).join(' · ');
   }
 
+  /* 네이버지도 검색 링크 — 주소는 시·도 시·군·구까지만(상세주소는 매칭 확정 전 비공개) */
+  function naverMapUrl(addr) {
+    const q = String(addr == null ? '' : addr).replace(/\s+/g, ' ').trim();
+    return q ? 'https://map.naver.com/p/search/' + encodeURIComponent(q) : '';
+  }
+
+  /* 선생님 섭외 카톡 문구 (2026-12-15 제이(@jei338) 님 양식)
+     [레슨나라] 이름 선생님, 새 레슨 매칭 안내드립니다.
+     - 레슨번호 / - 지역 + 네이버지도 링크 / - 과목 (수준) / - 희망 요일 / - 레슨시간 / - 시작 예정
+     비어 있는 줄은 통째로 빠지고, 수준·시간처럼 한 줄 안의 값이 비면 괄호·구분점 없이 자연스럽게 이어진다. */
   function kakaoMatchText(c, st) {
-    const l = st.lesson || {};
+    const l = (st && st.lesson) || {};
     const lines = [];
     /* 선생님 본인에게 가는 문구이므로 실명을 그대로 씁니다(마스킹 금지). */
     lines.push('[레슨나라] ' + (c.name || c.masked) + ' 선생님, 새 레슨 매칭 안내드립니다.');
     lines.push('- 레슨번호: #' + (l.no || '-'));
-    lines.push('- 지역: ' + ([l.sido, l.sigungu].filter(Boolean).join(' ') || '협의'));
-    lines.push('- 과목: ' + subjText(l.subject_1, l.kind_1));
-    if (l.scholarship) lines.push('- 학년: ' + gradeText(l.scholarship));
+    const region = [l.sido, l.sigungu].filter(Boolean).join(' ');
+    if (region) lines.push('- 지역: ' + region);
+    const map = naverMapUrl(region);
+    if (map) lines.push('  (네이버지도 링크: ' + map + ')');
+    /* 수준 = 학년(초등 고학년 등) · 학습 수준(기초/중급/상급) — 있는 값만 괄호 안에 넣는다 */
+    const level = [gradeText(l.scholarship), API.label(API.STUDY_LEVEL, l.study_level)].filter(Boolean).join(' · ');
+    lines.push('- 과목: ' + subjText(l.subject_1, l.kind_1) + (level ? ' (' + level + ')' : ''));
     if (l.hope_day) lines.push('- 희망 요일: ' + l.hope_day);
-    if (l.lesson_cnt || l.lesson_min) lines.push('- 횟수·시간: ' + [cntText(l.lesson_cnt), minText(l.lesson_min)].filter(Boolean).join(' · '));
-    if (l.inst_owned) lines.push('- 악기: ' + l.inst_owned);
-    if (l.start_when) lines.push('- 시작 희망: ' + l.start_when);
+    const time = lessonTimeText(l);
+    if (time) lines.push('- 레슨시간: ' + time);
+    if (l.start_when) lines.push('- 시작 예정: ' + l.start_when);
     lines.push('');
-    lines.push('아래 링크에서 1분이면 응답하실 수 있어요. (로그인 없이)');
+    lines.push('가능하실까요? 답변 부탁드립니다^^');
+    lines.push('아래 링크에서 레슨 내용 확인 후 가능/불가능과 기타 요구사항을 바로 입력해 주세요.');
     lines.push(linkFor('respond', c.token));
     return lines.join('\n');
   }
@@ -3079,21 +3111,122 @@ window.LNAdmin = (function () {
       .replace('{link}', linkFor('profile-update', t.token) + '&verify=1');
   }
 
+  /* ---------- 학부모 전달용 요약 (2026-12-15 제이(@jei338) 님 요청) ----------
+     성함·연락처는 빼고 연령대·성별·학력·경력·소개·가능 요일·예상 레슨비만 보낸다.
+     여러 명은 제이가 준 양식대로 머리말 + `1. …` 목록 + 맺음말을 한 번에 복사한다. */
+  function briefText(v, max) {
+    const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+  }
+
+  /* 출생연도·생년월일 → 연령대 (예: 30대 초반). 연도만 있는 이관 데이터는 범위로 표기 */
+  function ageBandOf(c) {
+    const b = birthOfCand(c);
+    const y = birthNum(c && c.birth_year);
+    if (!y) return '';
+    const t = kstToday();
+    let lo, hi;
+    if (b && b.age != null) { lo = hi = b.age; }
+    else { hi = Math.max(t.y - y, 0); lo = Math.max(hi - 1, 0); }
+    const band = (n) => {
+      const d = Math.floor(n / 10);
+      if (!d) return n + '세';
+      const r = n % 10;
+      return (d * 10) + '대 ' + (r <= 3 ? '초반' : r <= 6 ? '중반' : '후반');
+    };
+    const a = band(lo), z = band(hi);
+    return a === z ? a : a + '~' + z;
+  }
+
+  /* 예상 레슨비 — data.js 요금표(기초·취미 과정)에서 과목·수업 시간으로 찾는다 */
+  function feeEstimate(l) {
+    l = l || {};
+    const group = { 1: 'piano', 2: 'classic', 3: 'gugak', 4: 'practical', 5: 'theory' }[Number(l.subject_1)];
+    const fees = (window.LN && window.LN.fees) || [];
+    const g = fees.filter((f) => f.key === group)[0];
+    if (!g) return '';
+    const dur = String(minText(l.lesson_min) || '').replace(/[^0-9]/g, '');
+    if (!dur) return '';
+    const row = (g.rows || []).filter((r) => String(r.dur).replace(/[^0-9]/g, '').indexOf(dur) === 0)[0];
+    if (!row) return '';
+    const twice = Number(l.lesson_cnt) >= 2;
+    const amt = twice ? row.m8 : row.m4;
+    if (!amt) return '';
+    return amt + ' (' + (twice ? '월 8회 기준' : '월 4회 기준') + ')';
+  }
+
+  function eduCleanOf(v) { return API.eduClean ? API.eduClean(v) : String(v == null ? '' : v).trim(); }
+
+  /* 선생님 1명 → 통합 요약 한 줄 (성함·연락처 없음, 빈 항목은 통째로 빠짐) */
+  function parentLineOf(c, st) {
+    c = c || {};
+    const l = (st && st.lesson) || {};
+    const parts = [];
+    const age = ageBandOf(c);
+    const gender = Number(c.sex) === 1 ? '남자' : Number(c.sex) === 2 ? '여자' : '';
+    parts.push([age, gender ? gender + '선생님' : '선생님'].filter(Boolean).join(' '));
+    if (c.registered !== false) {
+      const type = API.label(API.TEACHER_TYPE, c.teacher_type);
+      const eduMain = [eduCleanOf(c.school), eduCleanOf(c.major)].filter(Boolean).join(' ');
+      const eduGrad = [eduCleanOf(c.grad_school), eduCleanOf(c.grad_major)].filter(Boolean).join(' ');
+      /* 학교·전공이 있으면 그대로, 없을 때만 학력 구분(대학교 졸업 등)을 대신 보여 준다 */
+      const edu = (eduMain || eduGrad)
+        ? [eduMain, eduGrad ? '대학원 ' + eduGrad : ''].filter(Boolean).join(' · ')
+        : type;
+      if (edu) parts.push(edu);
+      const career = API.label(API.CAREER, c.career) || (typeof c.career === 'string' ? c.career : '');
+      if (career) parts.push('레슨경력 ' + career);
+      const intro = briefText(c.intro || '', 90);
+      if (intro) parts.push(intro);
+    } else {
+      parts.push('과목 ' + subjText(c.subject_1 || l.subject_1, c.kind_1 || l.kind_1));
+      if (c.apply_note) parts.push(briefText(c.apply_note, 90));
+      parts.push('홈페이지 직접 지원 (학력·경력은 방문상담에서 확인)');
+    }
+    const avail = (c.avail_days || c.days || '') || '';
+    if (avail) parts.push('가능요일 ' + briefText(avail, 60));
+    const timePart = [cntText(l.lesson_cnt), minText(l.lesson_min)].filter(Boolean).join(' ');
+    const fee = feeEstimate(l);
+    const plan = [timePart, fee ? '예상 레슨비 ' + fee : ''].filter(Boolean).join(' · ');
+    if (plan) parts.push(plan + ' 진행 예정');
+    return parts.filter((x) => x && String(x).trim()).join(' / ');
+  }
+
+  /* 여러 명 통합 요약 — 제이 님이 준 양식 그대로 (머리말 / 1. 2. 3. / 맺음말) */
+  function parentSummaryMultiText(list, st) {
+    const arr = (list || []).filter(Boolean);
+    if (!arr.length) return '';
+    const head = ['안녕하세요. 기다려주셔서 감사합니다^^', '', '레슨가능하신 선생님 프로필 안내드립니다.'];
+    const body = arr.map((c, i) => (i + 1) + '. ' + parentLineOf(c, st));
+    const tail = [
+      '상담 원하시는 선생님으로 말씀해주시면 선생님 연락처와 성함 안내드린 후 선생님과 직접 전화상담 하실 수 있도록 진행 도와드릴께요.',
+      '',
+      '어느분으로 안내 드릴까요?^^',
+    ];
+    return head.concat([''], body, [''], tail).join('\n');
+  }
+
+  /* 1명 요약 — 기존 [학부모 전달용 요약] 복사·문자 문구 (개별 복사용) */
   function parentSummaryText(c, st) {
     const l = (st && st.lesson) || {};
-    const lines = ['[레슨나라] ' + (c.masked || c.name || 'OO') + ' 선생님 프로필 요약'];
+    const lines = ['[레슨나라] ' + ((c && (c.masked || c.name)) || 'OO') + ' 선생님 프로필 요약'];
+    const fee = feeEstimate(l);
     if (c.registered === false) {
       lines.push('· 지원 과목: ' + subjText(l.subject_1, l.kind_1));
       if (c.avail_days || c.apply_days) lines.push('· 가능 요일·시간: ' + (c.avail_days || c.apply_days));
       if (c.apply_note) lines.push('· 소개: ' + c.apply_note);
+      if (fee) lines.push('· 예상 레슨비: ' + fee);
       lines.push('· 홈페이지에서 직접 지원한 선생님입니다. (경력·학력은 방문상담에서 확인)');
     } else {
       lines.push('· 과목: ' + subjText(c.subject_1, c.kind_1));
+      const age = ageBandOf(c);
+      if (age) lines.push('· 연령대: ' + age);
       if (c.career) lines.push('· 경력: ' + (API.label(API.CAREER, c.career) || c.career));
       if (c.school || c.major) lines.push('· 학력(대학교): ' + [c.school, c.major].filter(Boolean).join(' '));
       if (c.grad_school || c.grad_major) lines.push('· 학력(대학원): ' + [c.grad_school, c.grad_major].filter(Boolean).join(' '));
       if (c.area) lines.push('· 레슨 가능 지역: ' + c.area);
       if (c.days || c.avail_days) lines.push('· 가능 요일: ' + (c.days || c.avail_days));
+      if (fee) lines.push('· 예상 레슨비: ' + fee);
       if (c.verified) lines.push('· ✓ 인증 선생님');
     }
     lines.push('');
@@ -3102,47 +3235,73 @@ window.LNAdmin = (function () {
   }
 
   /* 매칭 확정 후: 선생님 본인에게 보내는 [학부모 연락처] 문구 — 실명 사용 */
+  /* 선생님 섭외용 공통 조각 — 레슨시간·횟수·예상 레슨비 / 희망 요일·시간 */
+  function lessonTimeText(l) {
+    l = l || {};
+    return [cntText(l.lesson_cnt), minText(l.lesson_min), feeEstimate(l)].filter(Boolean).join(' ');
+  }
+  function hopeTimeText(l) {
+    l = l || {};
+    const day = String(l.hope_day || '').trim();
+    let time = '';
+    if (l.start_type && l.start_hour) {
+      const ampm = (t) => (Number(t) === 1 ? '오전' : '오후');
+      time = ampm(l.start_type) + ' ' + l.start_hour + '시';
+      if (l.end_type && l.end_hour) time += ' ~ ' + ampm(l.end_type) + ' ' + l.end_hour + '시';
+    }
+    return [day, time].filter(Boolean).join(' ');
+  }
+
+  /* 매칭 확정 후: 선생님에게 보내는 [학부모 연락처·레슨 안내] 문구 (2026-12-15 제이(@jei338) 님 양식)
+     계좌·수수료·결석 규정은 제이가 준 문장 그대로 넣는다. 어머님/어머니 호칭은 관리자 화면에서 고쳐 보낼 수 있다. */
   function teacherContactText(c, st) {
-    const l = st.lesson || {};
+    const l = (st && st.lesson) || {};
+    const who = c.name || c.masked || '선생님';
+    const parent = (l.writer || '학부모') + '어머님';
+    const region = l.sigungu || l.sido || '';
+    const subject = subjText(l.subject_1 || c.subject_1, l.kind_1 || c.kind_1);
+    const addr = [l.addr, l.post ? '(' + l.post + ')' : ''].filter(Boolean).join(' ');
+    const hope = hopeTimeText(l) || '학부모님과 협의';
+    const fee = lessonTimeText(l) || '학부모님과 협의';
     const rows = [];
-    rows.push('[레슨나라] ' + (c.name || c.masked) + ' 선생님, 매칭이 확정되었습니다.');
-    rows.push('- 레슨번호: #' + (l.no || '-'));
-    rows.push('- 과목: ' + subjText(l.subject_1, l.kind_1) + (l.subject_2 ? ' · ' + subjText(l.subject_2, l.kind_2) : ''));
-    if (l.writer || l.cell) {
-      rows.push('- 학생이름: ' + (l.writer || '-') + (l.cell ? ' (' + l.cell + ')' : ''));
-    } else {
-      rows.push('- 레슨생 연락처: 관리자 화면의 신청 상세에서 확인해 주세요.');
-    }
-    if (l.addr) rows.push('- 레슨 지역: ' + l.addr + (l.post ? ' (' + l.post + ')' : ''));
-    if (l.hope_day) rows.push('- 희망 요일: ' + l.hope_day);
-    if (c.consult_date || c.first_lesson_date) {
-      rows.push('- 방문상담: ' + (c.consult_date || '협의') + ' / 첫 수업: ' + (c.first_lesson_date || '협의'));
-    }
+    rows.push(who + '선생님 레슨나라입니다.');
+    rows.push([region, subject].filter(Boolean).join(' ') + ' 레슨관련하여 ' + parent + ' 연락처 안내드립니다. ');
     rows.push('');
-    rows.push('최대한 빨리 안내드린 레슨생 번호로 연락하셔서 방문상담과 첫 수업 일정을 잡아주세요. 첫달 레슨비는 학부모님께 직접 받으셔서, 매칭 수수료를 레슨나라로 입금해주시면 됩니다.');
-    rows.push('상담 전화가 끝난 후 방문일정 입력 페이지에 방문상담·첫 수업 날짜를 바로 입력해주세요.');
+    rows.push('연락처 : ' + (l.cell || '-'));
+    rows.push('레슨장소 : ' + (addr || '-'));
+    rows.push('(정확한 동,호수 및 주소는 어머님과 전화상담 시 꼭 다시 확인하여 주세요.)');
+    rows.push('레슨요일 및 시간 : ' + hope);
+    rows.push('레슨비 : ' + fee);
     rows.push('');
-    rows.push('방문일정 입력 페이지: ' + linkFor('respond', c.token));
+    rows.push('레슨비는 레슨 시작 전, 선생님께 직접 선불로 지불하시도록 안내드렸구요, 레슨이 시작되고 레슨비를 받으신 후에는 첫달만 50% 수수료를 레슨나라 계좌로 보내주시면 됩니다. ');
+    rows.push('계좌번호 : 카카오뱅크 3333-04-3515108 (예금주 : 송지애)');
+    rows.push('첫달 수수료 이후, 두번째달 부터는 100% 선생님이 받으시고 성실하게 진행 해 주시면 됩니다. 수수료는 레슨 시작 후 2일이내에 입금을 원칙으로 하며, 어길 시 다음 레슨 연결에 차질이 있을 수 있으니 꼭 기한을 지켜주시길 부탁드립니다.');
+    rows.push('');
+    rows.push('학생이 수업 결석을 원할경우, 적어도 하루전에는 선생님께 연락을 드리시도록 안내 드렸으며, 당일이 아닌 하루 전에 연락을 받으셨을 경우는 다른요일로 보강을 잡아주시거나 레슨을 한번 미뤄서 진행해주시면 됩니다.');
+    rows.push('');
+    rows.push('어머님과 통화가 되시면 첫 방문일정 (상담일정 또는 레슨일정)을 꼭 레슨나라 카카오톡으로 알려주시길 부탁드립니다.');
     return rows.join('\n');
   }
 
-  /* 매칭 확정 후: 학부모에게 보내는 [확정 선생님 연락처] 문구 — 연락처는 이때 공개 */
+  /* 매칭 확정 후: 학부모(신청자)에게 보내는 [선생님 성함·연락처] 문구 (2026-12-15 제이(@jei338) 님 양식) */
   function parentContactText(c, st) {
-    const l = st.lesson || {};
+    const l = (st && st.lesson) || {};
+    const who = c.name || c.masked || '선생님';
+    const parentName = (l.writer || '학부모') + '어머니';
+    const subject = subjText(l.subject_1 || c.subject_1, l.kind_1 || c.kind_1);
+    const hope = hopeTimeText(l) || '선생님과 협의';
+    const fee = lessonTimeText(l) || '선생님과 협의';
     const rows = [];
-    rows.push('[레슨나라] 학부모님, 선생님 스케줄이 확인되어 매칭이 확정되었습니다.');
-    rows.push('- 레슨번호: #' + (l.no || '-'));
-    rows.push('- 확정 선생님: ' + (c.name || '-') + ' 선생님' + (c.verified ? ' (✓ 인증 선생님)' : ''));
-    if (c.phone) rows.push('- 선생님 연락처: ' + c.phone);
-    rows.push('- 과목: ' + subjText(c.subject_1, c.kind_1));
-    if (c.career) rows.push('- 경력: ' + (API.label(API.CAREER, c.career) || c.career));
-    if (c.consult_date || c.first_lesson_date) {
-      rows.push('- 방문상담: ' + (c.consult_date || '협의') + ' / 첫 수업: ' + (c.first_lesson_date || '협의'));
-    }
+    rows.push(parentName + ', 레슨신청 해 주신 선생님 성함과 연락처 안내드립니다.');
+    rows.push(subject + ' ' + who + '선생님' + (c.phone ? ' (' + c.phone + ')' : '') + ' 입니다. 레슨시간은 ' + hope + '에 선생님과 협의 후 진행 됩니다. ' + fee + '으로 진행 예정이며, 부득이하게 수업을 못하시게 될 경우 적어도 하루 전까지 선생님께 미리 연락해주셔야 다른날로 보강 및 수업 횟수 연기 가능한 점 참고 부탁드립니다. ');
     rows.push('');
-    rows.push('선생님이 수업 중이 아니실 때 최대한 빨리 연락드릴 예정이오니, 안내드린 선생님 번호로 전화가 오면 잘 받아주세요.');
-    rows.push('방문 상담 일정을 잡으신 후 레슨 첫 시작 전 선생님께 레슨비를 직접 지급하시면 됩니다.');
-    rows.push('문의: 카카오톡 채널 ‘레슨나라’');
+    rows.push('전화상담은 선생님께서 어머니께 직접 전화주실 예정이오니, 선생님 핸드폰 번호로 전화가 오면 잘 받아주세요. (수업 중이실 수 있어서 최대한 빨리 연락 드립니다. 조금만 기다려주세요.) ');
+    rows.push('');
+    rows.push('선생님과 직접 전화상담 후 원하실 경우 무료방문상담이 15분 정도 진행 되어질 예정이며, 방문상담 없이 바로 수업진행을 원하실 경우 선생님과 협의 후 수업 진행도 가능합니다.');
+    rows.push('');
+    rows.push('수업료는 첫 레슨 시작 전 선생님께 현금 또는 계좌이체를 통해 선불로 직접 지불 해주시면 됩니다.');
+    rows.push('');
+    rows.push('궁금하신 사항 있으시면 레슨나라 카카오톡으로 언제든 문의주세요. 감사합니다^^');
     return rows.join('\n');
   }
 
@@ -3394,6 +3553,24 @@ window.LNAdmin = (function () {
       (sel.report_at
         ? '<p class="adm-dim">선생님 입력: 방문상담 ' + esc(sel.consult_date || '미정') + ' · 첫 수업 ' + esc(sel.first_lesson_date || '미정') + ' · 월 레슨비 ' + num(sel.monthly_fee) + '원</p>'
         : '<p class="adm-dim">선생님이 링크에서 일정·레슨비를 입력하면 [정산 완료 처리]가 열립니다. (정산 계산기에서 먼저 저장해도 됩니다)</p>') +
+      /* 2026-12-15 제이 요청 — 보내기 전에 호칭(어머니/어버님) 등 문구를 고쳐서 복사·문자할 수 있게 */
+      '<details class="adm-msg-edit">' +
+        '<summary>보내기 전 문구 고치기 (어머니/어버님 호칭 등)</summary>' +
+        '<label class="adm-ef"><span>선생님께 보낼 문구</span>' +
+          '<textarea class="input adm-msg-area" id="adm-msg-teacher" rows="8" data-phone="' + esc(sel.phone || sel.apply_phone || '') + '">' +
+            esc(teacherContactText(sel, st)) + '</textarea></label>' +
+        '<div class="adm-msg-actions">' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-teacher">이 문구 복사</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-sms-msg" data-target="adm-msg-teacher">이 문구로 문자</button>' +
+        '</div>' +
+        '<label class="adm-ef"><span>학부모님께 보낼 문구</span>' +
+          '<textarea class="input adm-msg-area" id="adm-msg-parent" rows="8" data-phone="' + esc(parentPhone || '') + '">' +
+            esc(parentContactText(sel, st)) + '</textarea></label>' +
+        '<div class="adm-msg-actions">' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-parent">이 문구 복사</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-sms-msg" data-target="adm-msg-parent">이 문구로 문자</button>' +
+        '</div>' +
+      '</details>' +
       '</div>';
   }
 
@@ -3458,6 +3635,7 @@ window.LNAdmin = (function () {
       '<div><b>매칭 후보 · 선생님 응답</b>' +
         '<p>추천 → 응답 링크 복사(직접 전달) → 응답 확인 → <b>매칭 확정(연락처 연결)</b> → 일정·정산 순서로 진행합니다. ' +
         '<span class="adm-dim">매칭 확정과 동시에 양쪽 연락처가 공개됩니다. 링크·문구는 자동 발송되지 않습니다.</span></p>' +
+        '<p class="adm-dim">후보·추천 목록에서 <b>[상세 보기]</b>로 프로필을 바로 펼쳐 보고, 맞지 않는 후보는 <b>[후보 제외]</b>로 정리하세요. 링크 생성 뒤 단계가 넘어갔어도 <b>[이전 단계로 되돌리기]</b>로 바로 돌릴 수 있습니다.</p>' +
         (webN ? '<p class="adm-match-sel"><span class="adm-st adm-web">웹 지원 ' + webN + '명</span> ' +
           (unregN ? '<span class="adm-st adm-wait">미등록 직접지원 ' + unregN + '명</span> ' : '') +
           '<span class="adm-dim">홈페이지 레슨 상세에서 바로 지원한 선생님입니다.</span></p>' : '') +
@@ -3467,6 +3645,9 @@ window.LNAdmin = (function () {
       '<div>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
         '<label class="adm-rec-toggle" title="공개 목록에 없는 예전 선생님 계정도 후보로 함께 봅니다"><input type="checkbox" id="adm-rec-inactive" data-rec-inactive /> 비활성 선생님 포함</label>' +
+        (prevStageOf(l.stage)
+          ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-stage-back">이전 단계로 되돌리기</button>'
+          : '') +
         (nextStageOf(l.stage)
           ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-advance">다음 단계 → ' + esc(stageText(nextStageOf(l.stage))) + '</button>'
           : '') +
@@ -3483,7 +3664,11 @@ window.LNAdmin = (function () {
         ? ['미등록 직접지원', c.apply_phone, c.apply_days || c.avail_days].filter(Boolean).join(' · ')
         : [subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.area].filter(Boolean).join(' · ');
       const bAge = unreg ? null : birthOfCand(c);
-      return '<div class="adm-cand' + (sel2 ? ' on' : '') + (unreg ? ' unreg' : '') + '">' +
+      /* 매칭 확정·일정·정산이 걸린 후보는 후보 제외 대신 다른 경로를 안내한다 */
+      const canDrop = !sel2 && c.deposit_status !== '입금확인' && !c.report_at && !c.settled_at;
+      return '<div class="adm-cand' + (sel2 ? ' on' : '') + (unreg ? ' unreg' : '') + '" data-cid="' + esc(c.id) + '">' +
+        '<label class="adm-cand-pick" title="학부모 전달용 통합 요약에 넣기">' +
+          '<input type="checkbox" name="adm-pick" value="' + esc(c.id) + '" data-pick="1" /></label>' +
         '<div class="adm-cand-main">' +
           '<b>' + esc(c.name || c.masked) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
           (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
@@ -3497,22 +3682,33 @@ window.LNAdmin = (function () {
             (c.proceed ? ' ' + proceedChip(c.proceed) : '') +
             ((c.avail_days || (unreg && c.apply_days)) ? ' ' + esc(c.avail_days || c.apply_days) : '') +
             ((web && c.apply_note) ? ' · ' + esc(c.apply_note) : '') +
+            (c.avail_note ? ' · 남긴 메모: ' + esc(briefText(c.avail_note, 120)) : '') +
             (c.decline_reason ? ' · 사유: ' + esc(c.decline_reason) : '') +
             (c.deposit_status === '입금확인' ? ' ' + matchedChip('입금확인') : '') + '</p>' +
         '</div>' +
         '<div class="adm-cand-actions">' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-cand-detail" data-id="' + esc(c.id) + '">상세 보기</button>' +
           (unreg ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(c.id) + '">카톡 문구+링크</button>' +
             smsButton(c.phone || c.apply_phone, kakaoMatchText(c, st), '문자') +
             '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-link" data-id="' + esc(c.id) + '">링크만</button>') +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(c.id) + '">학부모 전달용 요약</button>' +
           smsButton(l.cell, parentSummaryText(c, st), '요약 문자') +
           (sel2 ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(c.id) + '">매칭 확정 · 연락처 연결</button>') +
+          (canDrop ? '<button class="btn btn-ghost btn-sm adm-drop" type="button" data-admin-action="match-cand-drop" data-id="' + esc(c.id) + '">후보 제외</button>' : '') +
           (c.report_at ? '<span class="adm-dim">일정 입력됨 · ' + esc(dateOf(c.report_at)) + '</span>' : '') +
         '</div>' +
+        '<div class="adm-cand-detail" id="adm-cand-detail-' + esc(c.id) + '" hidden></div>' +
       '</div>';
     }).join('') : '<div class="adm-empty">아직 후보가 없습니다. ‘조건 맞는 선생님 추천’으로 후보를 골라 링크를 만들거나, 선생님이 레슨 상세에서 직접 지원하면 이 표에 자동으로 모입니다.</div>';
 
-    return head + eventStripHtml(st) + nextStepHtml(st, sel) + scheduleEditorHtml(st, sel) + recBox + '<div class="adm-cands">' + rows + '</div>' +
+    /* 여러 명을 체크해 학부모 전달용 통합 요약을 한 번에 복사하는 줄 */
+    const pickbar = '<div class="adm-pickbar" id="adm-pickbar">' +
+      '<span class="adm-dim" id="adm-pick-count">선생님을 체크하면 학부모 전달용 통합 요약을 만들 수 있습니다.</span>' +
+      '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-copy-pick">학부모 전달용 통합 요약 복사</button>' +
+      '<span class="adm-dim">체크한 후보를 1번·2번으로 묶어 성함·연락처 없이 복사합니다. (2~3명 권장)</span>' +
+    '</div>';
+
+    return head + eventStripHtml(st) + nextStepHtml(st, sel) + scheduleEditorHtml(st, sel) + recBox + pickbar + '<div class="adm-cands">' + rows + '</div>' +
       '<div id="adm-settle-wrap">' + settleHtml(st) + '</div>';
   }
 
@@ -3532,23 +3728,29 @@ window.LNAdmin = (function () {
     if (!cands.length) return '<div class="adm-empty">추천할 선생님이 없습니다. ' + (inc ? '' : '비활성 선생님까지 보려면 [비활성 선생님 포함]을 켜고 다시 추천해 주세요.') + '</div>';
     const rows = cands.map((c) => {
       const has = !!c.candidate_id;
-      return '<label class="adm-rec-row' + (has ? ' has' : '') + (c.inactive ? ' inactive' : '') + '">' +
-        '<input type="checkbox" name="adm-rec" value="' + esc(c.teacher_no) + '"' + (has ? ' disabled' : '') + ' />' +
+      const tid = 'adm-rec-' + esc(c.teacher_no);
+      return '<div class="adm-rec-row' + (has ? ' has' : '') + (c.inactive ? ' inactive' : '') + '">' +
+        '<input type="checkbox" name="adm-rec" id="' + tid + '" value="' + esc(c.teacher_no) + '"' + (has ? ' disabled' : '') + ' />' +
         '<span class="adm-rec-score">' + esc(c.score) + '</span>' +
-        '<span class="adm-rec-main"><b>' + esc(c.name) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
-          (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
-          (c.inactive ? ' <span class="adm-st adm-hold">비활성</span>' : (c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '')) +
-          (c.response ? ' ' + responseChip(c.response) : '') +
-          (birthLine(birthOfCand(c)) ? ' <span class="adm-st adm-mute" title="생년월일 ' + esc(birthLine(birthOfCand(c))) + ' · 관리자 전용">' + esc(birthOfCand(c).text) + '</span>' : '') +
-          '<span class="adm-rec-sub">' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.major, c.grad_school, c.grad_major, c.area, c.days].filter(Boolean).join(' · ')) + '</span>' +
+        '<span class="adm-rec-main">' +
+          '<label class="adm-rec-name" for="' + tid + '"><b>' + esc(c.name) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
+            (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
+            (c.inactive ? ' <span class="adm-st adm-hold">비활성</span>' : (c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '')) +
+            (c.response ? ' ' + responseChip(c.response) : '') +
+            (birthLine(birthOfCand(c)) ? ' <span class="adm-st adm-mute" title="생년월일 ' + esc(birthLine(birthOfCand(c))) + ' · 관리자 전용">' + esc(birthOfCand(c).text) + '</span>' : '') +
+            '<span class="adm-rec-sub">' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.major, c.grad_school, c.grad_major, c.area, c.days].filter(Boolean).join(' · ')) + '</span>' +
+          '</label>' +
+          '<button class="adm-rec-more" type="button" data-admin-action="match-rec-detail" data-tno="' + esc(c.teacher_no) + '">상세 보기</button>' +
+          '<div class="adm-cand-detail" id="adm-rec-detail-' + esc(c.teacher_no) + '" hidden></div>' +
         '</span>' +
-      '</label>';
+      '</div>';
     }).join('');
     return '<div class="adm-rec">' +
       '<div class="adm-rec-head"><b>조건 점수순 추천</b><span class="adm-dim">과목·지역·요일·경력·인증 가점 · 이미 후보인 선생님은 체크할 수 없습니다.' + (inc ? ' · 비활성 선생님은 -30점으로 후순위 포함(최대 15명)' : '') + '</span></div>' +
       '<div class="adm-rec-list">' + rows + '</div>' +
       '<div class="adm-rec-foot"><button class="btn btn-primary btn-sm" type="button" data-admin-action="match-create-links">선택한 선생님 응답 링크 만들기</button>' +
-      '<span class="adm-dim">링크를 만든 뒤 각 후보의 [카톡 문구+링크]를 복사해 직접 전달해 주세요.</span></div>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-rec">학부모 전달용 통합 요약 복사</button>' +
+      '<span class="adm-dim">링크를 만든 뒤 각 후보의 [카톡 문구+링크]를 복사해 직접 전달해 주세요. 체크한 선생님은 [통합 요약]으로 한 번에 정리할 수 있습니다.</span></div>' +
     '</div>';
   }
 
@@ -3574,6 +3776,190 @@ window.LNAdmin = (function () {
 
   function candById(id) {
     return ((matchState.st || {}).candidates || []).filter((c) => String(c.id) === String(id))[0] || null;
+  }
+
+  /* ---------- 선생님 상세 펼치기 · 통합 요약 · 후보 제외 · 단계 되돌리기 (2026-12-15) ---------- */
+  /* t_member 한 행을 선생님 번호별로 한 번만 읽어 둔다(읽기 전용).
+     후보·추천 응답에 빠져 있는 생년월일·자기소개·학력 구분을 채우는 데만 쓴다. */
+  const teacherRowCache = {};
+  async function teacherRow(no) {
+    if (no == null) return null;
+    const key = String(no);
+    if (teacherRowCache[key] !== undefined) return teacherRowCache[key];
+    try {
+      const res = await apiGet('t_member', ['select=' + MEMBER_DETAIL_SELECT, 'm_user_no=eq.' + encodeURIComponent(key), 'limit=1']);
+      teacherRowCache[key] = (res.rows && res.rows[0]) || null;
+    } catch (e) { teacherRowCache[key] = null; }
+    return teacherRowCache[key];
+  }
+  /* 요약·상세에 필요한 값이 비어 있으면 t_member 값으로 채운 사본을 돌려준다 */
+  async function withTeacherExtra(list) {
+    return Promise.all((list || []).map(async (c) => {
+      if (!c || c.teacher_no == null) return c;
+      const r = await teacherRow(c.teacher_no);
+      if (!r) return c;
+      const m = Object.assign({}, c);
+      if (!birthNum(m.birth_year)) { m.birth_year = r.m_birth_year; m.birth_month = r.m_birth_month; m.birth_day = r.m_birth_day; }
+      if (!m.sex) m.sex = r.m_sex;
+      if (!m.teacher_type) m.teacher_type = r.m_teacher_type;
+      if (!m.career) m.career = r.m_career;
+      if (!eduCleanOf(m.school)) m.school = r.m_school_2;
+      if (!eduCleanOf(m.major)) m.major = r.m_major_2 || r.m_major_1;
+      if (!eduCleanOf(m.grad_school)) m.grad_school = r.m_school_3;
+      if (!eduCleanOf(m.grad_major)) m.grad_major = r.m_major_3;
+      if (!m.days) m.days = r.m_lesson_days;
+      if (!m.area) m.area = r.m_introduction;
+      if (!m.intro) m.intro = r.m_etc;
+      if (!m.verified) m.verified = r.m_verified === true;
+      return m;
+    }));
+  }
+
+  /* 후보·추천 목록에서 바로 펼쳐 보는 선생님 상세 — 학교·전공·경력·연령대·가능 요일·자기소개·연락처 */
+  function detailFieldsHtml(obj, r) {
+    obj = obj || {};
+    const birthSrc = r ? { birth_year: r.m_birth_year, birth_month: r.m_birth_month, birth_day: r.m_birth_day } : obj;
+    const b = birthInfo(birthSrc.birth_year, birthSrc.birth_month, birthSrc.birth_day);
+    const band = ageBandOf(birthSrc);
+    const phone = r
+      ? [r.m_cell_1, r.m_cell_2, r.m_cell_3].filter(Boolean).join('-')
+      : (obj.phone || obj.apply_phone || '');
+    const school = r ? eduCleanOf(r.m_school_2) : eduCleanOf(obj.school);
+    const major = r ? (eduCleanOf(r.m_major_2) || eduCleanOf(r.m_major_1)) : eduCleanOf(obj.major);
+    const gradSchool = r ? eduCleanOf(r.m_school_3) : eduCleanOf(obj.grad_school);
+    const gradMajor = r ? eduCleanOf(r.m_major_3) : eduCleanOf(obj.grad_major);
+    const type = API.label(API.TEACHER_TYPE, r ? r.m_teacher_type : obj.teacher_type);
+    const careerRaw = r ? r.m_career : obj.career;
+    const career = API.label(API.CAREER, careerRaw) || (typeof careerRaw === 'string' ? careerRaw : '');
+    const days = (r ? r.m_lesson_days : obj.days) || obj.avail_days || obj.apply_days || '';
+    const area = briefText((r ? r.m_introduction : obj.area) || '', 160);
+    const intro = (r ? r.m_etc : '') || obj.apply_note || '';
+    const verified = r ? r.m_verified === true : !!obj.verified;
+    const eduMain = [school, major].filter(Boolean).join(' ');
+    const eduGrad = [gradSchool, gradMajor].filter(Boolean).join(' ');
+    const rows = [
+      ['출신학교', eduMain || type],
+      ['학력 구분', eduMain ? type : ''],
+      ['대학원', eduGrad],
+      ['경력', career],
+      ['연령대', [band, b.text].filter(Boolean).join(' · ')],
+      ['가능 요일', days],
+      ['레슨 가능 지역', area],
+      ['연락처', phone],
+      ['인증', verified ? '✓ 인증 선생님' : '미인증'],
+      ['자기소개', intro],
+    ].filter((x) => x[1]);
+    return '<dl class="adm-cand-dl">' + rows.map((x) =>
+      '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>').join('') + '</dl>' +
+      (obj.registered === false
+        ? '<p class="adm-dim">홈페이지에서 직접 지원한 선생님입니다. 등록 프로필이 없어 지원 내용만 보여 줍니다.</p>'
+        : '');
+  }
+
+  async function toggleDetail(btn, kind) {
+    const id = kind === 'rec' ? btn.dataset.tno : btn.dataset.id;
+    if (id == null || id === '') return;
+    const box = document.getElementById((kind === 'rec' ? 'adm-rec-detail-' : 'adm-cand-detail-') + id);
+    if (!box) return;
+    const open = box.hidden;
+    box.hidden = !open;
+    btn.textContent = open ? '상세 접기' : '상세 보기';
+    if (!open || box.dataset.filled === '1') return;
+    const obj = kind === 'rec'
+      ? ((matchState.rec || {}).candidates || []).filter((c) => String(c.teacher_no) === String(id))[0]
+      : candById(id);
+    box.innerHTML = '<div class="list-loading">불러오는 중…</div>';
+    const r = obj && obj.teacher_no != null ? await teacherRow(obj.teacher_no) : null;
+    box.innerHTML = detailFieldsHtml(obj, r);
+    box.dataset.filled = '1';
+  }
+
+  function paintPickCount() {
+    const el = document.getElementById('adm-pick-count');
+    if (!el) return;
+    const n = document.querySelectorAll('input[name="adm-pick"]:checked').length;
+    el.textContent = n ? '선택한 선생님 ' + n + '명' : '선생님을 체크하면 학부모 전달용 통합 요약을 만들 수 있습니다.';
+  }
+
+  /* 후보 목록에서 체크한 선생님 → 학부모 전달용 통합 요약 복사 */
+  async function copyPickSummary(btn) {
+    const list = Array.from(document.querySelectorAll('input[name="adm-pick"]:checked'))
+      .map((x) => candById(x.value)).filter(Boolean);
+    if (!list.length) { toastAdmin('통합 요약으로 복사할 선생님을 먼저 체크해 주세요.'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      const filled = await withTeacherExtra(list);
+      copyText(parentSummaryMultiText(filled, matchState.st), list.length + '명 통합 요약을 복사했습니다. 학부모님께 그대로 붙여넣어 보내세요.');
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  /* 추천 목록에서 체크한 선생님 → 같은 통합 요약 복사 */
+  async function copyRecSummary(btn) {
+    const rec = (matchState.rec || {}).candidates || [];
+    const list = Array.from(document.querySelectorAll('input[name="adm-rec"]:checked'))
+      .map((x) => rec.filter((c) => String(c.teacher_no) === String(x.value))[0]).filter(Boolean);
+    if (!list.length) { toastAdmin('통합 요약으로 복사할 선생님을 먼저 체크해 주세요.'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      const filled = await withTeacherExtra(list);
+      copyText(parentSummaryMultiText(filled, matchState.st), list.length + '명 통합 요약을 복사했습니다. 학부모님께 그대로 붙여넣어 보내세요.');
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  /* 후보 제외 — t_match_candidate 행을 지운다(관리자 RLS DELETE).
+     매칭 확정·일정·정산이 걸린 후보는 지우지 않고 안내만 한다. */
+  async function dropCandidate(id, btn) {
+    const c = candById(id);
+    if (!c) return;
+    if (c.selected || c.deposit_status === '입금확인') {
+      toastAdmin('매칭이 확정된 후보는 제외할 수 없습니다. 진행 단계를 먼저 확인해 주세요.');
+      return;
+    }
+    if (c.report_at || c.settled_at) {
+      toastAdmin('일정·정산이 입력된 후보는 제외할 수 없습니다.');
+      return;
+    }
+    const who = c.name || c.masked || '이 선생님';
+    if (!window.confirm(who + ' 선생님을 후보에서 제외할까요?\n후보 목록에서 빠지고, 이미 보낸 응답 링크도 바로 만료됩니다.' +
+      (c.response ? '\n응답 기록(' + c.response + ')도 함께 지워집니다.' : ''))) return;
+    if (btn) btn.disabled = true;
+    try {
+      await apiDelete('ln_match_candidates', 'id=eq.' + Number(c.id));
+      toastAdmin(who + ' 선생님을 후보에서 제외했습니다.');
+      await loadMatch(matchState.lesson);
+    } catch (err) {
+      toastAdmin(err.message || '후보에서 제외하지 못했습니다.');
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  function prevStageOf(stage) {
+    const i = STAGES.indexOf(stageKey(stage || '신규문의'));
+    return i > 0 ? STAGES[i - 1] : '';
+  }
+
+  /* 이전 단계로 되돌리기 — 링크 생성으로 ‘응답대기’까지 넘어간 걸 되돌린다 */
+  async function stageBack(btn) {
+    const st = matchState.st || {};
+    const cur = (st.lesson || {}).stage || '신규문의';
+    const prev = prevStageOf(cur);
+    if (!prev) { toastAdmin('이미 첫 단계(신규문의)입니다.'); return; }
+    const fixed = ((st.candidates || []).filter((c) => c.selected || c.deposit_status === '입금확인' || c.report_at || c.settled_at)[0]);
+    if (['방문상담 예정', '첫수업/정산대기', '완료'].indexOf(stageKey(cur)) >= 0 || fixed) {
+      toastAdmin('매칭이 확정되었거나 일정·정산이 진행된 건은 단계를 되돌릴 수 없습니다. 먼저 후보·일정을 정리해 주세요.');
+      return;
+    }
+    if (!window.confirm('진행 단계를 ‘' + stageText(cur) + '’에서 ‘' + stageText(prev) + '’(으)로 되돌릴까요?\n목록·상세의 진행 단계도 함께 바뀝니다.')) return;
+    if (btn) btn.disabled = true;
+    try {
+      await apiRpc('ln_admin_stage', { p_lesson_no: matchState.lesson, p_stage: prev });
+      toastAdmin('진행 단계를 ‘' + stageText(prev) + '’(으)로 되돌렸습니다.');
+      await loadMatch(matchState.lesson, true);
+      const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
+      if (lrow) { lrow.bd_stage = prev; applyLessonFilters(); }
+      syncStageSelect(prev);
+    } catch (err) {
+      toastAdmin(err.message || '단계를 되돌리지 못했습니다.');
+    } finally { if (btn) btn.disabled = false; }
   }
 
   async function openRecommend(btn) {
@@ -4320,6 +4706,7 @@ window.LNAdmin = (function () {
 
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.name === 'adm-pick') { paintPickCount(); return; }
     if (el.id === 'adm-save-id') {
       if (!el.checked) setSavedEmail('');
       else {
@@ -4736,6 +5123,22 @@ window.LNAdmin = (function () {
       case 'match-select':
         selectTeacher(el.dataset.id, el);
         break;
+      case 'match-stage-back': stageBack(el); break;
+      case 'match-cand-drop': dropCandidate(el.dataset.id, el); break;
+      case 'match-cand-detail': toggleDetail(el, 'cand'); break;
+      case 'match-rec-detail': toggleDetail(el, 'rec'); break;
+      case 'match-copy-pick': copyPickSummary(el); break;
+      case 'match-copy-rec': copyRecSummary(el); break;
+      case 'match-copy-msg': {
+        const ta = document.getElementById(el.dataset.target);
+        if (ta) copyText(ta.value, '문구를 복사했습니다. 카카오톡에 그대로 붙여넣어 보세요.');
+        break;
+      }
+      case 'match-sms-msg': {
+        const ta = document.getElementById(el.dataset.target);
+        if (ta) openSms(ta.dataset.phone, ta.value, '문자');
+        break;
+      }
       case 'cal-prev': calShift(-1); break;
       case 'cal-next': calShift(1); break;
       case 'cal-today': {
