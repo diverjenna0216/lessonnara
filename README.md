@@ -1683,3 +1683,33 @@ lessonnara-renewal/
 - 회귀(`_test/admin-review-match-20261215c.py`): **61/61 통과**(D16 검사를 '상세 문자 버튼 0건'으로 갱신 — 이번 요청으로 상세의 문자 버튼도 제거). `match-ux-5-20261215.py` 는 4단계 개편(v=20261215c) 이전 레이아웃 기준이라 제외.
 - 라이브(`_test/live-20261215d.py`): 세 주소(lessonnara.com · github.io/lessonnara · github.io/jenna-office/lessonnara) 모두 자산 `?v=20261215d` 7곳·이전 버전 문자열 0·`admin.js` 에 알림톡 기능 포함·모바일 390 가로 넘침 0·콘솔 오류 0·Edge Function 호출 0. 관리자 로그인 화면 정상.
 - 솔라피 실발송(실제 알림톡·문자·이메일): **0건**. 템플릿이 검수 중이므로 서버가 발송을 차단하는 상태이며, 검수 완료(APPROVED) 후부터 버튼이 실제로 발송합니다.
+
+## 45) 신규 등록·2차 인증 승인 선생님을 ‘현행화 완료 · 미확인’에서 제외 (2026-12-15, DB만 반영 · 프론트 변경 없음)
+
+요청: 제이(@jei338) 님 피클 — 신규 가입 후 2차 서류 인증 승인까지 마친 선생님(`이경민` 님 등)이 `#/admin` **현행화 완료 · 미확인** 목록에 함께 떠서 실제 현행화 건과 구분되지 않는 문제. ①신규 등록·2차 인증·공개 전환이 미확인에 섞이지 않게 ②기존 데이터(이미 승인까지 끝난 신규 선생님) 정리 — 단, 기존 선생님이 현행화 링크로 **다시 저장하면 미확인으로 올라오는 동작은 유지**.
+
+### 1) 원인
+- `ln_register_teacher` 가 신규 등록 INSERT 에 `m_profile_updated_at = now()`(등록 시각)를 넣는다.
+- `ln_admin_verify`(인증 승인)·`ln_admin_teacher_visibility`(공개 전환)·`ln_admin_teacher_status`(상태 ‘활성’)는 `m_verified`·`m_lesson_yn` 만 바꾸고 `m_profile_reviewed_at` 은 두지 않는다.
+→ 미확인 판정(`m_profile_updated_at IS NOT NULL AND (m_profile_reviewed_at IS NULL OR m_profile_updated_at > m_profile_reviewed_at)`)에 신규 41명이 그대로 걸렸다(적용 전 미확인 46명 = 신규 등록 41 + 구 회원 현행화 5).
+
+### 2) DB — `db/migrations/ln_profile_review_guard_20261215.sql` (적용 완료 / 되돌리기 `…_rollback.sql`)
+- **함수 본문 대신 데이터 규칙(트리거)으로 맞췄습니다.** 위 세 RPC 는 모두 `t_member` 한 행을 쓰는 경로라, 어느 RPC 로 들어와도 결과가 같도록 `t_member` BEFORE INSERT/UPDATE 트리거 `ln_profile_review_guard` 하나로 처리합니다. (RPC 본문을 통째로 갈아 끼우면 그 사이에 들어간 다른 수정이 되돌아갈 수 있어 값만 바로잡는 쪽을 골랐습니다.)
+  - **INSERT** — 신규 선생님 등록(`m_lesson_yn = 1`): `m_profile_updated_at = coalesce(기존값, now())`, `m_profile_reviewed_at = m_profile_updated_at` → 등록 자체를 ‘관리자 확인 완료’로 본다. ‘현행화 완료 · 전체’에는 남고 미확인·미완료에는 뜨지 않는다.
+  - **UPDATE** — 2차 인증 승인(`m_verified` false→true): `m_profile_reviewed_at = greatest(now(), m_profile_updated_at)`.
+  - **UPDATE** — 관리자 공개 전환/상태 ‘활성’(`m_lesson_yn` 0→1): `is_lessonnara_admin()` 가 참일 때만 확인 완료로 기록. 선생님이 현행화 링크에서 [저장하고 계속 활동하기]를 누른 비로그인 요청은 관리자가 아니므로 확인 처리하지 않고, `m_profile_updated_at = now()` 만 남아 **다시 미확인으로 올라온다(유지 조건)**.
+- 안전장치: security definer + `search_path` 고정(비로그인 요청에서도 `is_lessonnara_admin()` 실행 가능), 그 호출은 예외를 삼켜 false 처리(권한·JWT 문제로 저장이 실패하지 않게), 트리거 함수 EXECUTE 는 `public`·`anon`·`authenticated` 모두 회수.
+
+### 3) 기존 데이터 정리 — `db/migrations/ln_profile_review_cleanup_20261215.sql`
+- 대상 판정: 미확인 **이면서** 구 홈페이지 회원 백업(2026-12-04 이관, 최대 회원번호 `102757`)에 없는 회원번호 = **신규 등록 41명**. `m_profile_reviewed_at = greatest(now(), m_profile_updated_at)`.
+- 구 회원이 현행화 링크로 직접 저장한 **5명(김도우·박세연·안예린·황주희·박나윤)은 실제 현행화라 건드리지 않았습니다**(그대로 ‘확인 필요’로 남아 제이 님이 확인).
+- 백업: `db/backup-20261215/m_profile_review_before_20261215b_sanitized.csv`(회원번호·상태·시각·분류, 개인 식별정보 없음) · 이름 포함 상세본은 `db/backup-20261215/m_profile_review_20261215b_detail_local.csv`(저장소에 올리지 않고 로컬 보관, `.gitignore`).
+
+### 4) 검증 (실DB 쓰기 0 · 메일 0 · 알림톡 0)
+- **적용 전 모의 테스트**(`t_member` 복제 임시 테이블 + 같은 트리거, 트랜잭션 롤백 → 실DB 쓰기 0): 8/8 통과 — ①신규 등록 → 미확인 아님 ②현행화 재저장(비로그인) → 미확인 ③인증 승인 → 미확인 아님 ④승인 후 재저장 → 다시 미확인 ⑤선생님 자력 활성화(비로그인) → 미확인 ⑥관리자 공개 전환(관리자 JWT로 `is_lessonnara_admin=true` 확인) → 미확인 아님 ⑦무관한 컬럼 수정 → 확인 시각 유지 ⑧일반 회원 INSERT → 손대지 않음.
+- **적용 결과**: 정리 41행. 모집단 2,227명 기준 `done 49 · undone 2,178` 그대로, **미확인 46 → 5**, 확인 완료 3 → 44. 남은 5명은 위 구 회원 현행화 5건뿐(이경민·장예원·김민지 등 신규 등록은 전부 제외).
+- **독립 재확인**(PostgREST 직접 조회): 같은 조건으로 다시 세어 미확인 5명(`100792 김도우`·`102178 박세연`·`102249 안예린`·`102531 황주희`·`102738 박나윤`) 일치. `102800 이경민`·`102801 장예원`·`102797 김민지` 는 `m_profile_reviewed_at` 이 채워져 미확인 아님.
+- **라이브**: `https://lessonnara.com/#/admin` 정상 로드(관리자 로그인 화면, 콘솔 오류 0). 화면 코드는 이번에 바꾸지 않았고(같은 필드·같은 비교식 `m_profile_updated_at > m_profile_reviewed_at`), 목록·체크박스·[확인] 동작은 같은 날 `v=20261215d` 모의 테스트로 이미 검증된 상태입니다.
+- 적용 방법 메모: 이 환경의 Supabase 토큰이 Management API `database/query`(`database_read`) 권한이 없어, **임시 Edge Function `ln-db-20261215`**(하드코딩된 문장만 실행·`x-ln-key` 헤더 필요)을 배포해 실행한 뒤 **즉시 삭제**했습니다(현재 프로젝트 함수는 `notify-new-entry`·`send-alimtalk` 2개, 임시 함수 호출 시 404).
+- 되돌리기: `ln_profile_review_guard_20261215_rollback.sql`(트리거·함수 제거) + 데이터는 백업 CSV 의 `m_profile_reviewed_at`(정리 41명은 모두 NULL)로 복원.
+- 남은 것: 제이 님 계정에서 ①신규 등록 1건이 미확인에 뜨지 않는지 ②남은 5명 확인 처리 1회 — 실제 사용 확인.

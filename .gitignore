@@ -9,3 +9,6 @@ preview-*.png
 # 검증 스크린샷·임시 스크립트 (배포 대상 아님)
 previews/
 supabase/
+
+# 개인정보(이름) 포함 백업 — 저장소에 올리지 않고 로컬 보관
+db/backup-20261215/*_detail_local.csv
