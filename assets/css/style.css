@@ -1114,6 +1114,9 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
   .adm-row-sales .adm-rowselcell .btn{width:100%}
 }
 .adm-row-lesson{grid-template-columns:1fr .92fr 1.02fr 1.05fr .68fr .78fr .92fr 1.28fr}
+/* 현행화 미확인일 때만 맨 앞 체크박스 칸이 생긴다 — 칸 수가 달라져도 무너지지 않게 minmax */
+.adm-row-teacher.has-prof-pick{grid-template-columns:26px 1fr .92fr 1.4fr 1.25fr 1fr .78fr .78fr}
+
 .adm-row-lesson .adm-rowselcell{justify-content:flex-end;gap:6px;align-items:center}
 .adm-row-lesson .adm-inline-status{flex:1 1 auto;width:auto;min-width:0}
 /* 목록 행에서 바로 지우는 [삭제] 버튼 (2026-12-14) — 상세에 들어가지 않고 확인 후 삭제 */
@@ -1158,6 +1161,13 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-activebar{display:none;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:9px 13px;border:1px solid var(--violet-200,#e4ded4);border-radius:12px;background:var(--violet-50);font-size:12.5px}
 .adm-activebar:not([hidden]){display:flex}
 .adm-activebar-chip{font-weight:800;color:var(--violet-700)}
+/* 현행화 미확인 목록 — 체크박스 선택·[선택한 항목 확인 완료] (2026-12-15) */
+.adm-activebar .adm-pick-all{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.adm-activebar .adm-pick-all input{width:15px;height:15px;accent-color:var(--violet-600,#6d5bd0);cursor:pointer}
+.adm-row-teacher .adm-row-pick{display:inline-flex;align-items:center;justify-content:flex-start;min-width:22px;cursor:pointer}
+.adm-row-teacher .adm-row-pick input{width:16px;height:16px;accent-color:var(--violet-600,#6d5bd0);cursor:pointer}
+.adm-row-teacher .adm-prof-ok{white-space:nowrap}
+.adm-row-teacher-head-pick{min-width:22px}
 .adm-saveid{margin-top:9px}
 .adm-saveid span{font-size:12.5px;color:var(--ink-2)}
 .adm-cell2{display:flex;flex-direction:column;gap:1px;min-width:0}

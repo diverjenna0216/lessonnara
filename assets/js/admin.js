@@ -1807,13 +1807,15 @@ window.LNAdmin = (function () {
         const queued = verifyQueueRow(r);
         const prof = hasProfileUpdate(r) ? profShort(r.m_profile_updated_at) : '';
         const legacyDoc = hasLegacyDoc(r);
-        return '<div class="adm-row adm-row-teacher" data-prof="' + (prof ? '1' : '0') + '" data-legacy-doc="' + (legacyDoc ? '1' : '0') + '" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
+        const unreviewed = isProfileUnreviewed(r);
+        return '<div class="adm-row adm-row-teacher' + (unreviewed ? ' has-prof-pick' : '') + '" data-prof="' + (prof ? '1' : '0') + '" data-legacy-doc="' + (legacyDoc ? '1' : '0') + '" data-admin-action="teacher-open" data-id="' + r.m_user_no + '">' +
+          (unreviewed ? '<label class="adm-row-pick" title="확인 완료로 표시할 선생님 선택" onclick="event.stopPropagation()"><input type="checkbox" class="adm-prof-check" data-prof-check="' + esc(r.m_user_no) + '"' + (profIsChecked(r.m_user_no) ? ' checked' : '') + ' /></label>' : '') +
           '<span class="adm-name"><button class="adm-name-btn" type="button" data-admin-action="teacher-open" data-id="' + r.m_user_no + '" aria-label="' + esc(dash(r.m_name)) + ' 선생님 상세 열기">' + esc(dash(r.m_name)) + '</button>' +
             (isNewTeacher(r) ? ' <span class="adm-st adm-new">NEW</span>' : '') +
             (r.m_verified ? ' <span class="adm-st adm-done">✓ 인증</span>' : '') +
             (prof ? ' <span class="adm-st adm-prof" title="프로필 현행화 ' + esc(profDay(r.m_profile_updated_at)) + '">현행화 ' + esc(prof) + '</span>' : '') +
             (isProfileUnreviewed(r) ? ' <span class="adm-st adm-wait" title="관리자가 아직 확인하지 않은 현행화입니다">확인 필요</span>' : '') +
-            (!isProfileUnreviewed(r) && hasProfileReviewed(r) ? ' <span class="adm-st adm-done" title="현행화 확인 완료 ' + esc(kstDateTime(r.m_profile_reviewed_at)) + '">✓ 확인</span>' : '') +
+            (!unreviewed && hasProfileReviewed(r) ? ' <span class="adm-st adm-done" title="현행화 확인 완료 ' + esc(kstDateTime(r.m_profile_reviewed_at)) + '">✓ 확인</span>' : '') +
             (queued ? ' <span class="adm-st adm-ing">서류 검토</span>' : '') +
             (r.m_referrer_name ? ' <span class="adm-st adm-ref" title="추천인: ' + esc(r.m_referrer_name + (r.m_referrer_major ? ' · ' + r.m_referrer_major : '')) + '">추천인</span>' : '') +
             (isInactive(r) ? ' <span class="adm-st adm-hold">비활성</span>' : '') +
@@ -1825,6 +1827,9 @@ window.LNAdmin = (function () {
           cell2(majorMain, majorSub, majorMain + (majorSub ? ' · ' + majorSub : '')) +
           cell2(dateOf(r.m_access_date), '최근 ' + dateOf(r.m_visit_date), '가입일 ' + dateOf(r.m_access_date) + ' · 최근 접속일 ' + dateOf(r.m_visit_date)) +
           '<span class="adm-rowselcell adm-doccell">' +
+            (unreviewed
+              ? '<button class="btn btn-soft btn-sm adm-prof-ok" type="button" data-admin-action="prof-review" data-id="' + esc(r.m_user_no) + '" title="상세를 열지 않고 바로 현행화 확인 완료로 표시">확인</button>'
+              : '') +
             (legacyDoc
               ? '<button class="adm-st adm-legacy-doc" type="button" data-admin-action="teacher-doc-open" data-focus="legacy" data-id="' + r.m_user_no + '" title="구 홈페이지 학력·경력 서류 있음 · 눌러서 상세에서 확인" aria-label="' + esc(dash(r.m_name)) + ' 선생님 구 홈페이지 학력·경력 서류 열기">구서류</button>'
               : '') +
@@ -1839,9 +1844,33 @@ window.LNAdmin = (function () {
     paintTeacherActiveBar();
     paintVerifyQueue();
     paintVerifyReq();
+    syncProfChecks();
   }
 
   /* 필터 안내 — ‘검토 대기’·‘현행화’만 보고 있을 때 한 줄로 알리고 바로 빠져나오게 한다. */
+  const profCheckedIds = new Set();
+  function profIsChecked(no) { return profCheckedIds.has(Number(no)); }
+  function profChecked() {
+    const ids = Array.from(profCheckedIds).filter((n) => n > 0);
+    const rows = (state.teacher.all || []).filter(teacherMatches).filter(isProfileUnreviewed);
+    return { ids: ids, all: rows.length > 0 && ids.length >= rows.length };
+  }
+  function profCheckToggle(no, on) {
+    const n = Number(no);
+    if (on) profCheckedIds.add(n); else profCheckedIds.delete(n);
+    paintTeacherActiveBar();
+  }
+  /* 목록이 새로 그려진 뒤에도 체크를 유지하고, 남은 미확인에 없는 번호는 정리한다 */
+  function syncProfChecks() {
+    const alive = new Set(((state.teacher.all || [])).filter(isProfileUnreviewed).map((r) => Number(r.m_user_no)));
+    Array.from(profCheckedIds).forEach((n) => { if (!alive.has(n)) profCheckedIds.delete(n); });
+    document.querySelectorAll('.adm-prof-check').forEach((el) => {
+      el.checked = profCheckedIds.has(Number(el.dataset.profCheck));
+    });
+    const all = document.getElementById('adm-prof-pick-all');
+    if (all) all.checked = profChecked().all;
+  }
+
   function paintTeacherActiveBar() {
     const box = document.getElementById('adm-teacher-activebar');
     if (!box) return;
@@ -1857,9 +1886,14 @@ window.LNAdmin = (function () {
         '<span class="adm-dim">프로필을 아직 현행화하지 않은 선생님 ' + num(s.total) + '명 · 최근 접속 순</span>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearprof">현행화 필터 해제</button>';
     } else if (s.prof === 'unreviewed') {
+      const checked = profChecked();
       html += '<span class="adm-activebar-chip">현행화 완료 · 미확인</span>' +
         '<span class="adm-dim">관리자가 아직 확인하지 않은 현행화 ' + num(s.total) + '명 · 현행화 최신순</span>' +
-        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="prof-review-all">현재 목록 모두 확인 완료</button>' +
+        '<label class="adm-pick-all" title="지금 목록의 미확인 선생님을 모두 선택"><input type="checkbox" id="adm-prof-pick-all"' +
+          (checked.all ? ' checked' : '') + ' /> 전체 선택</label>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="prof-review-checked"' + (checked.ids.length ? '' : ' disabled') +
+          '>선택한 항목 확인 완료' + (checked.ids.length ? ' (' + num(checked.ids.length) + ')' : '') + '</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="prof-review-all">현재 목록 모두 확인 완료</button>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearprof">현행화 필터 해제</button>';
     } else if (s.prof) {
       html += '<span class="adm-activebar-chip">' + (s.prof === 'done_unverified' ? '현행화 완료 · 미인증' : '현행화 완료 (전체)') + ' 최신순</span>' +
@@ -2213,7 +2247,7 @@ window.LNAdmin = (function () {
         : '') +
       profileReviewHtml(r) +
       '<div class="adm-manage-row">' +
-        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 복사하거나 <b>[문자 보내기]</b>로 바로 보내세요. (자동 발송 없음)</p>' +
+        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 <b>복사해</b> 카카오톡으로 보내 주세요. (자동 발송 없음)</p>' +
         '<p class="adm-dim">2026-12-09부터 링크를 열면 <b>성함 + 출생연도</b> 본인확인을 먼저 합니다. 5회 오입력 시 30분 잠금.</p>' +
         gateNote +
         '</div>' +
@@ -2222,25 +2256,16 @@ window.LNAdmin = (function () {
         '</select>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="teacher-status-set" data-id="' + esc(r.m_user_no) + '">상태 저장</button>' +
         '<button class="btn ' + (r.m_verified ? 'btn-ghost' : 'btn-soft') + ' btn-sm" type="button" data-admin-action="teacher-verify-copy" data-id="' + esc(r.m_user_no) + '"' + (r.m_verified ? ' title="이미 인증된 선생님입니다"' : '') + '>인증 요청 카톡 복사</button>' +
-        (prof && prof.token
-          ? smsButton(prof.phone || phone, verifyRequestText(prof), '인증 요청 문자', 'btn-soft')
-          : '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-verify-sms" data-id="' + esc(r.m_user_no) + '">인증 요청 문자</button>') +
       '</div>' +
       '<div class="adm-pf-block">' +
         '<b>현행화 문구 2종</b>' +
         '<div class="adm-pf-line">' +
           '<span class="adm-pf-label">기본 안내형</span>' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-copy" data-kind="basic" data-id="' + esc(r.m_user_no) + '">문구 복사</button>' +
-          (prof && prof.token
-            ? smsButton(prof.phone || phone, profileUpdateText(prof, 'basic'), '문자 보내기')
-            : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-profile-sms" data-kind="basic" data-id="' + esc(r.m_user_no) + '">문자 보내기</button>') +
         '</div>' +
         '<div class="adm-pf-line">' +
           '<span class="adm-pf-label">12월 개편·인증 혜택 강조형</span>' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-copy" data-kind="dec" data-id="' + esc(r.m_user_no) + '">문구 복사</button>' +
-          (prof && prof.token
-            ? smsButton(prof.phone || phone, profileUpdateText(prof, 'dec'), '문자 보내기')
-            : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-profile-sms" data-kind="dec" data-id="' + esc(r.m_user_no) + '">문자 보내기</button>') +
         '</div>' +
       '</div>' +
       '<dl class="adm-fields">' +
@@ -2376,7 +2401,34 @@ window.LNAdmin = (function () {
     if (!rows.length) { toastAdmin('확인할 현행화가 없습니다.'); return; }
     if (!window.confirm('지금 목록의 현행화 완료(미확인) ' + rows.length + '명을 모두 ‘확인 완료’로 표시할까요?\n\n· 확인 시각이 기록되고 미확인 목록에서 빠집니다.\n· 선생님이 현행화 링크에서 다시 저장하면 자동으로 다시 미확인에 올라옵니다.')) return;
     await markProfileReviewed(rows.map((x) => Number(x.m_user_no)), btn);
+    profCheckedIds.clear();
   }
+
+  /* [선택한 항목 확인 완료] — 체크한 선생님만 (2026-12-15 제이 요청) */
+  async function reviewCheckedUnreviewed(btn) {
+    const checked = profChecked();
+    if (!checked.ids.length) { toastAdmin('먼저 선생님을 체크해 주세요.'); return; }
+    const rows = (state.teacher.all || []).filter((r) => checked.ids.indexOf(Number(r.m_user_no)) >= 0);
+    if (!window.confirm('체크한 ' + rows.length + '명을 ‘확인 완료’로 표시할까요?\n\n· 확인 시각이 기록되고 미확인 목록에서 빠집니다.\n· 선생님이 현행화 링크에서 다시 저장하면 자동으로 다시 미확인에 올라옵니다.')) return;
+    await markProfileReviewed(checked.ids, btn);
+    profCheckedIds.clear();
+  }
+
+  /* 체크박스·전체 선택 — 행 클릭(상세 열기)으로 이벤트가 넘어가지 않게 change 에서 따로 처리 */
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el && el.id === 'adm-prof-pick-all') {
+      const on = el.checked === true;
+      (state.teacher.all || []).filter(teacherMatches).filter(isProfileUnreviewed)
+        .forEach((r) => { if (on) profCheckedIds.add(Number(r.m_user_no)); else profCheckedIds.delete(Number(r.m_user_no)); });
+      document.querySelectorAll('.adm-prof-check').forEach((c) => { c.checked = on; });
+      paintTeacherActiveBar();
+      return;
+    }
+    if (el && el.classList && el.classList.contains('adm-prof-check')) {
+      profCheckToggle(el.dataset.profCheck, el.checked === true);
+    }
+  });
 
   async function openTeacher(id, opt) {
     const box = document.getElementById('adm-teacher-detail');
@@ -3044,14 +3096,8 @@ window.LNAdmin = (function () {
     if (!d) return '';
     return 'sms:' + d + '?&body=' + encodeURIComponent(String(body || ''));
   }
-  function smsButton(phone, body, label, cls) {
-    const href = smsHref(phone, body);
-    const klass = 'btn ' + (cls || 'btn-ghost') + ' btn-sm adm-sms';
-    if (!href) {
-      return '<button class="' + klass + '" type="button" disabled title="수신자 전화번호가 없습니다">' + (label || '문자 보내기') + '</button>';
-    }
-    return '<a class="' + klass + '" href="' + esc(href) + '">' + (label || '문자 보내기') + '</a>';
-  }
+  /* 문자(sms:) 보내기는 미인증 선생님 목록의 [문자] 한 곳에서만 쓴다.
+     선생님 상세의 [인증 요청 문자]·[문자 보내기] 버튼은 2026-12-15 제이 요청으로 제거. */
   /* 토큰처럼 먼저 읽어와야 본문이 완성되는 문구용 — 클릭 핸들러에서 호출한다 */
   function openSms(phone, body, label) {
     const href = smsHref(phone, body);
@@ -3126,6 +3172,93 @@ window.LNAdmin = (function () {
     lines.push('아래 링크에서 레슨 내용 확인 후 가능/불가능과 기타 요구사항을 바로 입력해 주세요.');
     lines.push(linkFor('respond', c.token));
     return lines.join('\n');
+  }
+
+  /* ---------- 카카오 알림톡 발송 (2026-12-15 · 솔라피 연동) --------------
+     실제 발송은 서버(Supabase Edge Function send-alimtalk)가 합니다.
+     - 이 파일에는 API Key/Secret 이 없습니다(모두 Supabase Secret 에 있다).
+     - 누르면 ①서버 미리보기(dryRun) → ②확인창(선생님 이름·연락처 끝자리·레슨번호·보낼 내용)
+       → ③발송 순서로 진행합니다.
+     - 템플릿이 아직 검수 중(INSPECTING)이면 서버가 발송을 거부하므로, 미리보기에서
+       그 사실을 먼저 알려 주고 실제 발송 호출은 하지 않습니다. */
+  const ALIMTALK_FN = API.BASE + '/functions/v1/send-alimtalk';
+  function phoneTail(phone) {
+    const d = String(phone == null ? '' : phone).replace(/[^0-9]/g, '');
+    if (!d) return '번호 없음';
+    return (d.length >= 10 ? d.slice(0, 3) : d) + '-****-' + d.slice(-4);
+  }
+  async function callAlimtalk(payload) {
+    const token = (session && session.access_token) || '';
+    const res = await fetch(ALIMTALK_FN, {
+      method: 'POST',
+      headers: {
+        apikey: API.KEY,
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    return { status: res.status, ok: res.ok, data: data };
+  }
+  function alimtalkError(p) {
+    const d = p && p.data;
+    if (d && (d.error || d.message)) return String(d.error || d.message);
+    if (p && p.status === 404) return '알림톡 서버(함수)가 아직 배포되지 않았습니다. 관리자에게 알려 주세요.';
+    return '알림톡 서버 응답을 읽지 못했습니다. (HTTP ' + ((p && p.status) || 0) + ')';
+  }
+  async function sendAlimtalk(id, btn) {
+    const c = candById(id);
+    if (!c || !matchState.st) return;
+    if (c.registered === false) {
+      toastAdmin('레슨나라에 등록된 선생님 후보에게만 알림톡을 보낼 수 있습니다.');
+      return;
+    }
+    const lessonNo = Number(matchState.lesson);
+    if (btn) btn.disabled = true;
+    try {
+      /* ① 미리보기 */
+      const p = await callAlimtalk({ lesson_no: lessonNo, candidate_id: Number(id), dryRun: true });
+      if (p.status === 401) { sessionExpired(); return; }
+      if (!p.ok || !p.data || p.data.ok !== true) { toastAdmin(alimtalkError(p)); return; }
+      const d = p.data;
+      const who = (c.name || c.masked || '선생님') + ' 선생님 · ' + phoneTail(c.phone || c.apply_phone);
+      const msg = [
+        '[알림톡 발송]',
+        '받는 분: ' + who,
+        '레슨: #' + (lessonNo || '-'),
+        '',
+        '── 보낼 내용 ──',
+        String(d.preview || ''),
+        '',
+        d.willBlock
+          ? '※ 템플릿이 ' + (d.templateStatusText || '검수 중') + ' 상태입니다. 지금은 실제 발송을 하지 않습니다.'
+          : '위 내용으로 선생님께 알림톡을 보낼까요?',
+      ].join('\n');
+      if (!window.confirm(msg)) return;
+      if (d.willBlock) {
+        toastAdmin('템플릿이 아직 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 발송하지 않았습니다. 검수 완료 후 보낼 수 있습니다.');
+        return;
+      }
+      /* ② 실제 발송 */
+      const r = await callAlimtalk({ lesson_no: lessonNo, candidate_id: Number(id) });
+      if (r.status === 401) { sessionExpired(); return; }
+      if (r.ok && r.data && r.data.ok === true) {
+        toastAdmin('알림톡을 보냈습니다 — ' + (r.data.teacher || c.name || '선생님') + ' 선생님(' + (r.data.toMasked || phoneTail(c.phone)) + ') · 레슨 #' + lessonNo);
+        return;
+      }
+      if (r.status === 409) {
+        toastAdmin('발송되지 않았습니다 — ' + alimtalkError(r));
+        return;
+      }
+      toastAdmin('알림톡 발송 실패 — ' + alimtalkError(r));
+    } catch (err) {
+      toastAdmin('알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || ''));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   /* ---------- 프로필 현행화 안내 문구 (2026-12-06 제이 님 요청 · 2종) ----------
@@ -3769,6 +3902,7 @@ window.LNAdmin = (function () {
       '</div>' +
       '<div class="adm-cand-actions">' +
         (unreg ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(c.id) + '">섭외 문구 복사</button>') +
+        (unreg ? '' : '<button class="btn btn-soft btn-sm adm-alimtalk" type="button" data-admin-action="match-alimtalk" data-id="' + esc(c.id) + '" title="카카오 알림톡으로 매칭 안내를 보냅니다 (누르면 보낼 내용을 먼저 보여 줍니다)">알림톡 발송</button>') +
         '<details class="adm-cand-more"><summary>더 보기</summary><div class="adm-cand-morein">' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-cand-detail" data-id="' + esc(c.id) + '">상세 보기</button>' +
           (unreg ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-link" data-id="' + esc(c.id) + '">링크만 복사</button>') +
@@ -3788,7 +3922,7 @@ window.LNAdmin = (function () {
       ? cands.map(candRowHtml).join('')
       : '<div class="adm-empty">아직 후보가 없습니다. [조건 맞는 선생님 추천]이나 [선생님 직접 검색 추가]로 후보를 고르면 응답 링크(카톡 문구)가 만들어집니다.</div>';
     return stepSectionHtml(1, cur,
-      '추천으로 후보를 고르거나 이름·연락처로 선생님을 직접 찾아 추가합니다. 후보마다 <b>[섭외 문구 복사]</b>로 카톡 초대 문구를 보내세요.',
+      '추천으로 후보를 고르거나 이름·연락처로 선생님을 직접 찾아 추가합니다. 후보마다 <b>[섭외 문구 복사]</b>로 카톡 초대 문구를, <b>[알림톡 발송]</b>으로 카카오 알림톡을 보냅니다(보내기 전 내용을 먼저 확인).',
       '<div class="adm-mstep-acts">' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-search-toggle">선생님 직접 검색 추가</button>' +
@@ -4612,17 +4746,7 @@ window.LNAdmin = (function () {
     } finally { if (btn) btn.disabled = false; }
   }
 
-  /* [문자 보내기] — 토큰을 먼저 받아 본문을 채운 뒤 문자앱을 연다 */
-  async function smsProfileMessage(teacherNo, kind, btn) {
-    if (btn) btn.disabled = true;
-    try {
-      const t = await ensureProfileToken(teacherNo);
-      if (!t) throw new Error('현행화 링크를 만들지 못했습니다.');
-      openSms(t.phone, profileUpdateText(t, kind), '선생님');
-    } catch (err) {
-      toastAdmin(err.message || '문자를 열지 못했습니다.');
-    } finally { if (btn) btn.disabled = false; }
-  }
+  /* [문자 보내기] — 선생님 상세에서는 제거(2026-12-15). 현행화·인증 요청은 카톡 문구 복사만 쓴다. */
 
   async function copyVerifyRequest(teacherNo, btn) {
     if (btn) btn.disabled = true;
@@ -4635,6 +4759,7 @@ window.LNAdmin = (function () {
     } finally { if (btn) btn.disabled = false; }
   }
 
+/** 인증 요청 문자(sms:)는 미인증 선생님 목록에서만 쓴다 — 선생님 상세의 문자 버튼은 제거(2026-12-15 제이 요청). */
   async function smsVerifyRequest(teacherNo, btn) {
     if (btn) btn.disabled = true;
     try {
@@ -5090,7 +5215,7 @@ window.LNAdmin = (function () {
     else if (el.id === 'adm-member-q') { e.preventDefault(); state.member.q = el.value; state.member.page = 1; switchTab('members'); }
   });
 
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
     const el = e.target.closest('[data-admin-action]');
     if (!el) return;
     const action = el.dataset.adminAction;
@@ -5229,9 +5354,14 @@ window.LNAdmin = (function () {
         break;
       }
       case 'verify-approve': approveVerifyDoc(el.dataset.id, el); break;
-      /* 현행화 확인 완료 (2026-12-15) — 단건 / 현재 목록 일괄 */
-      case 'prof-review': markProfileReviewed([el.dataset.id], el); break;
+      /* 현행화 확인 완료 (2026-12-15) — 행 끝 단건 / 현재 목록 일괄 / 체크 선택 일괄 */
+      case 'prof-review': {
+        e.stopPropagation();
+        await markProfileReviewed([el.dataset.id], el);
+        break;
+      }
       case 'prof-review-all': reviewAllUnreviewed(el); break;
+      case 'prof-review-checked': reviewCheckedUnreviewed(el); break;
       /* ── 월 매출 ── */
       case 'sales-prev': {
         const s = salesIfNeeded();
@@ -5357,6 +5487,7 @@ window.LNAdmin = (function () {
         if (c && matchState.st) copyText(kakaoMatchText(c, matchState.st), '안내 문구+링크를 복사했습니다. 카카오톡에 그대로 붙여넣으세요.');
         break;
       }
+      case 'match-alimtalk': sendAlimtalk(el.dataset.id, el); break;
       case 'match-copy-summary': {
         const c = candById(el.dataset.id);
         if (c && matchState.st) copyText(parentSummaryText(c, matchState.st), '학부모 전달용 프로필 요약을 복사했습니다.');
@@ -5453,9 +5584,6 @@ window.LNAdmin = (function () {
         break;
       case 'teacher-profile-copy':
         copyProfileMessage(el.dataset.id, el.dataset.kind || 'basic', el);
-        break;
-      case 'teacher-profile-sms':
-        smsProfileMessage(el.dataset.id, el.dataset.kind || 'basic', el);
         break;
       case 'teacher-profile-unlock':
         unlockProfileGate(el.dataset.id, el);
