@@ -1622,3 +1622,35 @@ lessonnara-renewal/
 - 로컬 모의(`_test/match-ux-5-20261215.py`, 모의 관리자 세션 + 모의 `#/respond`, rest/auth 전면 가로채기): **108/108 통과**. 통합 요약 머리말·번호·맺음말·성함/연락처 0·구분자 겹침 0, 상세 펼치기/접기, 카톡 8줄·네이버지도 인코딩, 되돌리기(`p_stage=상담완료`)·후보 제외(`DELETE … id=eq.102`), 응답 화면 수준·목적·레슨비·시작예정·지도 링크·메모란, 진행 가능 시 `p_reason`, 3단계 이어짐·`p_note`, 확정 문구 2종 전문·호칭 편집 복사, 모바일 390 레이아웃·가로 넘침 0, 콘솔 오류 0·4xx/5xx 0·외부 요청 0·예상 밖 쓰기 0.
 - 공개 경로 스윕(`_test/_sweep-20261215b.py`): `#/home`·`#/lessons`·`#/teachers`·`#/fees`·`#/notices`·`#/areas`·`#/process`·`#/guide/teacher`·`#/request`·`#/respond` 콘솔 오류 0.
 - 스크린샷(PNG): `previews/2026-12-15-match-ux/` — `pc-01-candidates`, `pc-02-picked`, `pc-03-summary-copied`, `pc-04-detail-open`, `pc-05-kakao-copied`, `pc-06-recommend-detail`, `pc-07-stage-back`, `pc-08-after-drop`, `pc-09-contact-texts`, `pc-10-contact-edited`, `respond-01-lesson-card`~`respond-05-saved`, `m-01-candidates-detail`, 실행 로그 `run.log`.
+
+## 43) 관리자 ‘현행화 확인 완료’ · 선생님 직접 검색 추가 · 매칭 4단계 · 매칭 문자 버튼 제거 (2026-12-15, v=20261215c)
+요청: 제이(@jei338) 님 피클 4건 — ①현행화한 선생님을 관리자가 확인하고 목록에서 정리 ②‘조건 맞는 추천’에 없는 선생님을 이름·연락처로 찾아 후보로 바로 추가 ③매칭 화면을 4단계(섭외→학부모 전달→최종 확정→수업·정산)로 단순화하고 세부 단계 조작은 접기로 ④매칭 영역의 `sms:` 문자 버튼은 완전 제거(카톡용 복사만).
+
+### 1) DB — `db/migrations/ln_profile_review_20261215.sql` (적용 완료 / 되돌리기 `…_rollback.sql`)
+- `t_member.m_profile_reviewed_at timestamptz` 컬럼 추가(관리자 확인 시각). 기존 48명의 `m_profile_updated_at` 등 다른 컬럼은 손대지 않음(적용 직후 `reviewed_rows=0`).
+- 미확인 판정: `m_profile_updated_at IS NOT NULL AND (m_profile_reviewed_at IS NULL OR m_profile_updated_at > m_profile_reviewed_at)` — 선생님이 현행화 링크에서 다시 저장하면 `m_profile_updated_at = now()` 가 갱신되어(`ln_profile_update`, 실DB 정의 확인) 자동으로 다시 미확인이 된다(트리거·추가 코드 없음).
+- `ln_admin_mark_profile_reviewed(p_member_ids int[])`: 단건·일괄 확인 완료. `ln_assert_admin()` + security definer + search_path 고정, 500명 상한, `greatest(now(), m_profile_updated_at)` 로 기록(시계 오차로 ‘확인했는데 미확인’ 남는 일 방지), 현행화 기록이 없는 행은 건드리지 않음.
+- `ln_admin_profile_review_stats()`: 대시보드 카드용 집계(모집단 = 활성 전체 + 비활성 중 과목·선생님 구분 있는 계정 → population/done/undone/unreviewed/reviewed). PostgREST 필터로는 컬럼 간 비교가 안 되어 RPC 로 센다.
+- 권한: 두 함수 모두 `anon` EXECUTE 없음(has_function_privilege 확인 — anon_mark=false·anon_add=false), `authenticated`+관리자만.
+- 백업: `db/backup-20261215/m_profile_review_before_20261215.csv`(적용 전 `m_profile_updated_at` 보유 48행의 회원번호·상태·시각, 개인 식별정보 없음 · 로컬 보관).
+
+### 2) DB — `db/migrations/ln_match_search_20261215.sql` (적용 완료 / 되돌리기 `…_rollback.sql`)
+- `ln_admin_search_teachers(p_q, p_lesson_no)`: 이름(ilike)·연락처(숫자만 추출 like — 하이픈 무관, 뒤 4자리도 매칭) 검색. 비활성·휴식·미확인 포함, 탈퇴·탈퇴요청 제외, 최대 20명, 이미 그 레슨의 후보면 `candidate_id` 를 함께 돌려준다. 관리자 전용(security definer + `ln_assert_admin`).
+- `ln_admin_add_candidate(p_lesson_no, p_teacher_no)`: `ln_match_candidates` 에 한 줄 추가(기본 토큰 자동 발급) — 기존 추천 후보와 완전히 같은 흐름([카톡 문구+링크]·[상세 보기]·[학부모 전달용 요약]·[매칭 확정]·일정·정산). 이미 후보면 새 줄을 만들지 않고 `already=true`. 진행 단계가 ‘신규문의’·‘상담완료’일 때만 ‘선생님 응답대기’로 올린다(`ln_admin_prepare_links` 와 동일). `ln_teacher_logs` 에 ‘관리자 직접 후보 추가’ 기록.
+- **데이터 변경 없음** — 함수 생성만(적용 직후 `ln_match_candidates` 행 수 변화 없음, 테스트 INSERT 0건).
+
+### 3) 화면 — `assets/js/admin.js` · `assets/css/style.css`
+- **확인 완료 처리**: 선생님 상세에 ‘현행화 확인 완료’ 행(`[현행화 확인 완료]` 버튼 + 상태 배지 ‘확인 필요/✓ 확인’ + 마지막 확인 시각). 목록 배지에도 ‘확인 필요’·‘✓ 확인’ 표시. `선생님 관리` 탭의 ‘현행화 완료 (미확인)’ 필터 안내바에 `[현재 목록 모두 확인 완료]` 버튼(confirm 에 건수 안내) — 현재 필터에 걸린 미확인 전체를 한 번에 RPC 로 넘긴다. 상세 필드에 ‘현행화 확인’ 줄 추가.
+- **상단 카드**: `[현행화 완료]` 카드는 이제 **미확인 현행화 인원만**(hint ‘확인 안 한 현행화 완료 (전체 완료 N명)’), 클릭 시 `현행화 여부 = 현행화 완료 (미확인)`(unreviewed) 필터로 이동.
+- **필터**: `현행화 여부` 옵션을 `전체 / 현행화 완료 (미확인) / 현행화 완료 (전체) / 현행화 완료 · 미인증 / 현행화 미완료` 5종으로. (기존 `done`='전체 완료'로 의미 유지, 미완료 옵션 유지)
+- **선생님 직접 검색**: 매칭 1단계 `[선생님 직접 검색 추가]` 토글 → 이름·연락처 검색칸(Enter 지원) → 결과 행에 상태 배지(활성/비활성/휴식/미확인)·✓인증·현행화·과목·지역·연락처 표시, `[후보 추가]`·`[상세 보기]`. 이미 후보는 ‘이미 후보’ 표시(버튼 없음). 추가 즉시 후보 목록에 등장하고 진행 단계가 필요하면 ‘선생님 응답대기’로 올라간다.
+- **매칭 4단계**: 상단에 단계 막표(①선생님 섭외 ②학부모 전달 ③최종 확정 ④수업·정산, 지금 단계 강조·완료 단계 ✓)와 단계 섹션 카드. ①추천+직접 검색+후보별 `[섭외 문구 복사]`(나머지는 `⋯ 더 보기` 안으로) ②`[학부모 통합 요약 복사]` 크게 하나 ③확정 후 `[선생님 안내 복사]`·`[학부모 안내 복사]` 2개 크게 + ‘보내기 전 문구 고치기’ 기본 접힘(복사만) ④핵심 금액·정산 계산기·`[입금 완료 처리]`. 7단계 진행 상태 셀렉트·`[이전 단계로 되돌리기]`·`[다음 단계]`·`[정산 완료 취소]`는 `[단계·기타 설정 펼치기]` details 안으로(기본 닫힘, DB 상태값은 그대로 유지).
+- **문자 버튼 제거**: 레슨 상세·매칭 영역의 모든 `sms:` 링크(섭외 문자·요약 문자·‘이 문구로 문자’ 등)와 `match-sms-msg` 핸들러를 완전히 제거(접지 않고 삭제). `선생님 관리` 상세의 프로필 현행화·인증 요청 `[문자 보내기]`는 매칭 영역이 아니라 그대로 유지.
+- 기존 `nextStepHtml`·`matchBlockHtml` 을 4단계 렌더러로 교체하고, 기존 액션(`match-copy-kakao`·`match-select`·`match-settle-done` 등)은 값·핸들러 그대로 재사용. `index.html` 자산 7곳 `?v=20261215c`.
+
+### 4) 검증 (실DB 쓰기 0 · 메일 0)
+- 로컬 모의(`_test/admin-review-match-20261215c.py`, Supabase 전면 가로채기): **61/61 통과** — 카드 숫자=미확인 인원, 클릭 필터 unreviewed·총건수 일치, 필터 옵션 5종, 행 배지(확인 필요/✓ 확인), 단건 확인(RPC 1회·버튼 비활성·카드 1 감소·목록 제외), 일괄 확인(confirm 건수·RPC에 남은 전원·미확인 0·카드 0), 재수정 후 자동 재등장, 직접 검색(이름·뒤 4자리·비활성 배지·과목·지역), 후보 추가(RPC·목록 등장·섭외 문구 복사·이미 후보), 4단계 막대·지금 단계 전이(1→2→4), `[단계·기타 설정 펼치기]` 기본 닫힘+셀렉트·이전/다음 단계 포함, 3단계 안내 복사 2종·문구 고치기 접힘·복사만, 4단계 `[입금 완료 처리]`·금액, 매칭 영역 `sms:` 0·문자 버튼 0·match-sms-msg 0, 선생님 관리 상세 문자 버튼 유지, 모바일 390 가로 넘침 0, 콘솔 오류 0·4xx/5xx 0·외부 요청 0·쓰기 0.
+- DB 적용 확인(SQL Editor): 컬럼 1·함수 4종 생성, `profile_done_rows=48`·`reviewed_rows=0`(기존 데이터 무변경), anon EXECUTE 전부 거부(401 permission denied).
+- 스크린샷(PNG): `previews/2026-12-15-review-done/` — `pc-01-dashboard-card`, `pc-02-unreviewed-list`, `pc-03-teacher-detail-review`, `pc-04-review-done-detail`, `pc-05-bulk-done`, `pc-06-reedit-returns`, `pc-10-lesson-match-step1`, `pc-11-teacher-search`, `pc-12-search-phone-inactive`, `pc-13-candidate-added`, `pc-14-confirmed-step3`, `pc-15-step4-settle`, `pc-16-teacher-detail-sms-kept`, `m-01-unreviewed-list`, `m-02-lesson-match`.
+- 되돌리기: 화면은 `assets/js/admin.js`·`assets/css/style.css`·`index.html` 을 직전 커밋(`9411b65`)으로, DB 는 `ln_profile_review_20261215_rollback.sql` + `ln_match_search_20261215_rollback.sql`(직접 추가한 후보 행은 화면 [후보 제외]로).
+- 남은 것: 실제 제이 님 계정에서 확인 완료 1건·직접 검색 1회 사용 확인(관리자 비밀번호 없이 모의 세션으로만 검증).

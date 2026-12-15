@@ -24,7 +24,7 @@ window.LNAdmin = (function () {
      (매칭 자동 전환의 ‘다음 단계’는 STAGES 순서만 쓰므로 취소가 끼어들지 않는다) */
   const CANCEL = '취소';
   const STATUS = STAGES.concat([CANCEL]);
-  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_school_grade,m_grade_base_year,m_photo_path,m_legacy_school_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo,m_extra_instruments';
+  const MEMBER_DETAIL_SELECT = 'm_user_no,m_user_id,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_school_grade,m_grade_base_year,m_photo_path,m_legacy_school_path,m_lesson_yn,m_teacher_type,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_verified,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_profile_reviewed_at,m_referrer_name,m_referrer_major,m_referrer_phone,m_verify_photo_path,m_admin_memo,m_extra_instruments';
   const STATUS_CLASS = {
     '신규문의': 'wait', '상담완료': 'ing', '선생님 응답대기': 'ing', '학부모 선택대기': 'ing',
     '방문상담 예정': 'hold', '첫수업/정산대기': 'done', '완료': 'done',
@@ -463,7 +463,7 @@ window.LNAdmin = (function () {
   }
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
-  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_referrer_name,m_referrer_major,m_verify_photo_path,m_legacy_school_path,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_extra_instruments';
+  const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_profile_reviewed_at,m_referrer_name,m_referrer_major,m_verify_photo_path,m_legacy_school_path,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_extra_instruments';
   const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note,bd_admin_memo';
 
   /* ---------- 레슨별 선생님 지원(댓글·홈페이지 직접 지원) 집계 ----------
@@ -641,6 +641,20 @@ window.LNAdmin = (function () {
      m_profile_updated_at: 선생님이 현행화 링크에서 저장했거나 관리자가 공개 전환한 시각.
      값이 있으면 ‘현행화 완료’, 그중 인증 배지가 없으면 ‘현행화 완료 · 미인증’. */
   function hasProfileUpdate(x) { return !!String((x && x.m_profile_updated_at) || '').trim(); }
+  /* ── 관리자 ‘현행화 확인 완료’ (2026-12-15 제이(@jei338) 요청) ──
+     m_profile_reviewed_at: 관리자가 [현행화 확인 완료]를 누른 시각(ln_admin_mark_profile_reviewed).
+     · 미확인 = 현행화는 했는데(updated 있음) 확인 시각이 없거나, 확인 뒤에 선생님이 다시 저장해
+                m_profile_updated_at 이 더 뒤인 경우 → 확인 버튼을 다시 눌러 정리한다. */
+  function hasProfileReviewed(x) { return !!String((x && x.m_profile_reviewed_at) || '').trim(); }
+  function profileReviewedTime(x) {
+    const d = profDate(x && x.m_profile_reviewed_at);
+    return d ? d.getTime() : 0;
+  }
+  function isProfileUnreviewed(x) {
+    if (!hasProfileUpdate(x)) return false;
+    if (!hasProfileReviewed(x)) return true;
+    return profileTime(x) > profileReviewedTime(x);
+  }
   /* timestamptz 문자열(예: 2026-12-10T09:20:00+00:00)을 Date로 — 오프셋이 '+00'·'+0000'·'Z' 어느 표기여도
      같은 순간으로 읽도록 직접 풀어 센다(브라우저마다 처리하는 표기가 달라 Date.parse만 믿지 않는다). */
   function profDate(v) {
@@ -693,6 +707,8 @@ window.LNAdmin = (function () {
     if (s.verified === 'n' && x.m_verified === true) return false;
     if (s.verified === 'queue' && !verifyQueueRow(x)) return false;
     if (s.prof === 'done' && !hasProfileUpdate(x)) return false;
+    /* 2026-12-15 — 현행화 완료 중 관리자가 아직 확인하지 않은(또는 확인 뒤 다시 고친) 선생님만 */
+    if (s.prof === 'unreviewed' && !isProfileUnreviewed(x)) return false;
     if (s.prof === 'done_unverified' && !(hasProfileUpdate(x) && x.m_verified !== true)) return false;
     /* 2026-12-13 제이(@jei338) 요청 — 아직 현행화하지 않은 선생님만 (m_profile_updated_at 이 빈값) */
     if (s.prof === 'undone' && hasProfileUpdate(x)) return false;
@@ -910,7 +926,7 @@ window.LNAdmin = (function () {
         summaryCard('레슨 신청', 'lesson', 't_bbs_type_formail 총 건수') +
         summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청', null, 'tab-pending') +
         summaryCard('서류 검토 대기', 'verify', '서류 확인 후 인증 승인', null, 'tab-verify-queue', '검토 대기만 보기 →') +
-        summaryCard('현행화 완료', 'profile', '프로필 현행화한 선생님', null, 'tab-profile-done', '완료 선생님 보기 →') +
+        summaryCard('현행화 완료', 'profile', '확인 안 한 현행화 완료', null, 'tab-profile-done', '미확인만 보기 →') +
         summaryCard('선생님', 'teacher', '공개 노출 선생님') +
         summaryCard('전체 회원', 'member', '가입 회원 전체') +
         summaryCard('오늘 방문자', 'visit', '누적 –명 · 어제 –명', 'adm-card-visit') +
@@ -955,14 +971,14 @@ window.LNAdmin = (function () {
     apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_verify_photo_path=not.is.null',
       'm_verified=not.is.true', 'm_status=not.in.' + enc('(탈퇴,탈퇴요청)')])
       .then((r) => setCount('verify', r.total)).catch(() => {});
-    /* 현행화 완료: 선생님 관리 탭 ‘현행화 여부 = 현행화 완료’ 필터와 완전히 같은 기준(2026-12-15)
-       목록은 ‘활성(m_lesson_yn=1) 전체 + 비활성(m_lesson_yn=0) 중 과목·선생님 구분이 있는 계정’을
-       불러온 뒤 m_profile_updated_at 이 빈값이 아닌 행만 남기므로, 카드도 같은 두 조건을 더해 센다. */
-    Promise.all([
-      apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.1', 'm_profile_updated_at=not.is.null']),
-      apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.0', 'm_subject_1=not.is.null',
-        'm_teacher_type=not.is.null', 'm_profile_updated_at=not.is.null']),
-    ]).then((rs) => setCount('profile', Number(rs[0].total || 0) + Number(rs[1].total || 0))).catch(() => {});
+    /* 현행화 완료 카드 = ‘현행화는 했는데 관리자가 아직 확인하지 않은’ 인원 (2026-12-15 제이 요청)
+       선생님 관리 탭 ‘현행화 완료 (미확인)’ 필터와 같은 기준을 RPC(ln_admin_profile_review_stats)가 센다.
+       (PostgREST 필터로는 m_profile_updated_at > m_profile_reviewed_at 같은 컬럼 간 비교를 할 수 없어 RPC 사용) */
+    apiRpc('ln_admin_profile_review_stats').then((r) => {
+      setCount('profile', Number((r && r.unreviewed) || 0));
+      const h = document.getElementById('adm-count-profile-hint');
+      if (h) h.textContent = '확인 안 한 현행화 완료' + (r && r.done != null ? ' (전체 완료 ' + num(r.done) + '명)' : '');
+    }).catch(() => { /* 카운트를 못 불러와도 다른 카드·목록은 그대로 동작 */ });
     paintVisitStats();
   }
   /* 오늘·누적·어제 방문자 — 공개 화면에는 표시하지 않고 관리자 화면에서만 보여 준다 */
@@ -1143,7 +1159,7 @@ window.LNAdmin = (function () {
         fcell('구·군', sigunguSelectHtml('adm-t-sigungu', 'teacher')) +
         fcell('동·지역명', '<input class="input adm-finput" id="adm-t-dong" type="search" value="' + esc(s.dong) + '" placeholder="예: 송도, 판교, 잠실" aria-label="동·지역명" />') +
         fcell('전공 인증', selectHtml('adm-t-verified', [['', '전체'], ['queue', '검토 대기'], ['y', '인증'], ['n', '미인증']], s.verified, 'adm-finput')) +
-        fcell('현행화 여부', selectHtml('adm-t-prof', [['', '전체'], ['done', '현행화 완료'], ['done_unverified', '현행화 완료 · 미인증'], ['undone', '현행화 미완료']], s.prof, 'adm-finput')) +
+        fcell('현행화 여부', selectHtml('adm-t-prof', [['', '전체'], ['unreviewed', '현행화 완료 (미확인)'], ['done', '현행화 완료 (전체)'], ['done_unverified', '현행화 완료 · 미인증'], ['undone', '현행화 미완료']], s.prof, 'adm-finput')) +
         fcell('경력', selectHtml('adm-t-career', [['', '전체'], ['3', '3년 이상'], ['5', '5년 이상']], s.career, 'adm-finput')) +
         fcell('학력·구분', selectHtml('adm-t-edu', [['', '전체'], ['college', '대졸 이상'], ['grad', '대학원']], s.edu, 'adm-finput')) +
         fcell('레슨 대상', selectHtml('adm-t-target', [['', '전체'], ['kid', '유아·초등'], ['teen', '중·고등'], ['adult', '성인·취미'], ['exam', '입시·전공']], s.target, 'adm-finput')) +
@@ -1381,13 +1397,6 @@ window.LNAdmin = (function () {
         '<button class="adm-close" type="button" data-admin-action="detail-close" data-tab="lessons" aria-label="상세 닫기">✕</button>' +
       '</div>' +
       (isSampleLesson(r) ? '<div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:#fdeaf5;color:#7d1250;font-size:12.5px;line-height:1.65">관리자 전용 표시 — 실제 학부모 신청이 아닌 <b>예시(샘플) 글</b>입니다. 공개 화면(#/lessons·홈·레슨 상세)에는 샘플 표시가 노출되지 않습니다.<br><span style="color:#a1166b">' + esc(String(r.bd_admin_memo || '')) + '</span></div>' : '') +
-      '<div class="adm-status-row">' +
-        '<label for="adm-status-select"><b>진행 상태</b></label>' +
-        '<select class="input adm-select" id="adm-status-select" data-admin-action="status-set" data-id="' + esc(r.bd_idx) + '">' +
-          statusListWith(statusOf(r)).map((st) => '<option value="' + esc(st) + '"' + (statusOf(r) === st ? ' selected' : '') + '>' + esc(stageText(st)) + '</option>').join('') +
-        '</select>' +
-        '<span class="adm-save-hint" id="adm-status-hint"></span>' +
-      '</div>' +
       '<div class="adm-manage-row">' +
         '<div><b>게시글 관리</b><p>글 수정으로 신청 내용을 고치고, 숨김 처리하면 공개 목록·홈·상세에서 바로 사라집니다. 삭제는 되돌릴 수 없습니다.</p></div>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="lesson-edit" data-id="' + esc(r.bd_idx) + '">글 수정</button>' +
@@ -1753,7 +1762,7 @@ window.LNAdmin = (function () {
     if (resetPage) s.page = 1;
     const rows = (s.all || []).filter(teacherMatches);
     /* 현행화 ‘완료’ 필터를 걸면 현행화 날짜 최신순 — ‘전체’·‘미완료’일 때는 기본 정렬(최근 접속 순) 유지 */
-    if (s.prof === 'done' || s.prof === 'done_unverified') {
+    if (s.prof === 'done' || s.prof === 'done_unverified' || s.prof === 'unreviewed') {
       rows.sort((a, b) => {
         const ta = profileTime(a);
         const tb = profileTime(b);
@@ -1803,6 +1812,8 @@ window.LNAdmin = (function () {
             (isNewTeacher(r) ? ' <span class="adm-st adm-new">NEW</span>' : '') +
             (r.m_verified ? ' <span class="adm-st adm-done">✓ 인증</span>' : '') +
             (prof ? ' <span class="adm-st adm-prof" title="프로필 현행화 ' + esc(profDay(r.m_profile_updated_at)) + '">현행화 ' + esc(prof) + '</span>' : '') +
+            (isProfileUnreviewed(r) ? ' <span class="adm-st adm-wait" title="관리자가 아직 확인하지 않은 현행화입니다">확인 필요</span>' : '') +
+            (!isProfileUnreviewed(r) && hasProfileReviewed(r) ? ' <span class="adm-st adm-done" title="현행화 확인 완료 ' + esc(kstDateTime(r.m_profile_reviewed_at)) + '">✓ 확인</span>' : '') +
             (queued ? ' <span class="adm-st adm-ing">서류 검토</span>' : '') +
             (r.m_referrer_name ? ' <span class="adm-st adm-ref" title="추천인: ' + esc(r.m_referrer_name + (r.m_referrer_major ? ' · ' + r.m_referrer_major : '')) + '">추천인</span>' : '') +
             (isInactive(r) ? ' <span class="adm-st adm-hold">비활성</span>' : '') +
@@ -1845,8 +1856,13 @@ window.LNAdmin = (function () {
       html += '<span class="adm-activebar-chip">현행화 미완료</span>' +
         '<span class="adm-dim">프로필을 아직 현행화하지 않은 선생님 ' + num(s.total) + '명 · 최근 접속 순</span>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearprof">현행화 필터 해제</button>';
+    } else if (s.prof === 'unreviewed') {
+      html += '<span class="adm-activebar-chip">현행화 완료 · 미확인</span>' +
+        '<span class="adm-dim">관리자가 아직 확인하지 않은 현행화 ' + num(s.total) + '명 · 현행화 최신순</span>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="prof-review-all">현재 목록 모두 확인 완료</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearprof">현행화 필터 해제</button>';
     } else if (s.prof) {
-      html += '<span class="adm-activebar-chip">' + (s.prof === 'done_unverified' ? '현행화 완료 · 미인증' : '현행화 완료') + ' 최신순</span>' +
+      html += '<span class="adm-activebar-chip">' + (s.prof === 'done_unverified' ? '현행화 완료 · 미인증' : '현행화 완료 (전체)') + ' 최신순</span>' +
         '<span class="adm-dim">프로필을 현행화한 선생님 ' + num(s.total) + '명 · 날짜 최신순으로 보는 중</span>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearprof">현행화 필터 해제</button>';
     }
@@ -2195,6 +2211,7 @@ window.LNAdmin = (function () {
       (verifyQueueRow(r)
         ? '<div class="adm-docq-note">서류 사진이 올라온 <b>검토 대기</b> 선생님입니다. 아래 <b>전공 인증 서류 사진</b>을 확인한 뒤 [✓ 인증 승인]을 누르면 공개 목록·추천에 배지가 표시됩니다.</div>'
         : '') +
+      profileReviewHtml(r) +
       '<div class="adm-manage-row">' +
         '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 복사하거나 <b>[문자 보내기]</b>로 바로 보내세요. (자동 발송 없음)</p>' +
         '<p class="adm-dim">2026-12-09부터 링크를 열면 <b>성함 + 출생연도</b> 본인확인을 먼저 합니다. 5회 오입력 시 30분 잠금.</p>' +
@@ -2254,6 +2271,9 @@ window.LNAdmin = (function () {
         field('공개 상태', isInactive(r) ? '<span class="adm-st adm-hold">비활성 (미공개)</span>' : '<span class="adm-st adm-done">활성 (공개)</span>') +
         field('레슨 가능 요일', esc(dash(r.m_lesson_days))) +
         field('최근 현행화', esc(profDay(r.m_profile_updated_at)) + (hasProfileUpdate(r) ? ' <span class="adm-dim">(한국 시간 기준)</span>' : '')) +
+        field('현행화 확인', hasProfileReviewed(r)
+          ? esc(kstDateTime(r.m_profile_reviewed_at)) + ' <span class="adm-dim">(한국 시간)</span>' + (isProfileUnreviewed(r) ? ' <span class="adm-st adm-wait">확인 필요</span>' : '')
+          : (hasProfileUpdate(r) ? '<span class="adm-st adm-wait">확인 필요</span>' : '-')) +
         field('가입일', esc(dateOf(r.m_access_date))) +
         field('최근 접속일', esc(dateOf(r.m_visit_date))) +
       '</dl>' +
@@ -2296,6 +2316,66 @@ window.LNAdmin = (function () {
       '<div class="adm-block"><h3>자기소개(원문)</h3><p class="adm-content">' + (r.m_etc ? esc(r.m_etc) : '<span class="adm-dim">작성된 자기소개가 없습니다.</span>') + '</p></div>' +
       '<div class="adm-block"><h3>레슨 안내 문구</h3><p class="adm-content">' + (r.m_introduction ? esc(r.m_introduction) : '<span class="adm-dim">작성된 내용이 없습니다.</span>') + '</p></div>' +
     '</div>';
+  }
+
+  /* ── 현행화 ‘확인 완료’ (2026-12-15 제이(@jei338) 요청) ──
+     관리자 전용 RPC(ln_admin_mark_profile_reviewed)로 확인 시각을 남긴다.
+     선생님이 현행화 링크에서 다시 저장하면 m_profile_updated_at 이 더 뒤가 되어 자동으로 미확인으로 돌아온다. */
+  function profileReviewHtml(r) {
+    const upd = hasProfileUpdate(r);
+    const un = isProfileUnreviewed(r);
+    const rev = hasProfileReviewed(r);
+    return '<div class="adm-review-row" id="adm-review-row">' +
+      '<div><b>현행화 확인 완료</b>' +
+        '<p>선생님이 현행화 링크로 정보를 저장한 뒤 내용을 확인했으면 눌러 주세요. 확인 시각이 기록되어 ‘미확인’ 목록에서 빠지고, 선생님이 다시 정보를 고치면 자동으로 다시 ‘확인 필요’로 올라옵니다.</p>' +
+        (rev ? '<p class="adm-dim">마지막 확인 ' + esc(kstDateTime(r.m_profile_reviewed_at)) + ' (한국 시간)' + (un ? ' · 그 뒤에 선생님이 다시 저장했습니다' : '') + '</p>' : '') +
+        (!upd ? '<p class="adm-dim">아직 현행화 저장 기록이 없어 확인할 내용이 없습니다.</p>' : '') +
+      '</div>' +
+      '<span id="adm-review-state">' + (un
+        ? '<span class="adm-st adm-wait">확인 필요</span>'
+        : (rev ? '<span class="adm-st adm-done">✓ 확인 완료</span>' : '<span class="adm-dim">-</span>')) + '</span>' +
+      '<button class="btn ' + (un ? 'btn-primary' : 'btn-ghost') + ' btn-sm" type="button" data-admin-action="prof-review" data-id="' + esc(r.m_user_no) + '"' + (un ? '' : ' disabled') + '>현행화 확인 완료</button>' +
+    '</div>';
+  }
+
+  function applyReviewedItems(items) {
+    const map = {};
+    (items || []).forEach((it) => { map[String(it.m_user_no)] = it.m_profile_reviewed_at; });
+    (state.teacher.all || []).forEach((x) => {
+      const v = map[String(x.m_user_no)];
+      if (v) x.m_profile_reviewed_at = v;
+    });
+    if (state.teacher.row && map[String(state.teacher.row.m_user_no)]) {
+      state.teacher.row.m_profile_reviewed_at = map[String(state.teacher.row.m_user_no)];
+    }
+    return Object.keys(map).length;
+  }
+
+  async function markProfileReviewed(ids, btn) {
+    const list = (ids || []).map(Number).filter((n) => n > 0);
+    if (!list.length) return 0;
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiRpc('ln_admin_mark_profile_reviewed', { p_member_ids: list });
+      const n = applyReviewedItems(r && r.items);
+      toastAdmin(n + '명을 현행화 확인 완료로 표시했습니다.' + (n < list.length ? ' (이미 확인한 ' + (list.length - n) + '명 제외)' : ''));
+      paintCounts();
+      applyTeacherFilters();
+      const openId = state.teacher.open;
+      if (openId && list.indexOf(Number(openId)) >= 0) await openTeacher(openId, { scroll: false, history: false });
+      return n;
+    } catch (err) {
+      toastAdmin(err.message || '확인 완료로 표시하지 못했습니다.');
+      return 0;
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  /* [현재 목록 모두 확인 완료] — 지금 필터(현행화 완료·미확인)에 걸린 전부를 한 번에 */
+  async function reviewAllUnreviewed(btn) {
+    const rows = (state.teacher.all || []).filter(teacherMatches).filter(isProfileUnreviewed);
+    if (!rows.length) { toastAdmin('확인할 현행화가 없습니다.'); return; }
+    if (!window.confirm('지금 목록의 현행화 완료(미확인) ' + rows.length + '명을 모두 ‘확인 완료’로 표시할까요?\n\n· 확인 시각이 기록되고 미확인 목록에서 빠집니다.\n· 선생님이 현행화 링크에서 다시 저장하면 자동으로 다시 미확인에 올라옵니다.')) return;
+    await markProfileReviewed(rows.map((x) => Number(x.m_user_no)), btn);
   }
 
   async function openTeacher(id, opt) {
@@ -2934,7 +3014,7 @@ window.LNAdmin = (function () {
      2026-12-06 · 방문상담 예치금 폐지(매칭 확정 = 연락처 연결) / 문구별 [문자 보내기]
      - 링크는 여기서 만들고 '복사'만 합니다. 자동 발송은 하지 않습니다.
      ========================================================= */
-  let matchState = { lesson: null, st: null, rec: null };
+  let matchState = { lesson: null, st: null, rec: null, ts: { open: false, q: '', rows: null, loading: false, error: '' } };
   let settingsState = null;
 
   function baseUrl() { return location.href.split('#')[0].split('?')[0]; }
@@ -3484,94 +3564,323 @@ window.LNAdmin = (function () {
     return (i >= 0 && i < STAGES.length - 1) ? STAGES[i + 1] : '';
   }
 
-  /* 관리자가 지금 무엇을 누르면 되는지 한 곳에 모아 보여 주는 패널 */
-  function nextStepHtml(st, sel) {
-    const l = st.lesson || {};
-    const cands = st.candidates || [];
-    const head = '<div class="adm-next" id="adm-next">';
-    const parentPhone = l.cell || '';
-    if (!sel) {
-      const ready = cands.filter((c) => c.response === '가능')[0];
-      return head + '<div class="adm-next-head"><b>지금 할 일</b><span class="adm-st adm-ing">' + esc(stageText(l.stage || '신규문의')) + '</span></div>' +
-        '<p>' + (ready
-          ? '<b>' + esc(ready.name || ready.masked) + '</b> 선생님이 <b>수업 가능</b>으로 응답했습니다. 학부모님께 [학부모 전달용 요약]을 보낸 뒤 <b>[매칭 확정 · 연락처 연결]</b>을 눌러 주세요.'
-          : (cands.length
-            ? '선생님 응답을 기다리는 중입니다. [카톡 문구+링크]를 복사해 전달하고, 응답이 오면 [매칭 확정 · 연락처 연결]을 눌러 주세요.'
-            : '‘조건 맞는 선생님 추천’으로 후보를 고르고 [카톡 문구+링크]를 복사해 전달해 주세요.')) + '</p>' +
-        (ready
-          ? '<div class="adm-next-actions">' +
-              '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(ready.id) + '">매칭 확정 · 연락처 연결</button>' +
-              '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(ready.id) + '">학부모 전달용 요약</button>' +
-              smsButton(parentPhone, parentSummaryText(ready, st), '요약 문자') +
-              '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(ready.id) + '">선생님 카톡 문구+링크</button>' +
-              smsButton(ready.phone || ready.apply_phone, kakaoMatchText(ready, st), '섭외 문자') +
-            '</div>'
-          : '') +
-        '</div>';
-    }
-    /* 기존 데이터 호환: 예전 화면에서 ‘최종 선택’만 되고 연락처가 열리지 않은 건은 여기서 한 번에 확정한다. */
-    if ((sel.deposit_status || 'none') !== '입금확인') {
-      return head + '<div class="adm-next-head"><b>지금 할 일 · 매칭 확정</b><span class="adm-st adm-ing">연락처 연결 전</span></div>' +
-        '<p><b>' + esc(sel.name || sel.masked) + '</b> 선생님이 최종 후보로 선택되어 있습니다. <b>[매칭 확정 · 연락처 연결]</b>을 누르면 진행 단계가 <b>방문상담 예정</b>으로 바뀌고 학부모님·선생님 양쪽 연락처가 바로 공개됩니다.</p>' +
-        '<div class="adm-next-actions">' +
-          '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(sel.id) + '">매칭 확정 · 연락처 연결</button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(sel.id) + '">선생님 카톡 문구+링크</button>' +
-          smsButton(sel.phone || sel.apply_phone, kakaoMatchText(sel, st), '섭외 문자') +
-        '</div></div>';
-    }
-    if (sel.settled_at) {
-      return head + '<div class="adm-next-head"><b>정산 완료</b><span class="adm-st adm-done">완료</span></div>' +
-        '<p>정산이 완료되었습니다. 선생님 → 레슨나라 입금액은 <b>' + num(sel.fee_remaining) + '원</b>' +
-          (sel.settle_note ? ' · 메모: ' + esc(sel.settle_note) : '') + '</p>' +
-        '<div class="adm-next-actions">' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님 연락처 문구</button>' +
-          smsButton(sel.phone || sel.apply_phone, teacherContactText(sel, st), '문자') +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-parent-contact" data-id="' + esc(sel.id) + '">학부모 연락처 문구</button>' +
-          smsButton(parentPhone, parentContactText(sel, st), '문자') +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-settle-undo" data-id="' + esc(sel.id) + '">정산 완료 취소</button>' +
-        '</div></div>';
-    }
-    return head + '<div class="adm-next-head"><b>지금 할 일 · 연락처 전달 & 일정</b><span class="adm-st adm-done">매칭 확정 · 연락처 공개</span> ' + proceedChip(sel.proceed) + '</div>' +
-      '<p>매칭이 확정되어 학부모님·선생님 <b>양쪽 연락처가 공개</b>되었습니다. 아래 문구를 복사하거나 <b>[문자]</b>로 바로 보내 주세요. 학부모님 연락처는 선생님이 링크에서 <b>진행 가능</b>을 누르면 열립니다.</p>' +
-      (sel.proceed === '어려움'
-        ? '<p class="adm-next-alert">선생님이 <b>진행 어려움</b>으로 답했습니다' + (sel.decline_reason ? ' · 사유: ' + esc(sel.decline_reason) : '') +
-          ' — 학부모님 연락처와 일정 입력이 닫혀 있습니다. 다른 선생님을 다시 선택하거나 선생님과 협의해 주세요.</p>'
-        : (sel.proceed === '가능'
-          ? '<p class="adm-dim">1단계 응답 완료: 학부모님 연락처가 열렸습니다. 선생님이 3단계에서 일정을 입력하면 📅 캘린더에 표시됩니다.</p>'
-          : '<p class="adm-dim">선생님이 링크 1단계에서 <b>진행 가능</b>을 누르면 학부모님 연락처가 열립니다.</p>')) +
-      '<div class="adm-next-actions">' +
-        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님께 학부모 연락처 문구</button>' +
-        smsButton(sel.phone || sel.apply_phone, teacherContactText(sel, st), '문자', 'btn-soft') +
-        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-parent-contact" data-id="' + esc(sel.id) + '">학부모님께 선생님 연락처 문구</button>' +
-        smsButton(parentPhone, parentContactText(sel, st), '문자', 'btn-soft') +
-        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-report" data-id="' + esc(sel.id) + '">일정·정산 입력 링크</button>' +
-        smsButton(sel.phone || sel.apply_phone, reportLinkText(sel, st), '문자') +
-        (sel.report_at
-          ? '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-settle-done" data-id="' + esc(sel.id) + '">정산 완료 처리</button>'
-          : '') +
+  /* ── 매칭 화면 4단계 (2026-12-15 제이(@jei338) 요청) ──
+     DB 상태값(bd_stage 7단계)은 그대로 두고 관리자 화면만
+     ① 선생님 섭외 → ② 학부모 전달 → ③ 최종 확정 → ④ 수업·정산 네 칸으로 정리한다.
+     세부 단계 조작(7단계 셀렉트·이전/다음 단계)은 [단계·기타 설정 펼치기] 접기 안으로 넣고,
+     문자(sms:) 보내기 버튼은 매칭 화면에서 모두 뺐다 — 복사 버튼만 남긴다. */
+  const MATCH_STEPS = ['선생님 섭외', '학부모 전달', '최종 확정', '수업·정산'];
+
+  function matchStep(st, sel) {
+    const cands = (st && st.candidates) || [];
+    if (!cands.length) return 1;
+    if (!sel) return 2;
+    if ((sel.deposit_status || 'none') !== '입금확인') return 3;
+    return 4;
+  }
+
+  function stepBarHtml(cur) {
+    return '<div class="adm-steps" aria-label="매칭 진행 4단계">' + MATCH_STEPS.map((t, i) => {
+      const n = i + 1;
+      const cls = n < cur ? 'is-done' : (n === cur ? 'is-on' : '');
+      return '<span class="adm-step ' + cls + '"' + (n === cur ? ' aria-current="step"' : '') + '>' +
+          '<b>' + n + '</b> ' + esc(t) +
+          (n < cur ? ' <span class="adm-step-tick" aria-hidden="true">✓</span>' : '') +
+        '</span>' + (i < MATCH_STEPS.length - 1 ? '<span class="adm-step-sep" aria-hidden="true"></span>' : '');
+    }).join('') + '</div>';
+  }
+
+  function stepSectionHtml(n, cur, hint, body) {
+    const cls = n < cur ? 'is-done' : (n === cur ? 'is-on' : '');
+    return '<section class="adm-mstep ' + cls + '" data-step="' + n + '" aria-label="' + n + '단계 ' + esc(MATCH_STEPS[n - 1]) + '">' +
+      '<div class="adm-mstep-head">' +
+        '<span class="adm-mstep-n" aria-hidden="true">' + n + '</span>' +
+        '<div><b>' + esc(MATCH_STEPS[n - 1]) + '</b>' + (hint ? '<p>' + hint + '</p>' : '') + '</div>' +
+        (n === cur ? '<span class="adm-mstep-now">지금 단계</span>' : '') +
+      '</div>' + body + '</section>';
+  }
+
+  /* 선생님 상태 배지 — 활성·비활성·휴식·미확인·탈퇴요청 */
+  function teacherStatusChip(t) {
+    const st = String((t && t.status) || '활성');
+    if ((t && t.inactive) || st === '비활성') return '<span class="adm-st adm-hold">비활성</span>';
+    if (st === '휴식') return '<span class="adm-st adm-wait">휴식</span>';
+    if (st === '미확인') return '<span class="adm-st adm-wait">미확인</span>';
+    if (st === '탈퇴요청') return '<span class="adm-st adm-wait">탈퇴요청</span>';
+    return '<span class="adm-st adm-done">활성</span>';
+  }
+
+  /* ---------- 선생님 직접 검색 (2026-12-15) ---------- */
+  function teacherSearchBoxHtml() {
+    const ts = matchState.ts || {};
+    if (!ts.open) return '<div id="adm-match-search" hidden></div>';
+    return '<div id="adm-match-search" class="adm-ts">' +
+      '<div class="adm-ts-head"><b>선생님 직접 검색</b> <span class="adm-dim">이름 또는 연락처(뒤 4자리만 넣어도 찾습니다) · 비활성·휴식·미확인 선생님까지 검색합니다.</span></div>' +
+      '<div class="adm-ts-form">' +
+        '<input class="input" id="adm-ts-q" type="search" value="' + esc(ts.q || '') + '" placeholder="예: 김민지 또는 5678" aria-label="선생님 이름 또는 연락처" />' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-search-run">검색</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-search-close">접기</button>' +
       '</div>' +
-      (sel.report_at
-        ? '<p class="adm-dim">선생님 입력: 방문상담 ' + esc(sel.consult_date || '미정') + ' · 첫 수업 ' + esc(sel.first_lesson_date || '미정') + ' · 월 레슨비 ' + num(sel.monthly_fee) + '원</p>'
-        : '<p class="adm-dim">선생님이 링크에서 일정·레슨비를 입력하면 [정산 완료 처리]가 열립니다. (정산 계산기에서 먼저 저장해도 됩니다)</p>') +
-      /* 2026-12-15 제이 요청 — 보내기 전에 호칭(어머니/어버님) 등 문구를 고쳐서 복사·문자할 수 있게 */
-      '<details class="adm-msg-edit">' +
-        '<summary>보내기 전 문구 고치기 (어머니/어버님 호칭 등)</summary>' +
-        '<label class="adm-ef"><span>선생님께 보낼 문구</span>' +
-          '<textarea class="input adm-msg-area" id="adm-msg-teacher" rows="8" data-phone="' + esc(sel.phone || sel.apply_phone || '') + '">' +
-            esc(teacherContactText(sel, st)) + '</textarea></label>' +
-        '<div class="adm-msg-actions">' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-teacher">이 문구 복사</button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-sms-msg" data-target="adm-msg-teacher">이 문구로 문자</button>' +
+      '<div id="adm-ts-out">' + teacherSearchResultHtml() + '</div>' +
+    '</div>';
+  }
+
+  function teacherSearchResultHtml() {
+    const ts = matchState.ts || {};
+    if (ts.loading) return '<div class="list-loading">선생님을 찾는 중…</div>';
+    if (ts.error) return '<div class="adm-empty">' + esc(ts.error) + '</div>';
+    if (!ts.rows) return '<p class="adm-ts-hint">이름(두 글자 이상)이나 연락처 뒤 4자리를 넣고 [검색]을 눌러 주세요.</p>';
+    if (!ts.rows.length) return '<div class="adm-empty">검색 결과가 없습니다. 이름 두 글자 이상 또는 연락처 뒤 4자리로 다시 찾아보세요.</div>';
+    return '<div class="adm-ts-list">' + ts.rows.map((t) => {
+      const isCand = !!t.candidate_id;
+      return '<div class="adm-ts-row' + (isCand ? ' has' : '') + '" data-tno="' + esc(t.teacher_no) + '">' +
+        '<div class="adm-ts-main">' +
+          '<b>' + esc(t.name) + '</b> ' +
+          (t.masked && t.masked !== t.name ? '<span class="adm-dim">' + esc(t.masked) + '</span> ' : '') +
+          (t.verified ? '<span class="adm-st adm-done">✓ 인증</span> ' : '') +
+          teacherStatusChip(t) +
+          (hasProfileUpdate(t) ? ' <span class="adm-st adm-prof" title="프로필 현행화 ' + esc(profDay(t.profile_updated_at)) + '">현행화 ' + esc(profShort(t.profile_updated_at)) + '</span>' : '') +
+          '<p>' + esc([subjText(t.subject_1, t.kind_1), t.career ? (API.label(API.CAREER, t.career) || '') : '', t.area, t.days].filter(Boolean).join(' · ')) + '</p>' +
+          (t.phone ? '<p class="adm-dim">' + esc(t.phone) + '</p>' : '') +
         '</div>' +
-        '<label class="adm-ef"><span>학부모님께 보낼 문구</span>' +
-          '<textarea class="input adm-msg-area" id="adm-msg-parent" rows="8" data-phone="' + esc(parentPhone || '') + '">' +
-            esc(parentContactText(sel, st)) + '</textarea></label>' +
-        '<div class="adm-msg-actions">' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-parent">이 문구 복사</button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-sms-msg" data-target="adm-msg-parent">이 문구로 문자</button>' +
+        '<div class="adm-ts-acts">' +
+          (isCand
+            ? '<span class="adm-st adm-done">이미 후보</span>'
+            : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-add-candidate" data-tno="' + esc(t.teacher_no) + '">후보 추가</button>') +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-ts-detail" data-tno="' + esc(t.teacher_no) + '">상세 보기</button>' +
         '</div>' +
-      '</details>' +
+        '<div class="adm-cand-detail" id="adm-ts-detail-' + esc(t.teacher_no) + '" hidden></div>' +
       '</div>';
+    }).join('') + '</div>';
+  }
+
+  function paintTeacherSearchBox() {
+    const old = document.getElementById('adm-match-search');
+    if (!old) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = teacherSearchBoxHtml();
+    const next = tmp.firstElementChild;
+    if (next) old.replaceWith(next);
+  }
+
+  function toggleTeacherSearch(force) {
+    const ts = matchState.ts || (matchState.ts = { open: false, q: '', rows: null, loading: false, error: '' });
+    ts.open = force === false ? false : !ts.open;
+    paintTeacherSearchBox();
+    if (ts.open) {
+      const q = document.getElementById('adm-ts-q');
+      if (q) { q.focus({ preventScroll: true }); q.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    }
+  }
+
+  async function runTeacherSearch(btn) {
+    const ts = matchState.ts || (matchState.ts = { open: true, q: '', rows: null, loading: false, error: '' });
+    const el = document.getElementById('adm-ts-q');
+    const q = String((el && el.value) || ts.q || '').trim();
+    if (q.length < 2) { toastAdmin('이름은 두 글자 이상, 연락처는 숫자 두 자리 이상 입력해 주세요.'); return; }
+    ts.q = q;
+    ts.rows = null;
+    ts.error = '';
+    ts.loading = true;
+    const out = document.getElementById('adm-ts-out');
+    if (out) out.innerHTML = teacherSearchResultHtml();
+    if (btn) btn.disabled = true;
+    try {
+      const rows = await apiRpc('ln_admin_search_teachers', { p_q: q, p_lesson_no: matchState.lesson });
+      ts.rows = Array.isArray(rows) ? rows : [];
+    } catch (err) {
+      ts.error = err.message || '선생님을 검색하지 못했습니다.';
+    } finally {
+      ts.loading = false;
+      if (btn) btn.disabled = false;
+      const o = document.getElementById('adm-ts-out');
+      if (o) o.innerHTML = teacherSearchResultHtml();
+    }
+  }
+
+  /* 직접 검색한 선생님 → 이 레슨의 후보로 바로 추가 (기존 추천 후보와 같은 흐름으로 이어짐) */
+  async function addCandidateFromSearch(tno, btn) {
+    const lesson = matchState.lesson;
+    if (!lesson) { toastAdmin('레슨 신청을 먼저 열어 주세요.'); return; }
+    const row = ((matchState.ts || {}).rows || []).filter((t) => String(t.teacher_no) === String(tno))[0] || null;
+    const who = (row && row.name) || '선생님';
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiRpc('ln_admin_add_candidate', { p_lesson_no: Number(lesson), p_teacher_no: Number(tno) });
+      if (row) row.candidate_id = (r && r.candidate_id) || 'added';
+      toastAdmin((r && r.already ? '이미 후보였습니다 — ' : '') + who + ' 선생님을 후보에 ' +
+        (r && r.already ? '그대로 두었습니다.' : '추가했습니다.') + ' [섭외 문구 복사]로 초대 문구를 보내세요.');
+      const stage = r && r.stage;
+      await loadMatch(lesson);
+      const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(lesson))[0];
+      if (lrow && stage) { lrow.bd_stage = stage; applyLessonFilters(); }
+      if (stage) syncStageSelect(stage);
+    } catch (err) {
+      toastAdmin(err.message || '후보로 추가하지 못했습니다.');
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  /* 보내기 전 문구 고치기 — 복사 전용(문자 보내기 버튼 없음) */
+  function msgEditHtml(sel, st) {
+    return '<details class="adm-msg-edit">' +
+      '<summary>보내기 전 문구 고치기 (어머니/어버님 호칭 등)</summary>' +
+      '<label class="adm-ef"><span>선생님께 보낼 문구</span>' +
+        '<textarea class="input adm-msg-area" id="adm-msg-teacher" rows="8">' + esc(teacherContactText(sel, st)) + '</textarea></label>' +
+      '<div class="adm-msg-actions">' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-teacher">이 문구 복사</button>' +
+      '</div>' +
+      '<label class="adm-ef"><span>학부모님께 보낼 문구</span>' +
+        '<textarea class="input adm-msg-area" id="adm-msg-parent" rows="8">' + esc(parentContactText(sel, st)) + '</textarea></label>' +
+      '<div class="adm-msg-actions">' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-parent">이 문구 복사</button>' +
+      '</div>' +
+    '</details>';
+  }
+
+  /* 후보 한 줄 — 기본은 [섭외 문구 복사] 하나, 나머지(문자 대신 복사·상세·후보 제외)는 [더 보기] 안 */
+  function candRowHtml(c) {
+    const sel2 = c.selected;
+    const web = c.apply_source === 'web';
+    const unreg = c.registered === false;
+    const sub = unreg
+      ? ['미등록 직접지원', c.apply_phone, c.apply_days || c.avail_days].filter(Boolean).join(' · ')
+      : [subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.area].filter(Boolean).join(' · ');
+    const bAge = unreg ? null : birthOfCand(c);
+    const canDrop = !sel2 && c.deposit_status !== '입금확인' && !c.report_at && !c.settled_at;
+    return '<div class="adm-cand' + (sel2 ? ' on' : '') + (unreg ? ' unreg' : '') + '" data-cid="' + esc(c.id) + '">' +
+      '<label class="adm-cand-pick" title="학부모 통합 요약에 넣기">' +
+        '<input type="checkbox" name="adm-pick" value="' + esc(c.id) + '" data-pick="1" /></label>' +
+      '<div class="adm-cand-main">' +
+        '<b>' + esc(c.name || c.masked) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
+        (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
+        (c.referrer_name ? '<span class="adm-st adm-ref" title="추천인: ' + esc(c.referrer_name + (c.referrer_major ? ' · ' + c.referrer_major : '')) + '">' + (c.ref_eligible ? '친구 추천 40% 대상' : '추천인 있음') + '</span>' : '') +
+        (web ? '<span class="adm-st adm-web">웹 지원</span>' : '') +
+        (unreg ? '<span class="adm-st adm-wait">미등록</span>' : '') +
+        (bAge && birthLine(bAge) ? '<span class="adm-st adm-mute" title="생년월일 ' + esc(birthLine(bAge)) + ' · 관리자 전용">' + esc(bAge.text) + '</span>' : '') +
+        (c.status && c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '') +
+        '<p>' + esc(sub) + '</p>' +
+        '<p class="adm-dim">' + responseChip(c.response) +
+          (c.proceed ? ' ' + proceedChip(c.proceed) : '') +
+          ((c.avail_days || (unreg && c.apply_days)) ? ' ' + esc(c.avail_days || c.apply_days) : '') +
+          ((web && c.apply_note) ? ' · ' + esc(c.apply_note) : '') +
+          (c.avail_note ? ' · 남긴 메모: ' + esc(briefText(c.avail_note, 120)) : '') +
+          (c.decline_reason ? ' · 사유: ' + esc(c.decline_reason) : '') +
+          (c.deposit_status === '입금확인' ? ' ' + matchedChip('입금확인') : '') + '</p>' +
+      '</div>' +
+      '<div class="adm-cand-actions">' +
+        (unreg ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(c.id) + '">섭외 문구 복사</button>') +
+        '<details class="adm-cand-more"><summary>더 보기</summary><div class="adm-cand-morein">' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-cand-detail" data-id="' + esc(c.id) + '">상세 보기</button>' +
+          (unreg ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-link" data-id="' + esc(c.id) + '">링크만 복사</button>') +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(c.id) + '">학부모 개별 요약</button>' +
+          (sel2 ? '' : '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(c.id) + '">매칭 확정 · 연락처 연결</button>') +
+          (canDrop ? '<button class="btn btn-ghost btn-sm adm-drop" type="button" data-admin-action="match-cand-drop" data-id="' + esc(c.id) + '">후보 제외</button>' : '') +
+        '</div></details>' +
+      '</div>' +
+      '<div class="adm-cand-detail" id="adm-cand-detail-' + esc(c.id) + '" hidden></div>' +
+    '</div>';
+  }
+
+  /* 4단계 본문 */
+  function matchStep1Html(st, cands, cur) {
+    const recBox = '<div id="adm-match-recommend"></div>';
+    const rows = cands.length
+      ? cands.map(candRowHtml).join('')
+      : '<div class="adm-empty">아직 후보가 없습니다. [조건 맞는 선생님 추천]이나 [선생님 직접 검색 추가]로 후보를 고르면 응답 링크(카톡 문구)가 만들어집니다.</div>';
+    return stepSectionHtml(1, cur,
+      '추천으로 후보를 고르거나 이름·연락처로 선생님을 직접 찾아 추가합니다. 후보마다 <b>[섭외 문구 복사]</b>로 카톡 초대 문구를 보내세요.',
+      '<div class="adm-mstep-acts">' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
+        '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-search-toggle">선생님 직접 검색 추가</button>' +
+        '<label class="adm-rec-toggle" title="공개 목록에 없는 예전 선생님 계정도 추천에 함께 넣습니다"><input type="checkbox" id="adm-rec-inactive" data-rec-inactive /> 비활성 포함 추천</label>' +
+      '</div>' + teacherSearchBoxHtml() + recBox +
+      '<div class="adm-cands">' + rows + '</div>');
+  }
+
+  function matchStep2Html(cands, cur) {
+    return stepSectionHtml(2, cur,
+      '응답한 선생님을 체크해 <b>[학부모 통합 요약 복사]</b> 한 번으로 전달합니다. 성함·연락처는 빠지고, 2~3명을 권합니다.',
+      '<div class="adm-pickbar">' +
+        '<span class="adm-dim" id="adm-pick-count">' + (cands.length
+          ? '선생님을 체크하면 학부모 통합 요약을 만들 수 있습니다.'
+          : '후보를 먼저 추가해 주세요.') + '</span>' +
+        '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-copy-pick">학부모 통합 요약 복사</button>' +
+      '</div>');
+  }
+
+  function matchStep3Html(st, cands, sel, ready, cur) {
+    let body;
+    if (sel && (sel.deposit_status || 'none') === '입금확인') {
+      body = '<p><b>' + esc(sel.name || sel.masked) + '</b> 선생님으로 <b>매칭 확정</b>되었습니다. 양쪽 연락처가 공개되었으니 아래 두 문구를 복사해 각각 보내 주세요.</p>' +
+        '<div class="adm-bigbtns">' +
+          '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님 안내 복사</button>' +
+          '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-copy-parent-contact" data-id="' + esc(sel.id) + '">학부모 안내 복사</button>' +
+        '</div>' + msgEditHtml(sel, st) +
+        '<p class="adm-dim">' + (sel.proceed === '어려움'
+          ? '선생님이 <b>진행 어려움</b>으로 답했습니다 — 다른 선생님을 다시 선택해 주세요.'
+          : (sel.proceed === '가능'
+            ? '1단계 응답 완료: 학부모님 연락처가 열렸습니다. 선생님이 3단계에서 일정을 입력하면 📅 캘린더에 표시됩니다.'
+            : '선생님이 링크 1단계에서 <b>진행 가능</b>을 누르면 학부모님 연락처가 열립니다.')) + '</p>';
+    } else if (sel) {
+      body = '<p><b>' + esc(sel.name || sel.masked) + '</b> 선생님이 최종 후보로 선택되어 있습니다. [매칭 확정 · 연락처 연결]을 누르면 진행 단계가 <b>방문상담 예정</b>으로 바뀌고 학부모님·선생님 양쪽 연락처가 공개됩니다.</p>' +
+        '<div class="adm-bigbtns">' +
+          '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-select" data-id="' + esc(sel.id) + '">매칭 확정 · 연락처 연결</button>' +
+        '</div>' + msgEditHtml(sel, st);
+    } else {
+      body = '<p class="adm-dim">' + (ready
+        ? '<b>' + esc(ready.name || ready.masked) + '</b> 선생님이 <b>수업 가능</b>으로 응답했습니다. 후보 행의 [매칭 확정 · 연락처 연결]을 누르면 이 단계가 열립니다.'
+        : (cands.length
+          ? '선생님 응답을 기다리는 중입니다. 응답이 오면 후보 행의 [매칭 확정 · 연락처 연결]을 누르세요.'
+          : '후보를 먼저 추가해 주세요.')) + '</p>';
+    }
+    return stepSectionHtml(3, cur,
+      '확정 뒤에는 <b>[선생님 안내 복사]</b>·<b>[학부모 안내 복사]</b> 두 문구만 복사해 보내면 됩니다.',
+      body);
+  }
+
+  function matchStep4Html(st, sel, cur) {
+    let body;
+    if (!sel) {
+      body = '<p class="adm-dim">매칭이 확정되면 방문상담·첫 수업 일정과 정산 계산기가 여기에서 열립니다.</p>';
+    } else {
+      const feeKnown = !!(sel.report_at || sel.monthly_fee || sel.fee_calc_by === 'admin');
+      body = '<div class="adm-mstep-acts">' +
+          (sel.settled_at
+            ? '<span class="adm-st adm-done">정산 완료 · ' + esc(dateOf(sel.settled_at)) + '</span>'
+            : (feeKnown
+              ? '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-settle-done" data-id="' + esc(sel.id) + '">입금 완료 처리</button>'
+              : '<span class="adm-dim">선생님이 일정·레슨비를 입력하거나 아래 정산 계산기를 저장하면 [입금 완료 처리]가 열립니다.</span>')) +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-report" data-id="' + esc(sel.id) + '">일정·정산 입력 링크 복사</button>' +
+        '</div>' +
+        (sel.report_at ? '<p class="adm-dim">선생님 입력: 방문상담 ' + esc(sel.consult_date || '미정') + ' · 첫 수업 ' + esc(sel.first_lesson_date || '미정') + ' · 월 레슨비 ' + num(sel.monthly_fee) + '원</p>' : '') +
+        scheduleEditorHtml(st, sel) +
+        '<div id="adm-settle-wrap">' + settleHtml(st) + '</div>';
+    }
+    return stepSectionHtml(4, cur, '핵심 금액(첫 달 레슨비·수수료)을 확인하고, 수수료 입금이 확인되면 <b>[입금 완료 처리]</b>를 누릅니다.', body);
+  }
+
+  /* 단계·기타 설정 — 7단계 셀렉트·이전/다음 단계는 기본 화면에서 빼고 여기(접힘)에 둔다 */
+  function matchMoreHtml(st, sel) {
+    const stage = stageKey((st.lesson || {}).stage || '신규문의');
+    const prev = prevStageOf(stage);
+    const next = nextStageOf(stage);
+    return '<details class="adm-more" id="adm-match-more">' +
+      '<summary>단계·기타 설정 펼치기</summary>' +
+      '<div class="adm-more-body">' +
+        '<div class="adm-status-row">' +
+          '<label for="adm-status-select"><b>진행 상태</b></label>' +
+          '<select class="input adm-select" id="adm-status-select" data-admin-action="status-set" data-id="' + esc((st.lesson || {}).no) + '">' +
+            statusListWith(stage).map((s2) => '<option value="' + esc(s2) + '"' + (stage === s2 ? ' selected' : '') + '>' + esc(stageText(s2)) + '</option>').join('') +
+          '</select>' +
+          '<span class="adm-save-hint" id="adm-status-hint"></span>' +
+        '</div>' +
+        '<div class="adm-more-acts">' +
+          (prev ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-stage-back">이전 단계로 되돌리기</button>' : '') +
+          (next ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-advance">다음 단계 → ' + esc(stageText(next)) + '</button>' : '') +
+          (sel && sel.settled_at ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-settle-undo" data-id="' + esc(sel.id) + '">정산 완료 취소</button>' : '') +
+        '</div>' +
+        '<p class="adm-more-hint">진행 상태는 DB에 그대로 저장됩니다(신규문의 → 상담완료 → 응답대기 → 선택대기 → 방문상담 예정 → 첫수업/정산대기 → 완료). 위 4단계 표시는 이 값과 후보 응답에서 자동으로 정해집니다.</p>' +
+      '</div></details>';
   }
 
   /* 관리자 일정 직접 입력·수정 (저장하면 캘린더·진행 단계에 반영) */
@@ -3628,88 +3937,31 @@ window.LNAdmin = (function () {
   function matchBlockHtml(st) {
     const cands = st.candidates || [];
     const sel = cands.filter((c) => c.selected)[0];
+    const ready = cands.filter((c) => c.response === '가능' && !c.selected)[0];
     const l = st.lesson || {};
     const webN = cands.filter((c) => c.apply_source === 'web').length;
     const unregN = cands.filter((c) => c.registered === false).length;
+    const cur = matchStep(st, sel);
     const head = '<div class="adm-match-head">' +
       '<div><b>매칭 후보 · 선생님 응답</b>' +
-        '<p>추천 → 응답 링크 복사(직접 전달) → 응답 확인 → <b>매칭 확정(연락처 연결)</b> → 일정·정산 순서로 진행합니다. ' +
-        '<span class="adm-dim">매칭 확정과 동시에 양쪽 연락처가 공개됩니다. 링크·문구는 자동 발송되지 않습니다.</span></p>' +
-        '<p class="adm-dim">후보·추천 목록에서 <b>[상세 보기]</b>로 프로필을 바로 펼쳐 보고, 맞지 않는 후보는 <b>[후보 제외]</b>로 정리하세요. 링크 생성 뒤 단계가 넘어갔어도 <b>[이전 단계로 되돌리기]</b>로 바로 돌릴 수 있습니다.</p>' +
+        ' <span class="adm-st adm-ing">진행 단계 ' + esc(stageText(l.stage || '신규문의')) + '</span>' +
+        '<p>① 섭외 → ② 학부모 전달 → ③ 최종 확정 → ④ 수업·정산 순서로 진행합니다. ' +
+          '<span class="adm-dim">문구는 모두 복사해 카톡으로 직접 보냅니다(자동 발송 없음).</span></p>' +
         (webN ? '<p class="adm-match-sel"><span class="adm-st adm-web">웹 지원 ' + webN + '명</span> ' +
           (unregN ? '<span class="adm-st adm-wait">미등록 직접지원 ' + unregN + '명</span> ' : '') +
           '<span class="adm-dim">홈페이지 레슨 상세에서 바로 지원한 선생님입니다.</span></p>' : '') +
-        (sel ? '<p class="adm-match-sel">확정 선생님: <b>' + esc(sel.name) + '</b> ' + responseChip(sel.response) + ' ' + proceedChip(sel.proceed) + ' ' + matchedChip(sel.deposit_status) +
+        (sel ? '<p class="adm-match-sel">확정 선생님: <b>' + esc(sel.name) + '</b> ' + responseChip(sel.response) + ' ' +
+          proceedChip(sel.proceed) + ' ' + matchedChip(sel.deposit_status) +
           (sel.settled_at ? ' <span class="adm-st adm-done">정산 완료</span>' : '') + '</p>' : '') +
       '</div>' +
-      '<div>' +
-        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
-        '<label class="adm-rec-toggle" title="공개 목록에 없는 예전 선생님 계정도 후보로 함께 봅니다"><input type="checkbox" id="adm-rec-inactive" data-rec-inactive /> 비활성 선생님 포함</label>' +
-        (prevStageOf(l.stage)
-          ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-stage-back">이전 단계로 되돌리기</button>'
-          : '') +
-        (nextStageOf(l.stage)
-          ? '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-advance">다음 단계 → ' + esc(stageText(nextStageOf(l.stage))) + '</button>'
-          : '') +
-      '</div>' +
     '</div>';
-
-    const recBox = '<div id="adm-match-recommend"></div>';
-
-    const rows = cands.length ? cands.map((c) => {
-      const sel2 = c.selected;
-      const web = c.apply_source === 'web';
-      const unreg = c.registered === false;
-      const sub = unreg
-        ? ['미등록 직접지원', c.apply_phone, c.apply_days || c.avail_days].filter(Boolean).join(' · ')
-        : [subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.area].filter(Boolean).join(' · ');
-      const bAge = unreg ? null : birthOfCand(c);
-      /* 매칭 확정·일정·정산이 걸린 후보는 후보 제외 대신 다른 경로를 안내한다 */
-      const canDrop = !sel2 && c.deposit_status !== '입금확인' && !c.report_at && !c.settled_at;
-      return '<div class="adm-cand' + (sel2 ? ' on' : '') + (unreg ? ' unreg' : '') + '" data-cid="' + esc(c.id) + '">' +
-        '<label class="adm-cand-pick" title="학부모 전달용 통합 요약에 넣기">' +
-          '<input type="checkbox" name="adm-pick" value="' + esc(c.id) + '" data-pick="1" /></label>' +
-        '<div class="adm-cand-main">' +
-          '<b>' + esc(c.name || c.masked) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
-          (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
-          (c.referrer_name ? '<span class="adm-st adm-ref" title="추천인: ' + esc(c.referrer_name + (c.referrer_major ? ' · ' + c.referrer_major : '')) + '">' + (c.ref_eligible ? '친구 추천 40% 대상' : '추천인 있음') + '</span>' : '') +
-          (web ? '<span class="adm-st adm-web">웹 지원</span>' : '') +
-          (unreg ? '<span class="adm-st adm-wait">미등록</span>' : '') +
-          (bAge && birthLine(bAge) ? '<span class="adm-st adm-mute" title="생년월일 ' + esc(birthLine(bAge)) + ' · 관리자 전용">' + esc(bAge.text) + '</span>' : '') +
-          (c.status && c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '') +
-          '<p>' + esc(sub) + '</p>' +
-          '<p class="adm-dim">' + responseChip(c.response) +
-            (c.proceed ? ' ' + proceedChip(c.proceed) : '') +
-            ((c.avail_days || (unreg && c.apply_days)) ? ' ' + esc(c.avail_days || c.apply_days) : '') +
-            ((web && c.apply_note) ? ' · ' + esc(c.apply_note) : '') +
-            (c.avail_note ? ' · 남긴 메모: ' + esc(briefText(c.avail_note, 120)) : '') +
-            (c.decline_reason ? ' · 사유: ' + esc(c.decline_reason) : '') +
-            (c.deposit_status === '입금확인' ? ' ' + matchedChip('입금확인') : '') + '</p>' +
-        '</div>' +
-        '<div class="adm-cand-actions">' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-cand-detail" data-id="' + esc(c.id) + '">상세 보기</button>' +
-          (unreg ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(c.id) + '">카톡 문구+링크</button>' +
-            smsButton(c.phone || c.apply_phone, kakaoMatchText(c, st), '문자') +
-            '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-link" data-id="' + esc(c.id) + '">링크만</button>') +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(c.id) + '">학부모 전달용 요약</button>' +
-          smsButton(l.cell, parentSummaryText(c, st), '요약 문자') +
-          (sel2 ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(c.id) + '">매칭 확정 · 연락처 연결</button>') +
-          (canDrop ? '<button class="btn btn-ghost btn-sm adm-drop" type="button" data-admin-action="match-cand-drop" data-id="' + esc(c.id) + '">후보 제외</button>' : '') +
-          (c.report_at ? '<span class="adm-dim">일정 입력됨 · ' + esc(dateOf(c.report_at)) + '</span>' : '') +
-        '</div>' +
-        '<div class="adm-cand-detail" id="adm-cand-detail-' + esc(c.id) + '" hidden></div>' +
+    return '<div class="adm-match">' + head + stepBarHtml(cur) + eventStripHtml(st) +
+      matchStep1Html(st, cands, cur) +
+      matchStep2Html(cands, cur) +
+      matchStep3Html(st, cands, sel, ready, cur) +
+      matchStep4Html(st, sel, cur) +
+      matchMoreHtml(st, sel) +
       '</div>';
-    }).join('') : '<div class="adm-empty">아직 후보가 없습니다. ‘조건 맞는 선생님 추천’으로 후보를 골라 링크를 만들거나, 선생님이 레슨 상세에서 직접 지원하면 이 표에 자동으로 모입니다.</div>';
-
-    /* 여러 명을 체크해 학부모 전달용 통합 요약을 한 번에 복사하는 줄 */
-    const pickbar = '<div class="adm-pickbar" id="adm-pickbar">' +
-      '<span class="adm-dim" id="adm-pick-count">선생님을 체크하면 학부모 전달용 통합 요약을 만들 수 있습니다.</span>' +
-      '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-copy-pick">학부모 전달용 통합 요약 복사</button>' +
-      '<span class="adm-dim">체크한 후보를 1번·2번으로 묶어 성함·연락처 없이 복사합니다. (2~3명 권장)</span>' +
-    '</div>';
-
-    return head + eventStripHtml(st) + nextStepHtml(st, sel) + scheduleEditorHtml(st, sel) + recBox + pickbar + '<div class="adm-cands">' + rows + '</div>' +
-      '<div id="adm-settle-wrap">' + settleHtml(st) + '</div>';
   }
 
   function syncStageSelect(stage) {
@@ -3757,6 +4009,10 @@ window.LNAdmin = (function () {
   async function loadMatch(lessonId, focusNext) {
     const box = document.getElementById('adm-match-block');
     if (!box) return;
+    /* 레슨이 바뀌면 직접 검색 상태(검색어·결과)를 비운다 */
+    if (matchState.lesson !== Number(lessonId)) {
+      matchState.ts = { open: false, q: '', rows: null, loading: false, error: '' };
+    }
     matchState.lesson = Number(lessonId);
     matchState.rec = null;
     try {
@@ -3857,9 +4113,10 @@ window.LNAdmin = (function () {
   }
 
   async function toggleDetail(btn, kind) {
-    const id = kind === 'rec' ? btn.dataset.tno : btn.dataset.id;
+    const id = (kind === 'rec' || kind === 'ts') ? btn.dataset.tno : btn.dataset.id;
     if (id == null || id === '') return;
-    const box = document.getElementById((kind === 'rec' ? 'adm-rec-detail-' : 'adm-cand-detail-') + id);
+    const prefix = kind === 'rec' ? 'adm-rec-detail-' : (kind === 'ts' ? 'adm-ts-detail-' : 'adm-cand-detail-');
+    const box = document.getElementById(prefix + id);
     if (!box) return;
     const open = box.hidden;
     box.hidden = !open;
@@ -3867,9 +4124,11 @@ window.LNAdmin = (function () {
     if (!open || box.dataset.filled === '1') return;
     const obj = kind === 'rec'
       ? ((matchState.rec || {}).candidates || []).filter((c) => String(c.teacher_no) === String(id))[0]
-      : candById(id);
+      : kind === 'ts'
+        ? ((matchState.ts || {}).rows || []).filter((t) => String(t.teacher_no) === String(id))[0]
+        : candById(id);
     box.innerHTML = '<div class="list-loading">불러오는 중…</div>';
-    const r = obj && obj.teacher_no != null ? await teacherRow(obj.teacher_no) : null;
+    const r = await teacherRow(kind === 'ts' ? Number(id) : (obj && obj.teacher_no));
     box.innerHTML = detailFieldsHtml(obj, r);
     box.dataset.filled = '1';
   }
@@ -4003,7 +4262,7 @@ window.LNAdmin = (function () {
         p_teacher_no: c.teacher_no == null ? null : c.teacher_no,
         p_candidate_id: Number(c.id),
       });
-      toastAdmin('매칭을 확정했습니다. 아래 [선생님께 학부모 연락처 문구]·[학부모님께 선생님 연락처 문구]를 복사하거나 [문자]로 보내 주세요.');
+      toastAdmin('매칭을 확정했습니다. 3단계의 [선생님 안내 복사]·[학부모 안내 복사]로 문구를 복사해 카톡으로 보내 주세요.');
       await loadMatch(matchState.lesson, true);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
       if (lrow) { lrow.bd_stage = (r && r.stage) || '방문상담 예정'; applyLessonFilters(); }
@@ -4825,6 +5084,7 @@ window.LNAdmin = (function () {
     if (e.key !== 'Enter') return;
     const el = e.target;
     if (el.id === 'adm-lesson-q') { e.preventDefault(); state.lesson.q = el.value; applyLessonFilters(true); }
+    else if (el.id === 'adm-ts-q') { e.preventDefault(); runTeacherSearch(null); }
     else if (el.id === 'adm-teacher-q') { e.preventDefault(); state.teacher.q = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-t-dong') { e.preventDefault(); clearTimeout(dongTimer); state.teacher.dong = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-member-q') { e.preventDefault(); state.member.q = el.value; state.member.page = 1; switchTab('members'); }
@@ -4928,11 +5188,11 @@ window.LNAdmin = (function () {
         if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
         break;
       }
-      /* 상단 ‘현행화 완료’ 카드 → 선생님 관리 탭에서 현행화 여부 ‘현행화 완료’만 (2026-12-15) */
+      /* 상단 ‘현행화 완료’ 카드 → 선생님 관리 탭에서 현행화 여부 ‘현행화 완료 (미확인)’만 (2026-12-15) */
       case 'tab-profile-done': {
         const keep = state.teacher.all;
         state.teacher = blankTeacher(keep);
-        state.teacher.prof = 'done';
+        state.teacher.prof = 'unreviewed';
         switchTab('teachers');
         const bar = document.getElementById('adm-teacher-activebar');
         if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4969,6 +5229,9 @@ window.LNAdmin = (function () {
         break;
       }
       case 'verify-approve': approveVerifyDoc(el.dataset.id, el); break;
+      /* 현행화 확인 완료 (2026-12-15) — 단건 / 현재 목록 일괄 */
+      case 'prof-review': markProfileReviewed([el.dataset.id], el); break;
+      case 'prof-review-all': reviewAllUnreviewed(el); break;
       /* ── 월 매출 ── */
       case 'sales-prev': {
         const s = salesIfNeeded();
@@ -5075,6 +5338,12 @@ window.LNAdmin = (function () {
       case 'match-recommend':
         openRecommend(el);
         break;
+      /* 선생님 직접 검색 추가 (2026-12-15) */
+      case 'match-search-toggle': toggleTeacherSearch(); break;
+      case 'match-search-close': toggleTeacherSearch(false); break;
+      case 'match-search-run': runTeacherSearch(el); break;
+      case 'match-add-candidate': addCandidateFromSearch(el.dataset.tno, el); break;
+      case 'match-ts-detail': toggleDetail(el, 'ts'); break;
       case 'match-create-links':
         createMatchLinks(el);
         break;
@@ -5131,12 +5400,7 @@ window.LNAdmin = (function () {
       case 'match-copy-rec': copyRecSummary(el); break;
       case 'match-copy-msg': {
         const ta = document.getElementById(el.dataset.target);
-        if (ta) copyText(ta.value, '문구를 복사했습니다. 카카오톡에 그대로 붙여넣어 보세요.');
-        break;
-      }
-      case 'match-sms-msg': {
-        const ta = document.getElementById(el.dataset.target);
-        if (ta) openSms(ta.dataset.phone, ta.value, '문자');
+        if (ta) copyText(ta.value, '문구를 복사했습니다. 카톡에 그대로 붙여넣어 보세요.');
         break;
       }
       case 'cal-prev': calShift(-1); break;
