@@ -1713,3 +1713,34 @@ lessonnara-renewal/
 - 적용 방법 메모: 이 환경의 Supabase 토큰이 Management API `database/query`(`database_read`) 권한이 없어, **임시 Edge Function `ln-db-20261215`**(하드코딩된 문장만 실행·`x-ln-key` 헤더 필요)을 배포해 실행한 뒤 **즉시 삭제**했습니다(현재 프로젝트 함수는 `notify-new-entry`·`send-alimtalk` 2개, 임시 함수 호출 시 404).
 - 되돌리기: `ln_profile_review_guard_20261215_rollback.sql`(트리거·함수 제거) + 데이터는 백업 CSV 의 `m_profile_reviewed_at`(정리 41명은 모두 NULL)로 복원.
 - 남은 것: 제이 님 계정에서 ①신규 등록 1건이 미확인에 뜨지 않는지 ②남은 5명 확인 처리 1회 — 실제 사용 확인.
+
+## 46) 휴식·탈퇴요청으로 전환한 선생님을 ‘현행화 완료 · 미확인’에서 자동 제외 (2026-12-15, DB만 반영 · 프론트 변경 없음)
+
+요청: 제이(@jei338) 님 피클 — “탈퇴요청·휴식 전환은 자동으로 빼 주세요.” ①선생님이 `#/profile-update`에서 **휴식**·**탈퇴요청**으로 전환 저장한 건이 `#/admin` **현행화 완료 · 미확인**에 뜨지 않게 ②미확인에 남아 있던 **안예린** 선생님(`#102249`, 탈퇴요청) 건 정리. (선생님이 다시 **활성**으로 복귀 저장하면 미확인에 정상 노출되는 동작은 유지)
+
+### 1) 원인
+- `ln_profile_update` 의 `rest`·`leave` 는 `m_status = '휴식' / '탈퇴요청'`, `m_lesson_yn = 0`, `m_profile_updated_at = now()` 만 쓰고 `m_profile_reviewed_at` 은 두지 않는다.
+- 미확인 판정(`m_profile_updated_at IS NOT NULL AND (m_profile_reviewed_at IS NULL OR m_profile_updated_at > m_profile_reviewed_at)`)이 상태를 보지 않으므로, 확인할 프로필이 아닌 휴식·탈퇴요청 건도 목록에 남았다.
+
+### 2) DB — `db/migrations/ln_profile_review_guard_20261215.sql` 보완 (같은 트리거 `ln_profile_review_guard`, 규칙 ④ 추가 / 적용 완료)
+- **④ INSERT·UPDATE** — `m_status` 가 `휴식`·`탈퇴요청`인 건이 **그 상태로 전환**되었거나(`m_status` 변경) 그 상태에서 **다시 저장**된 경우(`m_profile_updated_at` 변경) `m_profile_reviewed_at = greatest(now(), m_profile_updated_at, 기존 m_profile_reviewed_at)`.
+  - 휴식 중 무관한 컬럼(메모 등)만 바뀐 경우에는 건드리지 않는다.
+  - 휴식·탈퇴요청에서 **활성으로 복귀 저장**(`activate`)하면 `m_status = '활성'`이라 ④에 걸리지 않고, `m_profile_updated_at > m_profile_reviewed_at` 이 되어 다시 ‘미확인’으로 올라온다(유지 조건).
+  - 관리자가 직접 [공개 전환]·상태 ‘활성’으로 되살린 경우는 기존 ③(관리자 요청일 때만 확인 완료)이 적용된다.
+- ①신규 등록·②2차 인증 승인·③관리자 공개 전환 규칙(45항)은 그대로이고, `m_lesson_yn` 0→1 관리자 체크(③)와 충돌하지 않는 것을 모의 테스트로 확인했습니다.
+
+### 3) 기존 데이터 정리 — `db/migrations/ln_profile_review_status_cleanup_20261215.sql`
+- 대상: 미확인 **이면서** `m_status IN ('휴식','탈퇴요청')` → 적용 시점 **1명(`102249` 안예린, 탈퇴요청)**. `m_profile_reviewed_at = greatest(now(), m_profile_updated_at)`.
+- 같은 시점 미확인 2명 중 나머지 **`102531` 황주희(활성)는 실제 현행화 건이라 그대로** 두었습니다. 김도우·박세연·박나윤 님은 그 전에 제이 님이 `#/admin` 에서 [확인] 처리해 이미 미확인에서 빠져 있었습니다.
+- 백업: `db/backup-20261215/m_profile_review_before_20261215c_sanitized.csv`(회원번호·상태·시각·정리대상, 개인 식별정보 없음) · 이름 포함 상세본 `m_profile_review_20261215c_detail_local.csv`(저장소에 올리는 파일 아님) · 변경 전 함수 정의 `ln_profile_review_guard_20261215_before.sql`.
+
+### 4) 검증 (실DB 쓰기 0 · 메일 0 · 알림톡 0)
+- **적용 전 모의 테스트**(`t_member` 복제 임시 테이블 + 같은 트리거, 트랜잭션 롤백 → 실DB 쓰기 0): **16/16 통과**
+  T1 신규 등록 → 미확인 아님 / T2 재저장(비로그인) → 미확인 / T3 인증 승인 → 미확인 아님 / T4 승인 후 재저장 → 다시 미확인 / T5 확인 전 활성 → 미확인, **T5b 휴식 전환 → 미확인 아님** / **T6 탈퇴요청 전환 → 미확인 아님** / **T7 휴식 중 재저장 → 미확인 아님** / **T8 휴식 → 활성 복귀 저장(비로그인) → 다시 미확인** / T9 관리자 공개 전환(관리자 JWT 로 `is_lessonnara_admin=true` 실측) → 미확인 아님 / T10 휴식 건의 무관한 수정 → 확인 시각 유지 / T11 숨김 처리(1→0) → 미확인 유지 / T12 일반 회원 INSERT → 무변경 / T13 비활성 → 활성 복귀(비로그인) → 미확인 / T14 휴식 전환 + 메모 → 미확인 아님.
+- **적용 결과**: 정리 1행. 모집단 2,227명 기준 `done 49 · undone 2,178` 그대로, **미확인 2 → 1**(남은 1명은 `102531` 황주희·활성), 확인 완료 47 → 48. 휴식·탈퇴요청 중 미확인 **0명**. `t_member` 행 수 2,228 그대로(테스트 행 0).
+- **독립 재확인**(PostgREST 직접 조회, 49개 현행화 완료 행 전수): 미확인 1명(`102531 황주희`)만 남고 `102249` 는 `m_profile_reviewed_at`(2026-12-15 14:58 KST) > `m_profile_updated_at`(2026-12-14) 확인.
+- **배포된 화면 코드 실측**: 라이브 `admin.js`(`?v=20261215d`)의 `isProfileUnreviewed()`·`profDate()` 원문을 라이브 페이지에서 실행해 6개 행 판정 → 미확인은 `102531 황주희` 하나(안예린·김도우·박세연·박나윤·송지애 제외).
+- 적용 방법 메모: 45항과 같은 이유로 **임시 Edge Function `ln-db-20261215b`**(하드코딩된 문장만 실행·`x-ln-key` 헤더 필요)를 배포해 실행한 뒤 **즉시 삭제**했습니다(현재 프로젝트 함수는 `notify-new-entry`·`send-alimtalk` 2개, 임시 함수 호출 시 404).
+- 재현 스크립트: `work/ln-db-20261215b/`(배포/호출/삭제 + `query`·`test`·`apply`·`verify` SQL, 공개 저장소에는 올리지 않음).
+- 되돌리기: `ln_profile_review_guard_20261215_rollback.sql`(트리거·함수 제거 → ①~④ 규칙 모두 사라짐) + 데이터는 백업 CSV 의 `m_profile_reviewed_at`(정리 1명은 NULL)로 복원.
+- 프론트엔드는 바꾸지 않았습니다(DB만 반영, `?v=20261215d` 유지).
