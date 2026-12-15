@@ -1053,7 +1053,7 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-login-foot{margin:16px 0 0;font-size:12px;color:var(--muted);text-align:center;line-height:1.6}
 .adm-alert{background:#fff2f2;border:1px solid #e8ded2;color:#b42318;border-radius:12px;padding:10px 13px;font-size:13px;font-weight:600;margin-bottom:6px}
 
-.adm-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px;margin:22px 0 18px}
+.adm-summary{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:11px;margin:22px 0 18px}
 .adm-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius-md);padding:16px 18px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:2px}
 .adm-card.is-clickable{font-family:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
 .adm-card.is-clickable:hover{border-color:var(--violet-400);box-shadow:var(--shadow-md)}
@@ -1312,6 +1312,11 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-check{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--ink-2);cursor:pointer}
 .adm-check input{width:16px;height:16px;accent-color:var(--violet-600)}
 .adm-fhint{font-size:11.5px;color:var(--muted);line-height:1.5}
+
+/* 카드 7개(2026-12-15 ‘현행화 완료’ 추가) — 태블릿 폭에서는 4+3으로 나눠 글자가 눌리지 않게 */
+@media (min-width:861px) and (max-width:1180px){
+  .adm-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 
 @media (max-width:860px){
   .adm-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
