@@ -893,6 +893,7 @@ window.LNAdmin = (function () {
         summaryCard('레슨 신청', 'lesson', 't_bbs_type_formail 총 건수') +
         summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청', null, 'tab-pending') +
         summaryCard('서류 검토 대기', 'verify', '서류 확인 후 인증 승인', null, 'tab-verify-queue', '검토 대기만 보기 →') +
+        summaryCard('현행화 완료', 'profile', '프로필 현행화한 선생님', null, 'tab-profile-done', '완료 선생님 보기 →') +
         summaryCard('선생님', 'teacher', '공개 노출 선생님') +
         summaryCard('전체 회원', 'member', '가입 회원 전체') +
         summaryCard('오늘 방문자', 'visit', '누적 –명 · 어제 –명', 'adm-card-visit') +
@@ -937,6 +938,14 @@ window.LNAdmin = (function () {
     apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_verify_photo_path=not.is.null',
       'm_verified=not.is.true', 'm_status=not.in.' + enc('(탈퇴,탈퇴요청)')])
       .then((r) => setCount('verify', r.total)).catch(() => {});
+    /* 현행화 완료: 선생님 관리 탭 ‘현행화 여부 = 현행화 완료’ 필터와 완전히 같은 기준(2026-12-15)
+       목록은 ‘활성(m_lesson_yn=1) 전체 + 비활성(m_lesson_yn=0) 중 과목·선생님 구분이 있는 계정’을
+       불러온 뒤 m_profile_updated_at 이 빈값이 아닌 행만 남기므로, 카드도 같은 두 조건을 더해 센다. */
+    Promise.all([
+      apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.1', 'm_profile_updated_at=not.is.null']),
+      apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_lesson_yn=eq.0', 'm_subject_1=not.is.null',
+        'm_teacher_type=not.is.null', 'm_profile_updated_at=not.is.null']),
+    ]).then((rs) => setCount('profile', Number(rs[0].total || 0) + Number(rs[1].total || 0))).catch(() => {});
     paintVisitStats();
   }
   /* 오늘·누적·어제 방문자 — 공개 화면에는 표시하지 않고 관리자 화면에서만 보여 준다 */
@@ -4530,6 +4539,16 @@ window.LNAdmin = (function () {
         switchTab('teachers');
         const box = document.getElementById('adm-verify-queue');
         if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        break;
+      }
+      /* 상단 ‘현행화 완료’ 카드 → 선생님 관리 탭에서 현행화 여부 ‘현행화 완료’만 (2026-12-15) */
+      case 'tab-profile-done': {
+        const keep = state.teacher.all;
+        state.teacher = blankTeacher(keep);
+        state.teacher.prof = 'done';
+        switchTab('teachers');
+        const bar = document.getElementById('adm-teacher-activebar');
+        if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
         break;
       }
       /* ‘검토 대기’ 안내바의 전체 보기 → 인증 필터만 해제 */
