@@ -1655,3 +1655,31 @@ lessonnara-renewal/
 - 되돌리기: 화면은 `assets/js/admin.js`·`assets/css/style.css`·`index.html` 을 직전 커밋(`9411b65`)으로, DB 는 `ln_profile_review_20261215_rollback.sql` + `ln_match_search_20261215_rollback.sql`(직접 추가한 후보 행은 화면 [후보 제외]로).
 - 남은 것: 실제 제이 님 계정에서 확인 완료 1건·직접 검색 1회 사용 확인(관리자 비밀번호 없이 모의 세션으로만 검증).
 - 라이브(`_test/admin-review-live-20261215c.py`): **27/27 통과** — 세 주소(`lessonnara.com/?v=20261215c` · `github.io/lessonnara`(301→apex) · `github.io/jenna-office/lessonnara`) 모두 자산 `?v=20261215c` 7곳·이전 버전 문자열 0, `admin.js` 에 새 기능(확인 완료 RPC·직접 검색·4단계·일괄 버튼) 포함, `#/home`·`#/teachers`·`#/lessons`·`#/notices` 렌더·가로 넘침 0, 관리자 로그인 화면 정상(로그인 시도 없음), 콘솔 오류 0·4xx/5xx 0. 실서버 쓰기·메일 0건. 스크린샷 `live-*-home.png` 3장 + `live-lessonnara.com-admin-login.png`.
+
+## 44) 카카오 알림톡(솔라피) 발송 · 현행화 미확인 체크박스 확인 · 선생님 상세 문자 버튼 제거 (2026-12-15, v=20261215d)
+
+요청: 제이(@jei338) 님 피클 — ①매칭 1단계 후보에게 카카오 알림톡으로 매칭 안내 보내기 ②현행화 완료(미확인) 목록에서 체크박스로 골라 확인 완료 + 행 끝 [확인] 버튼 ③선생님 상세에 남은 `sms:` 문자 버튼 제거.
+
+### 1) 솔라피 연동 (백엔드)
+- **Edge Function `send-alimtalk`** (`supabase/functions/send-alimtalk/index.ts`, 배포 완료 · `verify_jwt:false` · version 1 · ACTIVE):
+  - 관리자 세션 검증(`is_lessonnara_admin` RPC) → `ln_admin_match_state` 로 후보·응답 토큰 조회 → 레슨 상세는 service_role 로 1행 조회 → 템플릿 변수 9개 조립 → 솔라피 v4 API(`messages/v4/send`, HMAC-SHA256 헤더) 발송.
+  - **`dryRun:true` 미리보기**: 발송 없이 치환된 본문·템플릿 상태를 돌려준다(버튼이 먼저 부름).
+  - **템플릿 상태 가드**: 발송 전 `GET /kakao/v2/templates/{id}` 로 상태를 확인해 **APPROVED(검수 완료)일 때만** 발송. INSPECTING(검수 중)이면 409 + "카카오 알림톡 템플릿이 아직 '검수 중' 상태입니다…" 안내와 함께 차단(상태값 5분 캐시).
+  - `disableSms: true`(문자 대체발송 금지), CORS는 lessonnara.com·github.io·127.0.0.1만 허용, 결과를 `ln_notify_log`(kind=`alimtalk`, recipients 는 끝4자리 마스킹)에 기록.
+  - **Secrets 등록 완료**: `SOLAPI_API_KEY` · `SOLAPI_API_SECRET` · `SOLAPI_PFID` · `SOLAPI_TEMPLATE_ID` · `SITE_URL` (API Key/Secret 은 함수 Secret 에만 있고 저장소·함수 코드에 없음 — `git grep` 0건 확인).
+  - 템플릿: '레슨매칭 배정 안내' (`KA01TP261215021010882EvHmd3yr9BC` · code `USFAh5Jyqc`) / 채널 `KA01PF261215020350394nIUtGo1yfbt`(@레슨나라방문레슨). 변수 9개 — 선생님이름·레슨번호·과목(학년·수준)·지역(시·도 시·군·구, 상세주소 비공개)·희망일정(요일+오전/오후 시간)·레슨비(주 N회 M분 + data.js 요금표 예상 레슨비)·시작예정·상세링크(`#/lesson/{no}`)·응답링크(`#/respond?token=`).
+- **배포 검증(실발송 0건)**: 비인증 POST → 401 `{"ok":false,"error":"관리자 로그인이 필요합니다."}`, 가짜 토큰 → 401, OPTIONS → 204 + `Access-Control-Allow-Origin: https://lessonnara.com`, GET → 405. `ln_notify_log` 는 blocked/sent/failed 만 기록.
+
+### 2) 화면 — `assets/js/admin.js` · `assets/css/style.css`
+- **[알림톡 발송] 버튼**: 매칭 1단계 후보 행의 [섭외 문구 복사] 옆(미등록 직접지원 후보는 제외). 누르면 ①서버 미리보기 → ②confirm(선생님 이름·연락처 끝자리·레슨번호·치환된 본문 전문) → ③발송. 템플릿이 검수 중이면 confirm 문구에 그 사실을 알리고 실제 발송 호출을 하지 않으며, 409 차단·실패 시에는 솔라피 오류 메시지를 그대로 토스트로 안내. 성공 토스트에 선생님·마스킹 번호·레슨번호 표시.
+- **현행화 완료(미확인) 목록**: 행마다 체크박스(행 클릭으로 상세가 열리지 않게 분리) + 행 끝 **[확인]** 버튼(상세 진입 없이 즉시 `ln_admin_mark_profile_reviewed([m_no])` → 목록에서 제거·상단 카드 감소) + 상단 바에 **[전체 선택]** 체크박스와 **[선택한 항목 확인 완료 (N)]** 버튼(confirm 에 건수). 기존 [현재 목록 모두 확인 완료]는 그대로 유지. 확인 후 남은 미확인에 없는 체크는 자동 정리.
+- **선생님 상세 문자 버튼 제거**: [인증 요청 문자](`teacher-verify-sms`)·현행화 문구 2종의 [문자 보내기](`teacher-profile-sms`)·`smsButton()` 헬퍼·`smsProfileMessage()` 를 삭제(안내 문구도 "두 문구 중 골라 복사해 카카오톡으로 보내 주세요"로 정리). 미인증 목록의 [문자] 1곳만 남긴다.
+- `index.html` 자산 7곳 `?v=20261215d`.
+
+### 3) 검증 (실DB 쓰기 0 · 메일 0 · 알림톡 실발송 0)
+- 함수 로컬 실행 테스트(`_test/send-alimtalk-20261215d.mjs`, 배포할 그 코드를 Node 로 실행 + fetch 가로채기): **56/56 통과** — 인증 401/403·CORS, 변수 9개 매핑(실DB 레슨 #3198·#1616·#1646·#1641), 검수 중 발송 차단(솔라피 발송 호출 0건), APPROVED 가정 시 payload(to·pfId·templateId·variables 9개·disableSms·HMAC 헤더), 예외 6종, 실제 솔라피는 **읽기 전용 템플릿 조회만**(INSPECTING 확인).
+- 관리자 화면 모의(`_test/alimtalk-20261215d.py`): 전 항목 통과 — 버튼 노출, 확인창 내용(이름·010-****-5678·#3198·치환 본문), dryRun/발송 payload·관리자 토큰 헤더, 성공/검수중/409/실패 토스트, 브라우저→api.solapi.com 요청 0건.
+- 현행화 미확인 UI(`_test/review-check-sms-20261215d.py`): **모두 통과** — 미확인 행 3개에 체크박스·[확인], 체크 2명 → RPC `p_member_ids=[2명]`·목록 제거·토스트, 행 끝 [확인] → 단건 RPC·**상세 안 열림**, 전체 선택, 기존 [현재 목록 모두 확인 완료] 유지, 상세 `sms:`·[인증 요청 문자]·[문자 보내기] 0건·카톡 복사 유지. 스크린샷 4장(`work/ln-alimtalk/review-01~04-*.png`).
+- 회귀(`_test/admin-review-match-20261215c.py`): **61/61 통과**(D16 검사를 '상세 문자 버튼 0건'으로 갱신 — 이번 요청으로 상세의 문자 버튼도 제거). `match-ux-5-20261215.py` 는 4단계 개편(v=20261215c) 이전 레이아웃 기준이라 제외.
+- 라이브(`_test/live-20261215d.py`): 세 주소(lessonnara.com · github.io/lessonnara · github.io/jenna-office/lessonnara) 모두 자산 `?v=20261215d` 7곳·이전 버전 문자열 0·`admin.js` 에 알림톡 기능 포함·모바일 390 가로 넘침 0·콘솔 오류 0·Edge Function 호출 0. 관리자 로그인 화면 정상.
+- 솔라피 실발송(실제 알림톡·문자·이메일): **0건**. 템플릿이 검수 중이므로 서버가 발송을 차단하는 상태이며, 검수 완료(APPROVED) 후부터 버튼이 실제로 발송합니다.
