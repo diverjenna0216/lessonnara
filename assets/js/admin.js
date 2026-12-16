@@ -1827,6 +1827,7 @@ window.LNAdmin = (function () {
           cell2(majorMain, majorSub, majorMain + (majorSub ? ' · ' + majorSub : '')) +
           cell2(dateOf(r.m_access_date), '최근 ' + dateOf(r.m_visit_date), '가입일 ' + dateOf(r.m_access_date) + ' · 최근 접속일 ' + dateOf(r.m_visit_date)) +
           '<span class="adm-rowselcell adm-doccell">' +
+            '<button class="btn btn-soft btn-sm adm-prof-alimtalk" type="button" data-admin-action="prof-alimtalk" data-id="' + esc(r.m_user_no) + '" title="' + esc(dash(r.m_name)) + ' 선생님께 ‘선생님 정보 업데이트 안내’ 알림톡을 보냅니다 (받는 분·내용 확인 후 발송)">정보 업데이트 알림톡</button>' +
             (unreviewed
               ? '<button class="btn btn-soft btn-sm adm-prof-ok" type="button" data-admin-action="prof-review" data-id="' + esc(r.m_user_no) + '" title="상세를 열지 않고 바로 현행화 확인 완료로 표시">확인</button>'
               : '') +
@@ -2247,7 +2248,7 @@ window.LNAdmin = (function () {
         : '') +
       profileReviewHtml(r) +
       '<div class="adm-manage-row">' +
-        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 <b>복사해</b> 카카오톡으로 보내 주세요. (자동 발송 없음)</p>' +
+        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 <b>복사해</b> 카카오톡으로 보내거나, 아래 <b>[정보 업데이트 알림톡]</b>으로 바로 보낼 수 있습니다. (전체 일괄 발송 없음 · 1명씩 확인 후 발송)</p>' +
         '<p class="adm-dim">2026-12-09부터 링크를 열면 <b>성함 + 출생연도</b> 본인확인을 먼저 합니다. 5회 오입력 시 30분 잠금.</p>' +
         gateNote +
         '</div>' +
@@ -2266,6 +2267,10 @@ window.LNAdmin = (function () {
         '<div class="adm-pf-line">' +
           '<span class="adm-pf-label">12월 개편·인증 혜택 강조형</span>' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-copy" data-kind="dec" data-id="' + esc(r.m_user_no) + '">문구 복사</button>' +
+        '</div>' +
+        '<div class="adm-pf-line">' +
+          '<span class="adm-pf-label">카카오 알림톡 <span class="adm-dim" style="font-weight:600">(바로 발송)</span></span>' +
+          '<button class="btn btn-primary btn-sm" type="button" data-admin-action="prof-alimtalk" data-id="' + esc(r.m_user_no) + '" title="' + esc(dash(r.m_name)) + ' 선생님께 ‘선생님 정보 업데이트 안내’ 알림톡을 보냅니다 (받는 분·내용 확인 후 발송)">정보 업데이트 알림톡</button>' +
         '</div>' +
       '</div>' +
       '<dl class="adm-fields">' +
@@ -3247,6 +3252,51 @@ window.LNAdmin = (function () {
       if (r.status === 401) { sessionExpired(); return; }
       if (r.ok && r.data && r.data.ok === true) {
         toastAdmin('알림톡을 보냈습니다 — ' + (r.data.teacher || c.name || '선생님') + ' 선생님(' + (r.data.toMasked || phoneTail(c.phone)) + ') · 레슨 #' + lessonNo);
+        return;
+      }
+      if (r.status === 409) {
+        toastAdmin('발송되지 않았습니다 — ' + alimtalkError(r));
+        return;
+      }
+      toastAdmin('알림톡 발송 실패 — ' + alimtalkError(r));
+    } catch (err) {
+      toastAdmin('알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || ''));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  /* ---------- 카카오 알림톡 (템플릿 2 · 선생님 정보 업데이트 안내) ----------
+     2026-12-16 제이 님 요청. 선생님 1명씩 관리자가 직접 누른다(일괄 발송 없음 —
+     카카오 심사상 ‘수신자 액션에 의한 1회성 안내’만 허용).
+     누르면 ①서버 미리보기(dryRun) → ②확인창(선생님 이름·연락처·보낼 내용) → ③발송. */
+  async function sendProfileAlimtalk(teacherNo, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const p = await callAlimtalk({ templateKey: 'profile_update', teacher_no: Number(teacherNo), dryRun: true });
+      if (p.status === 401) { sessionExpired(); return; }
+      if (!p.ok || !p.data || p.data.ok !== true) { toastAdmin(alimtalkError(p)); return; }
+      const d = p.data;
+      const msg = [
+        '[정보 업데이트 알림톡]',
+        '받는 분: ' + (d.teacher || '선생님') + ' 선생님 · ' + (d.toMasked || '연락처 확인 필요'),
+        '',
+        '── 보낼 내용 ──',
+        String(d.preview || ''),
+        '',
+        d.willBlock
+          ? '※ 템플릿이 ' + (d.templateStatusText || '검수 중') + ' 상태입니다. 지금은 실제 발송을 하지 않습니다.'
+          : '위 내용으로 선생님께 알림톡을 보낼까요?',
+      ].join('\n');
+      if (!window.confirm(msg)) return;
+      if (d.willBlock) {
+        toastAdmin('템플릿이 아직 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 발송하지 않았습니다. 검수 완료 후 보낼 수 있습니다.');
+        return;
+      }
+      const r = await callAlimtalk({ templateKey: 'profile_update', teacher_no: Number(teacherNo) });
+      if (r.status === 401) { sessionExpired(); return; }
+      if (r.ok && r.data && r.data.ok === true) {
+        toastAdmin('정보 업데이트 알림톡을 보냈습니다 — ' + (r.data.teacher || '선생님') + ' 선생님(' + (r.data.toMasked || '') + ')');
         return;
       }
       if (r.status === 409) {
@@ -5489,6 +5539,7 @@ window.LNAdmin = (function () {
         break;
       }
       case 'match-alimtalk': sendAlimtalk(el.dataset.id, el); break;
+      case 'prof-alimtalk': sendProfileAlimtalk(el.dataset.id, el); break;
       case 'match-copy-summary': {
         const c = candById(el.dataset.id);
         if (c && matchState.st) copyText(parentSummaryText(c, matchState.st), '학부모 전달용 프로필 요약을 복사했습니다.');

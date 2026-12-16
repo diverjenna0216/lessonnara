@@ -1167,6 +1167,8 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-row-teacher .adm-row-pick{display:inline-flex;align-items:center;justify-content:flex-start;min-width:22px;cursor:pointer}
 .adm-row-teacher .adm-row-pick input{width:16px;height:16px;accent-color:var(--violet-600,#6d5bd0);cursor:pointer}
 .adm-row-teacher .adm-prof-ok{white-space:nowrap}
+/* 선생님 정보 업데이트 알림톡(템플릿 2) — 2026-12-16 제이 님 요청 · 1명씩 수동 발송 */
+.adm-row-teacher .adm-prof-alimtalk{white-space:nowrap;height:30px;min-height:30px;padding:0 9px;font-size:11.5px;font-weight:800;border-radius:9px}
 .adm-row-teacher-head-pick{min-width:22px}
 .adm-saveid{margin-top:9px}
 .adm-saveid span{font-size:12.5px;color:var(--ink-2)}
