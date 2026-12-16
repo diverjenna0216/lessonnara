@@ -1,6 +1,6 @@
 /* =========================================================
    레슨나라 — 토큰 링크 화면 (로그인 없이)
-   #/respond?token=...   #/match-report?token=...   선생님 응답·일정·정산
+   #/respond?token=...   #/match-report?token=...   선생님 응답·일정 (2026-12-16 레슨비·정산 화면은 관리자 전용으로 분리)
    #/deposit?token=...   학부모님 매칭 확정 안내(확정 선생님 연락처)
                         ※ 2026-12-06 방문상담 예치금 폐지 — 예전에 보낸 학부모 링크도 이 화면으로 열린다.
    #/profile-update?token=...  선생님 프로필 현행화(활동/휴식/탈퇴·인증 신청)
@@ -34,7 +34,8 @@ window.LNMatch = (function () {
   const STAGES = ['신규문의', '상담완료', '선생님 응답대기', '학부모 선택대기', '방문상담 예정', '첫수업/정산대기', '완료'];
   /* 2026-12-09 제이(@jei338) 요청: 화면 표기만 짧게 — ‘선생님 응답대기’→‘응답대기’, ‘학부모 선택대기’→‘선택대기’.
      DB 값·RPC가 주는 stage 문자열은 원문 그대로 비교하고(stageKey), 단계 막대를 그릴 때만 stageText()로 줄인다. */
-  const STAGE_SHORT = { '선생님 응답대기': '응답대기', '학부모 선택대기': '선택대기' };
+  /* 2026-12-16: 선생님 링크 진행 막대에서도 ‘정산’ 글자는 빼고 ‘첫수업 시작’으로 표기(DB 값은 그대로). */
+  const STAGE_SHORT = { '선생님 응답대기': '응답대기', '학부모 선택대기': '선택대기', '첫수업/정산대기': '첫수업 시작' };
   const stageText = (s) => STAGE_SHORT[s] || (s === '예치금 대기' ? '방문상담 예정' : s);
   const stageKey = (s) => (s === '예치금 대기' ? '방문상담 예정' : s);
 
@@ -321,74 +322,27 @@ window.LNMatch = (function () {
         '</div>' +
         '<label class="tk-label" for="tk-first">첫 수업 시작일 <span class="tk-req">필수</span></label>' +
         '<input class="input" id="tk-first" type="date" value="' + esc(c.first_lesson_date || '') + '" required />' +
-        '<label class="tk-label" for="tk-fee">월 수업료 (원) <span class="tk-req">필수</span></label>' +
-        '<input class="input" id="tk-fee" type="number" min="0" step="10000" placeholder="예: 160000" value="' + esc(c.monthly_fee || '') + '" />' +
-        '<div class="tk-calc" id="tk-calc">' + calcHtml(c.monthly_fee, st) + '</div>' +
         '<label class="tk-label" for="tk-note">기타 요구사항·메모 (선택)</label>' +
         '<textarea class="input" id="tk-note" rows="3" style="min-height:78px" maxlength="500" ' +
           'placeholder="예: 가능 시간, 주차 여부, 준비물 등 매니저에게 전할 내용">' +
           esc(respondUI.memo || c.avail_note || '') + '</textarea>' +
-        '<label class="tk-check"><input type="checkbox" id="tk-agree"' + (c.agree_at ? ' checked' : '') + ' /> ' +
-          '매칭 수수료(첫 달 레슨비의 ' + esc(calcRate(st)) + '%) 정산과 <b>직거래 금지</b> 안내에 동의합니다.</label>' +
-        '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="report">일정·정산 저장</button>' +
+        '<button class="btn btn-primary btn-lg btn-block" type="button" data-tk-action="report">일정 저장</button>' +
       '</div>');
   }
 
+  /* 2026-12-16 제이(@jei338) 요청: 선생님 링크에서는 일정만 보여 준다(레슨비·수수료·정산 내역은 관리자 화면 전용). */
   function reportCard(st) {
     const c = st.candidate || {};
     if (!c.report_at) return '';
-    const support = Number(c.fee_parent_support || 0);
-    const pays = c.fee_parent_pays != null ? Number(c.fee_parent_pays) : Math.max(Number(c.monthly_fee || 0) - support, 0);
     return '<div class="tk-card tk-flow-card done">' +
       '<div class="tk-flow-head"><span class="tk-flow-num">✓</span>' +
-        '<div class="tk-flow-title"><h2>입력한 일정·정산</h2><p>접수되었습니다. 변경이 필요하면 매니저에게 알려 주세요.</p></div>' +
+        '<div class="tk-flow-title"><h2>입력한 일정</h2><p>접수되었습니다. 변경이 필요하면 매니저에게 알려 주세요.</p></div>' +
         '<span class="tk-flow-tag done">완료</span></div>' +
       '<dl class="tk-list">' +
         '<div><dt>방문상담</dt><dd>' + esc(dash(c.consult_date)) + (c.consult_time ? ' ' + esc(c.consult_time) : '') + '</dd></div>' +
         '<div><dt>첫 수업</dt><dd>' + esc(dash(c.first_lesson_date)) + '</dd></div>' +
-        '<div><dt>월 수업료</dt><dd>' + won(c.monthly_fee) + '</dd></div>' +
-        '<div><dt>총 매칭 수수료 (' + esc(c.fee_rate || 50) + '%)</dt><dd>' + won(c.fee_total) + '</dd></div>' +
-        '<div><dt>학부모 실입금액 (선생님께)</dt><dd>' + won(pays) + (support > 0 ? ' <span class="tk-dim">(첫 달 레슨비 − 학부모 할인 ' + won(support) + ')</span>' : '') + '</dd></div>' +
-        (support > 0 ? '<div><dt>학부모 할인분 레슨나라 부담</dt><dd>-' + won(support) + '</dd></div>' : '') +
-        '<div><dt>선생님 → 레슨나라 입금액</dt><dd><b>' + won(c.fee_remaining) + '</b></dd></div>' +
       '</dl>' +
-      (c.agree_at ? '<p class="tk-note">수수료 정산·직거래 금지 안내에 동의하셨습니다.</p>' : '') +
     '</div>';
-  }
-
-  function calcRate(st) {
-    const base = Number(((st || {}).settings || {}).fee_rate || 50);
-    const c = (st || {}).candidate || {};
-    if (c.fee_rate != null) return Number(c.fee_rate);
-    return base;
-  }
-
-  function calcSupport(st) {
-    const c = (st || {}).candidate || {};
-    if (c.fee_parent_support != null) return Number(c.fee_parent_support);
-    return Number((((st || {}).lesson) || {}).parent_support_auto || 0);
-  }
-
-  function calcHtml(fee, st) {
-    const settings = (st || {}).settings || {};
-    const base = Number(settings.fee_rate || 50);
-    const rate = calcRate(st);
-    const support = calcSupport(st);
-    const n = Number(fee || 0);
-    if (!n) return '<span class="tk-dim">월 수업료를 입력하면 수수료가 자동 계산됩니다.</span>';
-    const total = Math.round(n * rate / 100);
-    const pays = Math.max(n - support, 0);
-    const raw = total - support;
-    const remain = Math.max(raw, 0);
-    return (support > 0 ? '<div class="tk-calc-badge">12월 학부모 할인 ' + won(support) + ' 적용 · 레슨나라 부담</div>' : '') +
-      (rate < base ? '<div class="tk-calc-badge">친구 추천 이벤트 수수료 ' + rate + '% 적용</div>' : '') +
-      '<div class="tk-calc-row"><span>첫 달 레슨비</span><b>' + won(n) + '</b></div>' +
-      (support > 0 ? '<div class="tk-calc-row"><span>12월 학부모 할인</span><b>-' + won(support) + '</b></div>' : '') +
-      '<div class="tk-calc-row"><span>학부모 실입금액 (선생님께)</span><b>' + won(pays) + '</b></div>' +
-      '<div class="tk-calc-row"><span>총 매칭 수수료 (' + rate + '%)</span><b>' + won(total) + '</b></div>' +
-      (support > 0 ? '<div class="tk-calc-row"><span>학부모 할인분 레슨나라 부담</span><b>-' + won(support) + '</b></div>' : '') +
-      '<div class="tk-calc-row tk-calc-total"><span>선생님 → 레슨나라 입금액</span><b>' + won(remain) + '</b></div>' +
-      (raw < 0 ? '<div class="tk-calc-warn">학부모 할인분이 수수료보다 많아 잔액은 0원으로 처리됩니다.</div>' : '');
   }
 
   function stageBar(stageName) {
@@ -872,11 +826,6 @@ window.LNMatch = (function () {
       if (wrap) wrap.hidden = !need;
       if (grade && !need) grade.value = '';
     });
-    root.addEventListener('input', (e) => {
-      if (!e.target || e.target.id !== 'tk-fee') return;
-      const box = document.getElementById('tk-calc');
-      if (box) box.innerHTML = calcHtml(e.target.value, current.st || {});
-    });
   }
 
   function handleAction(btn, root) {
@@ -1004,16 +953,13 @@ window.LNMatch = (function () {
       const consult = (document.getElementById('tk-consult') || {}).value || '';
       const consultTime = ((document.getElementById('tk-consult-time') || {}).value || '').trim();
       const first = (document.getElementById('tk-first') || {}).value || '';
-      const fee = Number((document.getElementById('tk-fee') || {}).value || 0);
-      const agree = !!(document.getElementById('tk-agree') || {}).checked;
       const note = ((document.getElementById('tk-note') || {}).value || '').trim();
       if (!consult) { toast('방문상담 날짜를 선택해 주세요.', true); const el = document.getElementById('tk-consult'); if (el) el.focus(); return; }
       if (!first) { toast('첫 수업 시작일을 선택해 주세요.', true); const el = document.getElementById('tk-first'); if (el) el.focus(); return; }
-      if (!fee) { toast('월 수업료를 입력해 주세요.', true); return; }
-      if (!agree) { toast('수수료 정산·직거래 금지 안내에 동의해 주세요.', true); return; }
       btn.disabled = true;
-      API.rpc('ln_match_report', { p_token: current.token, p_consult_date: consult, p_first_lesson: first, p_monthly_fee: fee, p_agree: agree, p_consult_time: consultTime || null, p_note: note || null })
-        .then((r) => { toast('저장했습니다. 선생님 → 레슨나라 입금액 ' + won(r && r.fee_remaining)); renderRespond(root); })
+      /* 선생님 링크 저장은 일정만 보낸다. 레슨비·수수료·정산 저장은 관리자(#/admin) 정산 계산기에서만 한다. */
+      API.rpc('ln_match_report', { p_token: current.token, p_consult_date: consult, p_first_lesson: first, p_consult_time: consultTime || null, p_note: note || null })
+        .then(() => { toast('일정을 저장했습니다.'); renderRespond(root); })
         .catch((err) => { btn.disabled = false; toast((err && err.message) || '저장하지 못했습니다.', true); });
       return;
     }
