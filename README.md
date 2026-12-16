@@ -1857,3 +1857,37 @@ lessonnara-renewal/
 - **레이아웃(`_test/verify-layout-widths-20261216e.py`)**: 360·390·430·600·700·820·980·1024·1280·1360px 10개 폭 전부 통과 — 가로 스크롤·행 밖 넘침·버튼 겹침·라벨 잘림 0.
 - **회귀**: `_test/review-check-sms-20261215d.py`(상세 문자 버튼 0건·복사 유지), `_test/prof-alimtalk-20261216d.py`(목록·상세 알림톡), `_test/alimtalk-20261215d.py`(템플릿 1 매칭 알림톡) 모두 통과.
 - 스크린샷(`downloads/lessonnara-20261216e/`): `verify-list-open-{pc,mobile}.png`, `verify-list-card-{pc,mobile}.png`, `verify-alimtalk-toast-{pc,mobile}.png`, `confirm-window-{pc,mobile}.png`(+ `confirm-text-{pc,mobile}.txt` — `window.confirm` 은 OS 대화상자라 화면 캡처가 안 되어, 실제 문구를 그대로 옮겨 그린 이미지), `layout-{390,700,1024,1360}.png`.
+
+## 52) 현행화 본인확인 ‘방안 A’ — 출생연도 미등록자는 성함 + 휴대폰 뒷 4자리 (2026-12-17, v=20261217a)
+
+요청: 제이(@jei338) 님 개인 비서 피클 — `#/profile-update` 본인확인 화면에서 **출생연도가 비어 있는 선생님이 성함만으로 통과**하던 구멍을 막고, 그 선생님이 현행화 저장 때 출생연도를 함께 남기게 한다(방안 A).
+
+### 바뀐 규칙
+- **출생연도 등록 선생님**: 기존과 동일 — 성함 + 출생연도 4자리.
+- **출생연도 미등록 선생님**: 성함 + **휴대폰 번호 뒷 4자리**(등록된 `m_cell_digits` 마지막 4자리). 성함 단독 통과는 없음.
+  - 연도 등록 선생님에게 휴대폰 뒷 4자리를 대체 수단으로 열어 주지는 않았다 — 문자로 링크를 받은 사람이 번호를 이미 알고 있어 보호 효과가 떨어지기 때문.
+- 기존 보안 원칙 그대로: 5회 오입력 시 30분 잠금(잠금 중 정답도 거부), 통과 전 개인정보 미반환, 성함·보조값 공란은 시도 횟수 미증가(뒷 4자리 자릿수 오류도 미증가).
+- **저장(activate)**: 출생연도 미등록자는 `birth_year`(4자리, 1930~올해)가 없으면 서버가 거부하고, 있으면 프로필과 함께 저장한다. 저장 직후 같은 화면의 후속 액션(전공 인증 `verify` 등)이 ‘출생연도 필요’로 막히지 않도록 ①서버는 그 호출에서 방금 저장한 연도를 확인값으로 넘겨 응답을 돌려주고 ②프론트는 `pf.hasBirthYear`·`pf.gate.year`를 갱신한다.
+- 확인에 쓸 정보가 아예 없는 선생님(출생연도·휴대폰 둘 다 없음 — 현재 0명)은 잠그지 않고 카카오톡 채널 문의로 안내한다.
+
+### 변경 — DB (`ln_profile_gate` / `ln_profile_get` / `ln_profile_update`)
+- `ln_profile_gate(p_token, p_name, p_birth_year, p_phone_last4)` — 확인 방식(`gate_method`: `birth_year`/`phone_last4`)을 계산해 분기. 응답에 `has_birth_year`·`gate_method`를 함께 내려 화면이 입력 칸을 고른다. anon 실행 권한 없음(security definer 내부용).
+- `ln_profile_get(p_token, p_name, p_birth_year, p_phone_last4)` · `ln_profile_update(p_token, p_action, p_payload, p_name, p_birth_year, p_phone_last4)` — 뒤 파라미터는 `DEFAULT NULL` 이라 **예전 호출(토큰만)도 그대로 해석**된다(게이트 응답 반환). 시그니처가 늘어 drop 후 재생성.
+- `activate` 분기에 출생연도 필수 검증 추가(범위 1930~올해는 기존 규칙 유지).
+- 적용: 임시 Edge Function(`ln-db-20261217`)으로 `sql_apply.sql` 실행 후 **즉시 삭제**(남은 함수: `notify-new-entry`·`send-alimtalk` 뿐). 적용 전 정의는 `work/ln-db-20261217/live_*.sql`, 되돌리기는 `sql_rollback.sql`.
+
+### 변경 — 프론트 (`assets/js/match.js`)
+- `gateCardHtml()`: 미등록자는 제목 `성함과 휴대폰 번호로 확인합니다`, `휴대폰 번호 뒷 4자리` 입력(`inputmode=numeric`, 4자리)과 안내 문구. 등록자는 기존 연도 입력. (“생년월일을 등록하지 않으신 선생님은 성함만 맞으면 확인됩니다” 문구 삭제)
+- `submitGate()`: 뒷 4자리 4자리 검증, `p_phone_last4` 전송, `need`별 칸 포커스, 서버가 보는 확인 방식과 화면 상태가 어긋나면 게이트 화면을 다시 그린다.
+- `gateArgs()`: `p_name`·`p_birth_year`·`p_phone_last4` 3종. `renderProfile()`도 `gateArgs()`를 그대로 써서 재조회가 막히지 않게 함.
+- `handleGated()`: 응답의 `has_birth_year`로 화면 상태를 다시 맞춤.
+- `birthSelects()`: 미등록자는 `생년월일 (연도) 필수` 라벨 + “출생연도는 필수입니다. 본인 확인 기준으로 함께 저장됩니다” 안내.
+- `pf-save`: 미등록자가 연도를 고르지 않으면 저장 전에 막고(토스트+칸으로 이동) 쓰기 요청 0건. 저장 성공 시 `pf.hasBirthYear=true`·`pf.gate.year` 갱신 → 같은 화면의 후속 `verify`가 연도를 함께 보냄.
+- `index.html` 자산 7곳 `?v=20261217a`(og:image 캐시 쿼리는 그대로).
+
+### 검증 (실발송 0 · 실DB 쓰기 0)
+- **DB 드라이런(`work/ln-db-20261217/sql_dry.sql`, 트랜잭션 안에서만 → ROLLBACK)**: **27/27 통과** — 연도 등록자 통과/성함만 차단/오답 차단/휴대폰 대체 불가, 미등록자 성함 단독 미통과·뒷 4자리 통과·오답 차단·자릿수 오류 미집계·5회 잠금·잠금 중 정답 거부, 정보 없음 안내, 저장 시 연도 없으면 거부(데이터 불변)·범위 밖 거부·연도 저장·저장 후 verify 정상(연도 미갱신 시 게이트에 걸림), rest/leave 게이트 유지, 잘못된 토큰, 게이트 anon 실행 불가, 통과 전 응답에 개인정보 키 0개. 실발송 차단 `set_config('ln.verify_notify','off',true)`.
+- **적용 후 실DB 검증(`sql_verify.sql`, 읽기·사전 확인 호출만)**: 함수 3종 각 1개(중복 0), `anon` 실행 권한은 `get`/`update`만·`gate` 없음, **데이터 불변**(회원 2,229 · 연도 미등록 5 · 토큰 2,231 · 실패 0 · 잠금 0 · 로그 175 · 인증신청 0), 실토큰으로 미등록자 `need=name`/`gate_method=phone_last4`, 등록자 `gate_method=birth_year`, 성함만 보내면 `need=phone_last4`·개인정보 키 0, 잘못된 토큰 차단. PostgREST로 예전 호출(토큰만)·새 호출 모두 400 링크 오류로 정상 해석, `ln_profile_gate` 직접 호출은 401 `permission denied`.
+- **화면 모의(`_test/profile-gate-a-20261217.py`, PC 1360·모바일 390)**: **58/58 통과** — 미등록자 확인 화면(휴대폰 칸·연도 칸 없음·문구), 성함만 제출 시 서버 호출 0건 차단, 오답 `남은 횟수 4회`, 정답 후 프로필·`필수` 라벨·안내, 연도 없이 저장 시 토스트·activate 0건, 연도 선택+서류 첨부 저장 시 `activate`가 `birth_year=1993`·`p_phone_last4=5678` 전송 후 `verify`가 `p_birth_year=1993` 전송·저장 토스트·인증 접수, 5회 잠금 화면, 등록자 회귀(연도 칸만·오답 차단·통과·연도 필수 아님·저장 시 연도 전송·전화값 없음).
+- **회귀**: `_test/_sweep-20261215b.py` 11개 라우트 콘솔·페이지 오류 0(SWEEP OK), `_test/_syntax_check_20261209.py` 문법 오류 0.
+- 배포 후 라이브 스크린샷: `downloads/lessonnara-20261217a/` — `mobile-01-gate-noyear`, `mobile-02-gate-wrong-last4`, `mobile-03-profile-birth-required`, `mobile-04-save-needs-year`, `mobile-05-saved-with-year`, `mobile-08-gate-locked`, `pc-01-gate-noyear`, `pc-03-profile-birth-required`, `pc-04-save-needs-year`, `pc-06-gate-year`.

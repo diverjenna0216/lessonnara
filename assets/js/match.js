@@ -446,10 +446,12 @@ window.LNMatch = (function () {
   /* ---------------- profile-update ---------------- */
   let pf = { token: '', data: null, areas: [], activeSido: '서울', gate: null, hasBirthYear: null };
 
-  /* ---------- 본인확인 게이트 (2026-12-09) ----------
+  /* ---------- 본인확인 게이트 (2026-12-09 → 2026-12-17 방안 A) ----------
      현행화 링크는 문자로 보내므로 번호가 바뀐 분에게 갈 수 있다. 토큰만 가진 제3자가
-     개인정보를 보지 못하도록 성함+출생연도를 서버(ln_profile_get/ln_profile_update)에서
-     먼저 확인한다. 화면은 확인 전에는 아무 정보도 그리지 않는다. 5회 오입력 시 30분 잠금. */
+     개인정보를 보지 못하도록 서버(ln_profile_get/ln_profile_update)에서 먼저 확인한다.
+     · 출생연도가 등록된 선생님: 성함 + 출생연도 4자리
+     · 출생연도가 비어 있는 선생님: 성함 + 휴대폰 번호 뒷 4자리 (성함 단독 통과 없음)
+     화면은 확인 전에는 아무 정보도 그리지 않는다. 5회 오입력 시 30분 잠금. */
   function gateHelpHtml() {
     return '<div class="pf-gate-help">' +
       '<b>안내 대상 선생님이 아니시거나 번호가 변경되셨나요?</b>' +
@@ -459,19 +461,22 @@ window.LNMatch = (function () {
   }
 
   function gateCardHtml() {
+    const noYear = pf.hasBirthYear === false;
     return '<div class="tk-stack">' +
       '<div class="tk-card pf-gate">' +
         '<div class="tk-card-head"><span class="tk-kicker">본인 확인</span>' +
-          '<h2>성함과 출생연도로 확인합니다</h2>' +
+          '<h2>' + (noYear ? '성함과 휴대폰 번호로 확인합니다' : '성함과 출생연도로 확인합니다') + '</h2>' +
           '<p>선생님 개인정보를 보호하기 위해 먼저 본인 확인을 합니다. 확인이 끝나면 프로필을 보고 그 자리에서 바로 수정할 수 있어요.</p></div>' +
         '<form class="pf-gate-form" id="pf-gate-form" novalidate>' +
           '<label class="tk-label" for="pf-gate-name">성함</label>' +
-          '<input class="input" id="pf-gate-name" name="name" type="text" maxlength="20" autocomplete="name" enterkeyhint="' + (pf.hasBirthYear === false ? 'go' : 'next') + '" placeholder="예: 김하늘" />' +
-          (pf.hasBirthYear === false
-            ? '<p class="tk-note">생년월일을 등록하지 않으신 선생님은 <b>성함</b>으로 확인합니다.</p>'
+          '<input class="input" id="pf-gate-name" name="name" type="text" maxlength="20" autocomplete="name" enterkeyhint="next" placeholder="예: 김하늘" />' +
+          (noYear
+            ? '<label class="tk-label" for="pf-gate-phone">휴대폰 번호 뒷 4자리</label>' +
+              '<input class="input" id="pf-gate-phone" name="phoneLast4" type="text" inputmode="numeric" maxlength="4" autocomplete="tel-national" enterkeyhint="go" placeholder="예: 1234" />' +
+              '<p class="tk-note">성함과 <b>휴대폰 번호 뒷 4자리</b>로 확인합니다. 레슨나라에 등록하신 휴대폰 번호의 마지막 4자리입니다.</p>'
             : '<label class="tk-label" for="pf-gate-year">출생연도 (4자리)</label>' +
               '<input class="input" id="pf-gate-year" name="birthYear" type="text" inputmode="numeric" maxlength="4" autocomplete="bday-year" enterkeyhint="go" placeholder="예: 1993" />' +
-              '<p class="tk-note">레슨나라에 등록하실 때 적어 주신 성함과 출생연도입니다. 생년월일을 등록하지 않으신 선생님은 성함만 맞으면 확인됩니다.</p>') +
+              '<p class="tk-note">레슨나라에 등록하실 때 적어 주신 성함과 출생연도입니다.</p>') +
           '<div class="pf-gate-msg" id="pf-gate-msg" role="alert" hidden></div>' +
           '<button class="btn btn-primary btn-lg btn-block" type="submit" id="pf-gate-submit">본인 확인</button>' +
         '</form>' +
@@ -537,25 +542,36 @@ window.LNMatch = (function () {
   function submitGate(root) {
     const nameEl = document.getElementById('pf-gate-name');
     const yearEl = document.getElementById('pf-gate-year');
+    const phoneEl = document.getElementById('pf-gate-phone');
     const btn = document.getElementById('pf-gate-submit');
     const name = ((nameEl && nameEl.value) || '').trim();
     const year = ((yearEl && yearEl.value) || '').replace(/[^0-9]/g, '');
+    const last4 = ((phoneEl && phoneEl.value) || '').replace(/[^0-9]/g, '');
     if (!name) { gateMsg('성함을 입력해 주세요.', 'err'); if (nameEl) nameEl.focus(); return; }
-    if (year && year.length !== 4) { gateMsg('출생연도는 4자리로 입력해 주세요. (예: 1993)', 'err'); if (yearEl) yearEl.focus(); return; }
+    if (phoneEl && last4.length !== 4) { gateMsg('휴대폰 번호 뒷 4자리를 숫자 4자리로 입력해 주세요.', 'err'); if (phoneEl) phoneEl.focus(); return; }
+    if (yearEl && year && year.length !== 4) { gateMsg('출생연도는 4자리로 입력해 주세요. (예: 1993)', 'err'); if (yearEl) yearEl.focus(); return; }
     if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
     const restore = () => { if (btn) { btn.disabled = false; btn.textContent = '본인 확인'; } };
-    API.rpc('ln_profile_get', { p_token: pf.token, p_name: name, p_birth_year: year || null })
+    API.rpc('ln_profile_get', { p_token: pf.token, p_name: name, p_birth_year: year || null, p_phone_last4: last4 || null })
       .then((res) => {
-        if (res && res.ok) { pf.gate = { name: name, year: year }; renderProfile(root); return; }
+        if (res && res.ok) { pf.gate = { name: name, year: year, last4: last4 }; renderProfile(root); return; }
         restore();
         if (res && res.locked) { root.innerHTML = gateLockHtml(res); return; }
-        if (res && res.need === 'birth_year') {
-          gateMsg(esc(res.message || '출생연도를 입력해 주세요.'), 'err');
-          if (yearEl) yearEl.focus();
+        /* 서버가 요구하는 확인 방식과 화면 상태가 어긋나면(방금 출생연도가 저장된 경우 등) 화면을 다시 그린다 */
+        if (res && typeof res.has_birth_year === 'boolean' && (res.has_birth_year === false) !== (pf.hasBirthYear === false)) {
+          pf.hasBirthYear = res.has_birth_year;
+          renderGate(root);
+          gateMsg(esc(res.message || '한 번 더 확인해 주세요.'), 'err');
+          return;
+        }
+        if (res && (res.need === 'birth_year' || res.need === 'phone_last4')) {
+          gateMsg(esc(res.message || (res.need === 'phone_last4' ? '휴대폰 번호 뒷 4자리를 입력해 주세요.' : '출생연도를 입력해 주세요.')), 'err');
+          const el = res.need === 'phone_last4' ? phoneEl : yearEl;
+          if (el) el.focus();
           return;
         }
         const left = (res && res.remaining != null) ? ' <span class="pf-gate-left">남은 횟수 ' + Number(res.remaining) + '회</span>' : '';
-        gateMsg(esc((res && res.message) || '성함 또는 출생연도가 일치하지 않습니다.') + left, 'err');
+        gateMsg(esc((res && res.message) || (pf.hasBirthYear === false ? '성함 또는 휴대폰 번호 뒷 4자리가 일치하지 않습니다.' : '성함 또는 출생연도가 일치하지 않습니다.')) + left, 'err');
         if (nameEl) nameEl.focus();
       })
       .catch((err) => {
@@ -564,14 +580,19 @@ window.LNMatch = (function () {
       });
   }
 
-  /* 쓰기 요청에 함께 보낼 본인확인 값 */
+  /* 쓰기 요청에 함께 보낼 본인확인 값 — 출생연도 등록 선생님은 연도, 미등록 선생님은 휴대폰 뒷 4자리 */
   function gateArgs() {
-    return { p_name: (pf.gate && pf.gate.name) || null, p_birth_year: (pf.gate && pf.gate.year) || null };
+    return {
+      p_name: (pf.gate && pf.gate.name) || null,
+      p_birth_year: (pf.gate && pf.gate.year) || null,
+      p_phone_last4: (pf.gate && pf.gate.last4) || null,
+    };
   }
 
   /* 쓰기 도중 게이트가 다시 걸린 경우(잠금 등) — 화면을 본인확인으로 되돌린다 */
   function handleGated(root, res) {
     pf.gate = null;
+    if (res && typeof res.has_birth_year === 'boolean') pf.hasBirthYear = res.has_birth_year;
     if (res && res.locked) { root.innerHTML = gateLockHtml(res); return; }
     renderGate(root);
     if (res && res.message) gateMsg(esc(res.message), 'err');
@@ -636,10 +657,13 @@ window.LNMatch = (function () {
     const max = m ? new Date(y || 2000, m, 0).getDate() : 31;
     let dd = '<option value="">일</option>';
     for (let i = 1; i <= max; i++) dd += '<option value="' + i + '"' + (d === i ? ' selected' : '') + '>' + i + '일</option>';
-    return '<div class="grid-3"><div><label class="tk-label" for="pf-byear">생년월일 (연도)</label><select class="input" id="pf-byear">' + yo + '</select></div>' +
+    const mustYear = pf.hasBirthYear === false;
+    return '<div class="grid-3"><div><label class="tk-label" for="pf-byear">생년월일 (연도)' + (mustYear ? ' <span class="tk-dim">필수</span>' : '') + '</label><select class="input" id="pf-byear">' + yo + '</select></div>' +
       '<div><label class="tk-label" for="pf-bmonth">월</label><select class="input" id="pf-bmonth">' + mo + '</select></div>' +
       '<div><label class="tk-label" for="pf-bday">일</label><select class="input" id="pf-bday">' + dd + '</select></div></div>' +
-      '<p class="tk-note">관리자 확인용으로만 쓰며, 공개 프로필·학부모님께 전달되는 자료에는 표시되지 않습니다. (선택)</p>';
+      '<p class="tk-note">' + (mustYear
+        ? '<b>출생연도는 필수</b>입니다. 본인 확인 기준으로 함께 저장됩니다. 관리자 확인용으로만 쓰며, 공개 프로필·학부모님께 전달되는 자료에는 표시되지 않습니다.'
+        : '관리자 확인용으로만 쓰며, 공개 프로필·학부모님께 전달되는 자료에는 표시되지 않습니다. (선택)') + '</p>';
   }
 
   function profileBody(p) {
@@ -755,8 +779,9 @@ window.LNMatch = (function () {
   function renderProfile(root) {
     if (!pf.gate) { renderGate(root); return; }
     root.innerHTML = loading();
-    API.rpc('ln_profile_get', { p_token: pf.token, p_name: pf.gate.name, p_birth_year: pf.gate.year || null }).then((p) => {
+    API.rpc('ln_profile_get', Object.assign({ p_token: pf.token }, gateArgs())).then((p) => {
       if (p && p.gated) { handleGated(root, p); return; }
+      if (typeof p.has_birth_year === 'boolean') pf.hasBirthYear = p.has_birth_year;
       pf.data = p;
       pf.areas = areaGroupsFromText(p.area_text);
       const s = D.pickerSidos.filter((x) => (p.area_text || '').indexOf(x) >= 0)[0];
@@ -1000,6 +1025,15 @@ window.LNMatch = (function () {
       const gradeVal = (document.getElementById('pf-grade') || {}).value || '';
       const needGrade = typeVal === '1' || typeVal === '6';
       if (needGrade && !gradeVal) { toast('학년을 선택해주세요.', true); return; }
+      /* 2026-12-17 방안 A — 출생연도를 등록하지 않은 선생님은 저장할 때 출생연도를 함께 남긴다(필수) */
+      const needBirthYear = pf.hasBirthYear === false;
+      const pickedYear = ((document.getElementById('pf-byear') || {}).value || '').replace(/[^0-9]/g, '');
+      if (needBirthYear && pickedYear.length !== 4) {
+        toast('출생연도를 선택해주세요. (본인 확인 기준으로 함께 저장됩니다)', true);
+        const el = document.getElementById('pf-byear');
+        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { el.focus({ preventScroll: true }); } catch (e) { /* noop */ } }
+        return;
+      }
       const photoInput = document.getElementById('pf-photo');
       const photoFile = photoInput && photoInput.files && photoInput.files[0];
       /* 아래 전공 인증 카드에 서류를 첨부만 해 둔 경우까지 함께 접수한다 */
@@ -1043,6 +1077,15 @@ window.LNMatch = (function () {
             setInlineErr('pf-photo-err', photoWarn);
             handleGated(root, r);
             return null;
+          }
+          /* 저장으로 출생연도가 새로 채워졌으면, 같은 화면의 후속 액션(verify 등)이
+             ‘출생연도 필요’로 막히지 않도록 본인확인 상태도 함께 갱신한다. */
+          if (pf.hasBirthYear === false) {
+            const y = String((r && r.birth_year) || pickedYear || '').replace(/[^0-9]/g, '');
+            if (y.length === 4) {
+              pf.hasBirthYear = true;
+              pf.gate = { name: (pf.gate && pf.gate.name) || null, year: y, last4: (pf.gate && pf.gate.last4) || null };
+            }
           }
           /* 인증 서류를 첨부만 해 두고 위 저장 버튼을 누른 경우 — 저장과 인증 신청을 한 번에 처리 */
           if (!vFile) return { skip: true };
