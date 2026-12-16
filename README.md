@@ -1799,3 +1799,39 @@ lessonnara-renewal/
 
 ### 검증 (실DB 쓰기 0 · 메일 0 · 알림톡 0)
 - **라이브**: `https://lessonnara.com/` HTML 에 `og:image` = `https://lessonnara.com/assets/img/og-image.png?v=20261216c` 출력, `https://lessonnara.com/assets/img/og-image.png?v=20261216c` HTTP 200 · `content-type: image/png` · 398,167바이트(원본과 일치) 확인.
+
+## 50) 선생님 정보 업데이트 알림톡(템플릿 2) 연동 · 알림톡 승인본 반영 (2026-12-16, v=20261216d)
+
+요청: 제이(@jei338) 님 피클 — 솔라피 카카오 알림톡 템플릿 2종 최종 승인(`APPROVED`)에 따라 ①템플릿 1(`레슨매칭 배정 안내`) 연동 검증 ②템플릿 2(`선생님 정보 업데이트 안내`)의 `#/admin` 선생님 목록·상세 연동.
+
+### 템플릿 1 검증 (실발송 0건)
+- 솔라피 `GET /kakao/v2/templates/KA01TP261215021010882EvHmd3yr9BC` → `status: APPROVED`, code `USFAh5Jyqc`, 변수 9개. 검수 이력: 12-16 00:32Z 반려 → 02:26Z 재검수 요청 → 07:55Z(16:55 KST) 승인.
+- Edge Function v1 소스·Secrets 5종의 SHA-256 다이제스트가 조회에 쓴 실제 키와 일치 → 배포 함수도 같은 템플릿을 APPROVED 로 읽는다. 5분 캐시는 승인 후 25분 경과로 만료 상태.
+- `ln_notify_log` 의 `kind='alimtalk'` 행 0건(count exact 0) — 실제 발송·차단 기록 모두 없음.
+
+### 변경 — `supabase/functions/send-alimtalk/index.ts` (v2 배포)
+- `templateKey` 파라미터 추가: `match`(기본, 레슨매칭 배정 안내) · `profile_update`(선생님 정보 업데이트 안내).
+- `profile_update` 분기: 관리자 토큰으로 `ln_admin_profile_token(p_teacher_no)` 호출 → `#{선생님이름}`, `#{현행화링크}`(`https://lessonnara.com/#/profile-update?token=…`, 없으면 토큰 생성) 2개 변수 구성. 번호·토큰 없으면 400, 없는 선생님이면 400.
+- 템플릿별 5분 캐시(`Map<templateId, TemplateInfo>`)로 분리 — 두 템플릿을 번갈아 써도 서로 덮어쓰지 않음.
+- `FALLBACK_CONTENT` 를 12-16 카카오 승인본(머리말 `…신청하신 …안내드립니다.`·꼬리말 `※ 본 메시지는 …발송됩니다.`)으로 교체, 템플릿 2용 `FALLBACK_CONTENT_PROFILE` 추가.
+- `dryRun` 은 두 템플릿 모두 지원(발송 없이 변수·미리보기 반환, `willBlock` 안내). `APPROVED` 가 아니면 409 + 사유.
+
+### 변경 — `assets/js/admin.js`, `assets/css/style.css`, `index.html`
+- 선생님 관리 목록 행(`paintTeachers()` `.adm-row-teacher` → 서류·인증 칸)과 선생님 상세(`현행화 문구 2종` 블록 세 번째 줄)에 **[정보 업데이트 알림톡]** 버튼.
+- 누르면 ①`send-alimtalk` `dryRun` 미리보기 → ②확인창(선생님 이름·마스킹 연락처·보낼 본문) → ③발송. 전체 일괄 발송은 만들지 않음(카카오 심사상 ‘수신자 액션에 의한 1회성 안내’만 승인).
+- 템플릿·발신번호·HMAC 키는 여전히 프론트에 없음(모두 Supabase Secret).
+- `index.html` 자산 7곳 `?v=20261216d`.
+
+### 보안 조치 — 솔라피 API 키 평문 노출 제거
+- `_test/send-alimtalk-20261215d.mjs`(공개 저장소 `main`, 커밋 `79b37d8`)에 `SOLAPI_API_KEY`·`SOLAPI_API_SECRET` 이 평문으로 있었다. 이번 커밋에서 `git rm` 으로 제거.
+- **키는 아직 유효하므로 폐기·재발급이 필요하다**(공개 이력에는 남아 있음). 재발급 후 Supabase Secret `SOLAPI_API_KEY`·`SOLAPI_API_SECRET` 갱신 필요.
+
+### 검증 (실발송 0 · 실DB 쓰기 0)
+- **모의(`_test/send-alimtalk-20261216d.mjs`, Node 26)**: **71/71 통과** — 인증 401/403·CORS, 템플릿1 변수 9개, 템플릿2 변수 2개(현행화링크), INSPECTING→409·발송 0건, APPROVED payload(`templateId` 가 템플릿별로 다름·`disableSms:true`·HMAC), 예외 8종, 템플릿별 캐시 분리.
+- **실제 솔라피 읽기 전용(`--live-solapi`)**: **80/80 통과** — 두 템플릿 모두 `APPROVED`, 승인본 본문으로 미리보기 치환, 변수 키가 승인본 변수와 완전 일치, 발송 0건.
+- **화면 모의(`_test/prof-alimtalk-20261216d.py`, PC 1360·모바일 390, 각 28/28)**: **56/56 통과** — 목록·상세 버튼, 확인창(이름 `김하늘`·`010-****-5678`·승인본 미리보기), payload `templateKey=profile_update`·`teacher_no=102758`·`dryRun`, 검수중/실패/409 토스트, `api.solapi.com` 0건, 실DB 쓰기 0건.
+- **템플릿 1 화면 회귀(`_test/alimtalk-20261215d.py`)**: 모두 통과.
+- **라이브 읽기 전용(`_test/live-20261216d.py`)**: **36/36 통과** — `https://lessonnara.com/`·`jenna-office/lessonnara/` PC·모바일에서 `?v=20261216d` 자산 7개, `admin.js` 에 `prof-alimtalk`·`정보 업데이트 알림톡`·`match-alimtalk` 포함, `style.css` 에 `.adm-prof-alimtalk`, `#/admin` 로그인 화면 정상, 가로 넘침 0, 콘솔 오류 0, Edge Function·솔라피 호출 0건.
+- Edge Function `send-alimtalk` **v2 ACTIVE**(verify_jwt false), 무인증 호출 401 · OPTIONS 204 확인.
+- 배포: `diverjenna0216/lessonnara` `main` `ae193f3` · `gh-pages` `02385a5`(CNAME `lessonnara.com` 유지), `diverjenna0216/jenna-office` `lessonnara/` `main` `ecf0812` · `gh-pages` `f01592a`.
+- 스크린샷(작업 폴더 `work/ln-alimtalk/`): `prof-alimtalk-list-{pc,mobile}.png`, `prof-alimtalk-toast-{pc,mobile}.png`, `prof-alimtalk-detail-{pc,mobile}.png`, `live-20261216d-*-admin.png`.
