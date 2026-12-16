@@ -2205,7 +2205,7 @@ window.LNAdmin = (function () {
     let gateNote = '';
     if (prof && prof.token) {
       if (prof.has_birth_year === false) {
-        gateNote += '<p class="adm-pf-warn">⚠ 출생연도 미입력 선생님 — 본인확인은 <b>성함만</b> 합니다. (프로필에서 출생연도를 받으면 자동으로 2단계 확인으로 바뀝니다)</p>';
+        gateNote += '<p class="adm-pf-warn">⚠ 출생연도 미입력 선생님 — 본인확인은 <b>성함 + 휴대폰 번호 뒷 4자리</b>로 합니다. (프로필을 저장해 출생연도를 받으면 자동으로 성함+출생연도 확인으로 바뀝니다)</p>';
       }
       if (prof.gate_locked) {
         gateNote += '<p class="adm-pf-lock">🔒 본인확인 잠김 — ' + esc(kstDateTime(prof.gate_locked_until)) + '까지 (오입력 ' + esc(String(prof.gate_fail_count || 0)) + '회)' +
@@ -2249,7 +2249,7 @@ window.LNAdmin = (function () {
       profileReviewHtml(r) +
       '<div class="adm-manage-row">' +
         '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 <b>복사해</b> 카카오톡으로 보내거나, 아래 <b>[정보 업데이트 알림톡]</b>으로 바로 보낼 수 있습니다. (전체 일괄 발송 없음 · 1명씩 확인 후 발송)</p>' +
-        '<p class="adm-dim">2026-12-09부터 링크를 열면 <b>성함 + 출생연도</b> 본인확인을 먼저 합니다. 5회 오입력 시 30분 잠금.</p>' +
+        '<p class="adm-dim">2026-12-09부터 링크를 열면 본인확인을 먼저 합니다 — <b>성함 + 출생연도</b>(출생연도 미입력 선생님은 <b>성함 + 휴대폰 뒷 4자리</b>). 5회 오입력 시 30분 잠금.</p>' +
         gateNote +
         '</div>' +
         '<select class="input adm-select" id="adm-t-status" aria-label="선생님 상태">' +
