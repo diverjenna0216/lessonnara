@@ -1824,7 +1824,8 @@ lessonnara-renewal/
 
 ### 보안 조치 — 솔라피 API 키 평문 노출 제거
 - `_test/send-alimtalk-20261215d.mjs`(공개 저장소 `main`, 커밋 `79b37d8`)에 `SOLAPI_API_KEY`·`SOLAPI_API_SECRET` 이 평문으로 있었다. 이번 커밋에서 `git rm` 으로 제거.
-- **키는 아직 유효하므로 폐기·재발급이 필요하다**(공개 이력에는 남아 있음). 재발급 후 Supabase Secret `SOLAPI_API_KEY`·`SOLAPI_API_SECRET` 갱신 필요.
+- **후속 조치 완료(2026-12-16)**: 제이(@jei338) 님 피클이 전달한 재발급 키로 Supabase Secret `SOLAPI_API_KEY`·`SOLAPI_API_SECRET` 를 교체하고(다이제스트 일치 확인) 런타임에서 두 템플릿 `APPROVED`(HTTP 200)를 읽는 것을 확인했습니다. 구 키는 폐기되어 솔라피가 `InvalidApiKey` 로 거절합니다(읽기 전용 조회만, 실발송 0건·`ln_notify_log` `kind='alimtalk'` 0건).
+- **공개 이력 정리**: `_test/send-alimtalk-20261215d.mjs` 가 들어 있던 커밋을 `git filter-branch` 로 `main`·`gh-pages` 전 이력에서 제거하고 force-push 했습니다(새 이력 구 키 문자열 0건, `diverjenna0216/jenna-office` 이력에는 키 없음).
 
 ### 검증 (실발송 0 · 실DB 쓰기 0)
 - **모의(`_test/send-alimtalk-20261216d.mjs`, Node 26)**: **71/71 통과** — 인증 401/403·CORS, 템플릿1 변수 9개, 템플릿2 변수 2개(현행화링크), INSPECTING→409·발송 0건, APPROVED payload(`templateId` 가 템플릿별로 다름·`disableSms:true`·HMAC), 예외 8종, 템플릿별 캐시 분리.
