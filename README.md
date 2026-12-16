@@ -1772,3 +1772,17 @@ lessonnara-renewal/
 - **적용 후 확인**: `ln_match_report` 본문에 레슨비 저장(`monthly_fee = p_monthly_fee`)·동의 저장(`agree_at = now()`) 0건, `ln_match_get` 본문에 레슨비 반환 0건, `ln_match_candidates` 3건 그대로·테스트 토큰 0건·`#1605` 단계 그대로.
 - **화면 모의(`_test/schedule-fee-split-20261216.py`, PC 1280 · 모바일 390, Supabase 전면 가로채기)**: **71/71 통과** — 선생님 `#/respond`·`#/match-report` 에 `#tk-fee`·`#tk-calc`·`#tk-agree` 0·화면 전체에 정산/수수료/입금액/직거래/월 수업료 문구 0, 3단계는 날짜·시간·첫 수업일·메모·[일정 저장]만, 저장 시 `ln_match_report` 인자는 `p_token·p_consult_date·p_first_lesson·p_consult_time·p_note` 뿐(레슨비·동의 없음), 완료 카드 ‘입력한 일정’에 두 날짜만·토스트 “일정을 저장했습니다.”, `ln_admin_*` 호출 0. 관리자 `#/admin` 은 선생님 입력 일정만 표시·복사 문구에 레슨비 없음·저장 전 `[입금 완료 처리]` 없음·정산 계산기에서 160,000원 입력 → `ln_admin_settle_calc(p_monthly_fee=160000, p_rate=50, p_parent_support=10000, p_save=true)` 호출 → 수수료 80,000원·입금액 70,000원 저장·`[입금 완료 처리]` 열림·`💰 월 매출` 탭에 총 레슨비 160,000·레슨나라 입금액 70,000 반영. 콘솔 오류 0·외부 요청 0·실DB 쓰기 0.
 - 스크린샷(PNG, `downloads/lessonnara-20261216a/`): `teacher-respond-step3-{pc,mobile}.png`, `teacher-respond-done-{pc,mobile}.png`, `admin-match-settle-before-{pc,mobile}.png`, `admin-match-settle-saved-{pc,mobile}.png`, `admin-sales-{pc,mobile}.png`.
+
+## 48) 선생님 링크 레슨 신청 카드 ‘예상 레슨비’ 줄 숨김 (2026-12-16, v=20261216b)
+
+요청: 제이(@jei338) 님 피클 — 직전 배포(`?v=20261216a`)에서 유지했던 선생님 링크(`#/respond`, `#/match-report`) 상단 레슨 신청 카드의 **`예상 레슨비` 1줄**도 함께 숨겨 달라는 추가 요청.
+
+### 변경 — `assets/js/match.js`
+- `lessonCard(l, opts)`: 두 번째 인자 `opts.hideEstimate`가 `true`이면 `feeEstimate(l)` 값을 비워 `예상 레슨비` `<div>` 줄을 그리지 않는다(기본값은 기존과 같이 표시).
+- `renderRespond(root)`(선생님 링크 `#/respond`·`#/match-report`): `lessonCard(st.lesson, { hideEstimate: true })` 로 호출 → 카드에서 `예상 레슨비` 줄이 빠지고 지역·학년·레슨 목적·수준·희망 요일·희망 시간대·횟수·시간·레슨 형태·악기 보유·시작 예정은 그대로.
+- `renderDeposit(root)`(학부모 확정 안내 `#/deposit`): 옵션 없이 `lessonCard(st.lesson)` 그대로 호출 → 학부모 화면에서는 `예상 레슨비` 1줄 유지(요금표 참고값).
+- `index.html` 자산 7곳 `?v=20261216b`.
+
+### 검증 (실DB 쓰기 0 · 메일 0 · 알림톡 0)
+- **화면 모의(`_test/estimate-hide-20261216b.py`, PC 1280 · 모바일 390, Supabase 전면 가로채기)**: **44/44 통과** — 선생님 `#/respond`(PC·모바일)·`#/match-report`(모바일)에서 레슨 신청 카드와 화면 전체에 `예상 레슨비`·`만원~`·`레슨비`·`수수료`·`정산`·`월 수업료` 0건, 카드의 다른 항목 8개 유지, 3단계 완료(일정 저장 후) 상태에서도 0건, `ln_match_get` 외 RPC 호출 0·`ln_admin_*` 0·외부 요청 0·콘솔 오류 0. 학부모 `#/deposit`(PC·모바일)에서는 `예상 레슨비` 1줄과 `14만원~ (월 4회 기준 · 주 1회)` 유지.
+- 스크린샷(PNG, `downloads/lessonnara-20261216b/`): `teacher-respond-top-{pc,mobile}.png`, `teacher-matchreport-top-mobile.png`, `teacher-respond-done-pc.png`, `parent-deposit-top-{pc,mobile}.png`.

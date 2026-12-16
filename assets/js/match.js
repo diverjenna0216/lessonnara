@@ -129,8 +129,11 @@ window.LNMatch = (function () {
     return monthly ? monthly + ' (월 4회 기준 · ' + (Number(l.lesson_cnt) >= 2 ? '주 2회는 상담 시 안내' : '주 1회') + ')' : '';
   }
 
-  function lessonCard(l) {
-    const est = feeEstimate(l);
+  /* opts.hideEstimate === true 이면 ‘예상 레슨비’ 줄을 그리지 않는다.
+     2026-12-16 제이(@jei338) 요청: 선생님 링크(#/respond, #/match-report)에서는 레슨비 표기를 모두 숨기고,
+     학부모 확정 안내(#/deposit)에서는 참고용으로 그대로 둔다. */
+  function lessonCard(l, opts) {
+    const est = (opts && opts.hideEstimate) ? '' : feeEstimate(l);
     const region = [l.sido, l.sigungu].filter(Boolean).join(' ');
     const map = naverMapUrl(region);
     return '<div class="tk-card">' +
@@ -374,7 +377,7 @@ window.LNMatch = (function () {
         respondVerifyNudge(st) +
         stageBar(st.stage) +
         flowRail(railStates) +
-        lessonCard(st.lesson) +
+        lessonCard(st.lesson, { hideEstimate: true }) +
         (st.teacher && (st.teacher.name || st.teacher.masked) ? '<div class="tk-card tk-teacher"><span class="tk-kicker">담당 선생님</span><h3>' +
           esc(st.teacher.name || st.teacher.masked) + ' 선생님' + (st.teacher.verified ? ' <span class="pill pill-verified">✓ 인증 선생님</span>' : '') + '</h3></div>' : '') +
         step1Card(st) +
