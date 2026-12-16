@@ -3518,12 +3518,12 @@ window.LNAdmin = (function () {
     return rows.join('\n');
   }
 
-  /* 선생님에게 보내는 [일정·정산 입력] 링크 */
+  /* 선생님에게 보내는 [일정 입력] 링크 — 2026-12-16부터 선생님 링크는 방문상담·첫 수업 일정만 입력한다(레슨비·정산은 관리자 전용). */
   function reportLinkText(c, st) {
     const l = st.lesson || {};
-    return ['[레슨나라] ' + (c.name || c.masked) + ' 선생님, 방문상담·첫 수업 일정과 첫 달 레슨비를 입력해 주세요.',
+    return ['[레슨나라] ' + (c.name || c.masked) + ' 선생님, 방문상담·첫 수업 일정을 입력해 주세요.',
       '- 레슨번호: #' + (l.no || '-') + ' · ' + subjText(l.subject_1, l.kind_1),
-      '아래 링크에서 로그인 없이 바로 입력하실 수 있습니다. 입력하시면 첫 달 매칭 수수료가 자동 계산됩니다.',
+      '아래 링크에서 로그인 없이 바로 방문상담 날짜와 첫 수업 시작일을 입력하실 수 있습니다.',
       linkFor('respond', c.token)].join('\n');
   }
 
@@ -3627,7 +3627,7 @@ window.LNAdmin = (function () {
           : '추천인 정보가 없는 선생님입니다. (친구 추천 이벤트 대상 아님)')) + '</p>' +
       '<div id="adm-settle-out"></div>' +
       '<div class="adm-edit-actions"><button class="btn btn-primary btn-sm" type="button" data-admin-action="settle-save" id="adm-settle-save">계산 저장</button>' +
-        '<span class="adm-dim" id="adm-settle-hint">' + (c.fee_calc_by === 'admin' ? '관리자가 저장한 계산값입니다.' : (c.report_at ? '선생님이 입력한 계산값입니다.' : '아직 저장되지 않았습니다.')) + '</span></div>' +
+        '<span class="adm-dim" id="adm-settle-hint">' + (c.fee_calc_by === 'admin' ? '관리자가 저장한 계산값입니다.' : (c.monthly_fee != null ? '이전에 입력된 계산값입니다. 저장하면 관리자 계산값으로 갱신됩니다.' : '관리자만 입력·저장할 수 있습니다.')) + '</span></div>' +
     '</div>';
   }
 
@@ -3977,20 +3977,21 @@ window.LNAdmin = (function () {
     if (!sel) {
       body = '<p class="adm-dim">매칭이 확정되면 방문상담·첫 수업 일정과 정산 계산기가 여기에서 열립니다.</p>';
     } else {
-      const feeKnown = !!(sel.report_at || sel.monthly_fee || sel.fee_calc_by === 'admin');
+      /* 레슨비·수수료 저장은 관리자 정산 계산기에서만 한다. 선생님 일정 입력(report_at)만으로는 [입금 완료 처리]가 열리지 않는다. */
+      const feeKnown = !!(sel.monthly_fee || sel.fee_calc_by === 'admin');
       body = '<div class="adm-mstep-acts">' +
           (sel.settled_at
             ? '<span class="adm-st adm-done">정산 완료 · ' + esc(dateOf(sel.settled_at)) + '</span>'
             : (feeKnown
               ? '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-settle-done" data-id="' + esc(sel.id) + '">입금 완료 처리</button>'
-              : '<span class="adm-dim">선생님이 일정·레슨비를 입력하거나 아래 정산 계산기를 저장하면 [입금 완료 처리]가 열립니다.</span>')) +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-report" data-id="' + esc(sel.id) + '">일정·정산 입력 링크 복사</button>' +
+              : '<span class="adm-dim">아래 정산 계산기에서 첫 달 레슨비를 입력·저장하면 [입금 완료 처리]가 열립니다.</span>')) +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-report" data-id="' + esc(sel.id) + '">일정 입력 링크 복사</button>' +
         '</div>' +
-        (sel.report_at ? '<p class="adm-dim">선생님 입력: 방문상담 ' + esc(sel.consult_date || '미정') + ' · 첫 수업 ' + esc(sel.first_lesson_date || '미정') + ' · 월 레슨비 ' + num(sel.monthly_fee) + '원</p>' : '') +
+        (sel.report_at ? '<p class="adm-dim">선생님 입력 일정: 방문상담 ' + esc(sel.consult_date || '미정') + (sel.consult_time ? ' ' + esc(sel.consult_time) : '') + ' · 첫 수업 ' + esc(sel.first_lesson_date || '미정') + '</p>' : '') +
         scheduleEditorHtml(st, sel) +
         '<div id="adm-settle-wrap">' + settleHtml(st) + '</div>';
     }
-    return stepSectionHtml(4, cur, '핵심 금액(첫 달 레슨비·수수료)을 확인하고, 수수료 입금이 확인되면 <b>[입금 완료 처리]</b>를 누릅니다.', body);
+    return stepSectionHtml(4, cur, '첫 달 레슨비·수수료는 아래 정산 계산기에서 관리자만 입력·저장합니다. 수수료 입금이 확인되면 <b>[입금 완료 처리]</b>를 누릅니다.', body);
   }
 
   /* 단계·기타 설정 — 7단계 셀렉트·이전/다음 단계는 기본 화면에서 빼고 여기(접힘)에 둔다 */
@@ -5505,7 +5506,7 @@ window.LNAdmin = (function () {
       }
       case 'match-copy-report': {
         const c = candById(el.dataset.id);
-        if (c && matchState.st) copyText(reportLinkText(c, matchState.st), '선생님께 보낼 일정·정산 입력 링크 문구를 복사했습니다.');
+        if (c && matchState.st) copyText(reportLinkText(c, matchState.st), '선생님께 보낼 일정 입력 링크 문구를 복사했습니다.');
         break;
       }
       case 'match-schedule-save':

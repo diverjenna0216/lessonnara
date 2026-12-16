@@ -1744,3 +1744,31 @@ lessonnara-renewal/
 - 재현 스크립트: `work/ln-db-20261215b/`(배포/호출/삭제 + `query`·`test`·`apply`·`verify` SQL, 공개 저장소에는 올리지 않음).
 - 되돌리기: `ln_profile_review_guard_20261215_rollback.sql`(트리거·함수 제거 → ①~④ 규칙 모두 사라짐) + 데이터는 백업 CSV 의 `m_profile_reviewed_at`(정리 1명은 NULL)로 복원.
 - 프론트엔드는 바꾸지 않았습니다(DB만 반영, `?v=20261215d` 유지).
+
+## 47) 선생님 방문날짜 링크에서 레슨비 계산·정산 분리 — 관리자 전용 레슨비·매출 연동 (2026-12-16, v=20261216a)
+
+요청: 제이(@jei338) 님 피클 — ①선생님에게 **방문날짜 기입 링크**(`#/respond`, `#/match-report`)를 보냈을 때 **레슨비 계산 화면**이 선생님에게 보이지 않게 숨김 ②선생님용 링크에서는 **방문날짜·레슨 시작일**만 입력·저장 ③**레슨비 계산·저장 및 매출 연동**은 관리자(`#/admin`)만 보고 관리자만 저장해 매출과 연동되도록 분리.
+
+### 1) 화면 — `assets/js/match.js` (선생님 토큰 링크)
+- `step3Card(st)`: `월 수업료 (원)` 입력란(`#tk-fee`)·수수료 자동 계산(`#tk-calc` / `calcHtml`)·매칭 수수료 정산 동의 체크박스(`#tk-agree`)를 삭제. 남은 입력은 **방문상담 날짜**(필수)·**방문상담 시간**(선택)·**첫 수업 시작일**(필수)·**기타 요구사항·메모**(선택)뿐이고 버튼은 `[일정 저장]`.
+- `reportCard(st)`: 완료 카드를 ‘입력한 일정’으로 바꾸고 방문상담·첫 수업 두 날짜만 표시. 월 수업료·총 매칭 수수료·학부모 실입금액·학부모 할인분·선생님 → 레슨나라 입금액·수수료 동의 문구 삭제.
+- 저장 핸들러(`report`): `ln_match_report` 로 `p_token · p_consult_date · p_first_lesson · p_consult_time · p_note` 만 전송(레슨비·동의 없음). `calcRate`·`calcSupport`·`calcHtml`·`tk-fee` input 핸들러 삭제, 토스트는 “일정을 저장했습니다.”.
+- 선생님 링크 진행 막대의 `첫수업/정산대기` 표기만 **`첫수업 시작`**으로 줄여(DB 상태값은 그대로) 선생님 화면에 ‘정산’ 문구가 남지 않게 함. 공개 요금표 참고값인 신청 카드의 `예상 레슨비` 1줄은 그대로 둔다(요청 범위 밖 — 원하지 않으면 바로 숨길 수 있음).
+
+### 2) 화면 — `assets/js/admin.js` (관리자 `#/admin` 전용)
+- `reportLinkText`(‘일정 입력 링크 복사’ 문구): “[레슨나라] OO 선생님, 방문상담·첫 수업 일정을 입력해 주세요. … 방문상담 날짜와 첫 수업 시작일을 입력하실 수 있습니다.”로 정리(레슨비·수수료 문구 제거). 버튼·토스트도 ‘일정 입력 링크’로.
+- 매칭 4단계(수업·정산): 선생님 입력 줄은 `선생님 입력 일정: 방문상담 … · 첫 수업 …`만 표시(월 레슨비 표시 제거). `[입금 완료 처리]`는 **관리자가 정산 계산기에서 첫 달 레슨비·수수료를 저장한 뒤(feeKnown)**에만 열리고, 그전에는 “아래 정산 계산기에서 첫 달 레슨비를 입력·저장하면 [입금 완료 처리]가 열립니다.” 안내. 단계 안내 문구도 “첫 달 레슨비·수수료는 아래 정산 계산기에서 관리자만 입력·저장합니다.”로.
+- 정산 계산기 저장 힌트: 관리자 저장값은 ‘관리자가 저장한 계산값입니다.’, 저장 전에는 ‘관리자만 입력·저장할 수 있습니다.’(예전 선생님 입력분은 ‘이전에 입력된 계산값입니다…’).
+- `index.html` 자산 7곳 `?v=20261216a`.
+
+### 3) DB — `db/migrations/ln_match_schedule_only_20261216.sql` (적용 완료 / 되돌리기 `…_rollback.sql`)
+- **`ln_match_report` 교체(일정 전용)**: 인자에 기본값을 주어(`p_monthly_fee default null`, `p_agree default null`) 새 화면은 레슨비·동의 없이 호출. 예전에 열어 둔 페이지가 값을 함께 보내도 받아만 두고 무시한다. 저장하는 컬럼은 `consult_date · consult_time · first_lesson_date · proceed · proceed_at · report_at · avail_note · updated_at` 뿐이며 `monthly_fee · fee_* · fee_calc_by · agree_at` 은 건드리지 않는다. 첫 수업일이 오늘이면 단계를 `첫수업/정산대기`, 아니면 `방문상담 예정`으로 바꾸는 동작은 기존 단계(‘예치금 대기’·‘방문상담 예정’·‘첫수업/정산대기’)일 때만 수행. 반환값에도 레슨비·수수료 필드를 넣지 않는다.
+- **`ln_match_get` 교체(레슨비 필드 비노출)**: 선생님·학부모 토큰 링크 응답에서 `candidate.monthly_fee / fee_rate / fee_base_rate / fee_parent_support / fee_parent_pays / fee_total / fee_deposit_deduct / fee_remaining / fee_ref_event / fee_event_kind / ref_eligible / settled_at / agree_at`, `lesson.parent_support_auto`, `settings.fee_rate` 제거. 관리자 화면은 `ln_admin_match_state` 를 쓴다.
+- **관리자 전용 점검(변경 없음)**: `ln_admin_settle_calc`·`ln_admin_settle_done`·`ln_admin_settle_undo`·`ln_admin_sales_month`·`ln_admin_sales_exclude`·`ln_admin_schedule_save`·`ln_admin_match_state` 모두 `ln_assert_admin()` 로 막혀 있고 `anon` EXECUTE 없음(authenticated 관리자만). `anon` 이 실행할 수 있는 레슨비 관련 RPC 는 `ln_match_get`·`ln_match_report` 둘뿐이었고 둘 다 위에서 정리.
+- 데이터 변경 없음(함수 교체만). 적용은 임시 Edge Function `ln-db-20261216`(하드코딩 SQL 단계만 실행)으로 하고 **즉시 삭제**(현재 함수 `notify-new-entry`·`send-alimtalk` 2개만).
+
+### 4) 검증 (실DB 쓰기 0 · 메일 0 · 알림톡 0)
+- **적용 전 드라이런(같은 트랜잭션에서 ROLLBACK)**: 17/17 통과 — 구버전처럼 `p_monthly_fee=999999·p_agree=true` 를 보내도 `monthly_fee/fee_*` 모두 null 유지·`agree_at` null·일정만 저장·반환에 수수료 없음, 새 호출(레슨비·동의 없이) 정상·단계 전환(방문상담 예정 ↔ 첫수업/정산대기), `ln_match_get` 선생님/학부모 응답에서 레슨비 필드 전부 제거·일정·연락처는 유지, `ln_admin_settle_calc`·`ln_admin_sales_month` 비관리자 거부(‘관리자 권한이 없습니다.’), 정산 완료 건·미확정 후보·잘못된 토큰 거부.
+- **적용 후 확인**: `ln_match_report` 본문에 레슨비 저장(`monthly_fee = p_monthly_fee`)·동의 저장(`agree_at = now()`) 0건, `ln_match_get` 본문에 레슨비 반환 0건, `ln_match_candidates` 3건 그대로·테스트 토큰 0건·`#1605` 단계 그대로.
+- **화면 모의(`_test/schedule-fee-split-20261216.py`, PC 1280 · 모바일 390, Supabase 전면 가로채기)**: **71/71 통과** — 선생님 `#/respond`·`#/match-report` 에 `#tk-fee`·`#tk-calc`·`#tk-agree` 0·화면 전체에 정산/수수료/입금액/직거래/월 수업료 문구 0, 3단계는 날짜·시간·첫 수업일·메모·[일정 저장]만, 저장 시 `ln_match_report` 인자는 `p_token·p_consult_date·p_first_lesson·p_consult_time·p_note` 뿐(레슨비·동의 없음), 완료 카드 ‘입력한 일정’에 두 날짜만·토스트 “일정을 저장했습니다.”, `ln_admin_*` 호출 0. 관리자 `#/admin` 은 선생님 입력 일정만 표시·복사 문구에 레슨비 없음·저장 전 `[입금 완료 처리]` 없음·정산 계산기에서 160,000원 입력 → `ln_admin_settle_calc(p_monthly_fee=160000, p_rate=50, p_parent_support=10000, p_save=true)` 호출 → 수수료 80,000원·입금액 70,000원 저장·`[입금 완료 처리]` 열림·`💰 월 매출` 탭에 총 레슨비 160,000·레슨나라 입금액 70,000 반영. 콘솔 오류 0·외부 요청 0·실DB 쓰기 0.
+- 스크린샷(PNG, `downloads/lessonnara-20261216a/`): `teacher-respond-step3-{pc,mobile}.png`, `teacher-respond-done-{pc,mobile}.png`, `admin-match-settle-before-{pc,mobile}.png`, `admin-match-settle-saved-{pc,mobile}.png`, `admin-sales-{pc,mobile}.png`.
