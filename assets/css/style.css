@@ -1185,9 +1185,13 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-verify-req[open]>summary::before{content:'▾'}
 .adm-verify-req>summary b{font-size:14px}
 .adm-verify-req>summary .adm-dim{font-size:12px}
-.adm-verify-req-row{display:grid;grid-template-columns:1.2fr 1.4fr auto auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line)}
+.adm-verify-req-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) auto auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line)}
 .adm-verify-req-row .adm-name{min-width:0}
-@media(max-width:680px){.adm-verify-req-row{grid-template-columns:1fr 1fr 1fr}.adm-verify-req-row .adm-name{grid-column:1/-1}.adm-verify-req-row>.adm-dim{display:none}.adm-verify-req-row .btn{width:100%}}
+/* 모바일: 이름 한 줄 → [인증 요청 카톡 복사] 한 줄 → [알림톡 발송]·[상세] 나란히.
+   3개를 한 줄에 넣으면 라벨이 잘리거나 카드 밖으로 넘쳐 두 줄로 나눈다(2026-12-16). */
+@media(max-width:680px){.adm-verify-req-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.adm-verify-req-row .adm-name{grid-column:1/-1}.adm-verify-req-row>.adm-dim{display:none}.adm-verify-req-row .btn{width:100%}.adm-verify-req-row>[data-admin-action="teacher-verify-copy"]{grid-column:1/-1}.adm-verify-req-row>[data-admin-action="teacher-open"]{grid-column:2}}
+/* 좁은 PC·태블릿(681~980px)은 라벨이 한 줄에 다 들어가지 않아 이름을 위로 올린다 */
+@media(min-width:681px) and (max-width:980px){.adm-verify-req-row{grid-template-columns:minmax(0,1fr) auto auto}.adm-verify-req-row .adm-name{grid-column:1/-1}.adm-verify-req-row>.adm-dim{display:none}}
 .adm-mono{font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .adm-addr{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm-mail{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}

@@ -1836,3 +1836,24 @@ lessonnara-renewal/
 - Edge Function `send-alimtalk` **v2 ACTIVE**(verify_jwt false), 무인증 호출 401 · OPTIONS 204 확인.
 - 배포: `diverjenna0216/lessonnara` `main` `ae193f3` · `gh-pages` `02385a5`(CNAME `lessonnara.com` 유지), `diverjenna0216/jenna-office` `lessonnara/` `main` `ecf0812` · `gh-pages` `f01592a`.
 - 스크린샷(작업 폴더 `work/ln-alimtalk/`): `prof-alimtalk-list-{pc,mobile}.png`, `prof-alimtalk-toast-{pc,mobile}.png`, `prof-alimtalk-detail-{pc,mobile}.png`, `live-20261216d-*-admin.png`.
+
+## 51) 미인증 목록 [문자] → [알림톡 발송] 교체 (2026-12-16, v=20261216e)
+
+요청: 제이(@jei338) 님 피클 — `#/admin` 선생님 관리의 `✓ 인증 요청 카톡 문구 복사`(미인증 목록) 안 각 행의 `[문자]` 버튼을 카카오 알림톡(`선생님 정보 업데이트 안내`, `templateKey: 'profile_update'`) 발송 버튼으로 교체.
+
+### 변경 — `assets/js/admin.js`
+- `paintVerifyReq()` 행 버튼: `[인증 요청 카톡 복사]` · `[알림톡 발송]`(`data-admin-action="prof-alimtalk"`) · `[상세]`. 미인증 목록의 버튼도 목록·상세와 같은 `sendProfileAlimtalk()` 를 그대로 쓴다 — ①`send-alimtalk` `dryRun` 미리보기 → ②확인창(선생님 이름·마스킹 연락처·승인본 전문) → ③1명씩 수동 발송. 일괄 발송 없음.
+- 안내 문구: `— 선생님 이름·본인 전용 링크가 자동으로 채워집니다 (자동 발송 없음 · 복사·문자만)` → `(자동 발송 없음 · 복사·확인 후 개별 알림톡)`.
+- 잔여 코드 정리: `teacher-verify-sms` 디스패처 분기, `smsVerifyRequest()`, 그리고 그것만 쓰던 `openSms()`·`smsHref()`·`smsDigits()` 삭제(문자를 여는 곳이 더 이상 없음). 선생님 목록·상세·매칭·현행화 문구 복사는 그대로.
+
+### 변경 — `assets/css/style.css`
+- `.adm-verify-req-row` 열을 `minmax(0,…)` 로 바꿔 라벨 min-content 때문에 행 밖으로 3px 넘치던 문제 수정(390px 에서 `상세` 가 카드 밖으로 나감).
+- 모바일(≤680px): 이름 한 줄 → `[인증 요청 카톡 복사]` 한 줄 → `[알림톡 발송]`·`[상세]` 나란히(3개를 한 줄에 넣으면 라벨이 잘림).
+- 681~980px: 이름을 위로 올리고 `1fr auto auto` 3버튼 한 줄.
+- `index.html` 자산 7곳 `?v=20261216e`.
+
+### 검증 (실발송 0 · 실DB 쓰기 0 · 모의 관리자 세션 + dryRun)
+- **화면 모의(`_test/verify-alimtalk-list-20261216e.py`, PC 1360·모바일 390)**: 2회 모두 전항 통과 — 미인증 3명만 노출(인증 완료자 제외), 행 버튼 순서·라벨 3종, `[문자]`·`teacher-verify-sms` 0건, 안내 문구 교체, 확인창 이름·마스킹 연락처·승인본 전문, payload `templateKey=profile_update`·`teacher_no`(누른 행)·`dryRun`, 발송 2번째 호출, 검수 중이면 발송 호출 0건, 성공/검수중 토스트, `api.solapi.com` 0건, 실DB 쓰기 0건, 콘솔 오류 0.
+- **레이아웃(`_test/verify-layout-widths-20261216e.py`)**: 360·390·430·600·700·820·980·1024·1280·1360px 10개 폭 전부 통과 — 가로 스크롤·행 밖 넘침·버튼 겹침·라벨 잘림 0.
+- **회귀**: `_test/review-check-sms-20261215d.py`(상세 문자 버튼 0건·복사 유지), `_test/prof-alimtalk-20261216d.py`(목록·상세 알림톡), `_test/alimtalk-20261215d.py`(템플릿 1 매칭 알림톡) 모두 통과.
+- 스크린샷(`downloads/lessonnara-20261216e/`): `verify-list-open-{pc,mobile}.png`, `verify-list-card-{pc,mobile}.png`, `verify-alimtalk-toast-{pc,mobile}.png`, `confirm-window-{pc,mobile}.png`(+ `confirm-text-{pc,mobile}.txt` — `window.confirm` 은 OS 대화상자라 화면 캡처가 안 되어, 실제 문구를 그대로 옮겨 그린 이미지), `layout-{390,700,1024,1360}.png`.

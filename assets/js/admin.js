@@ -1967,7 +1967,7 @@ window.LNAdmin = (function () {
       '</div>';
     box.innerHTML = '<details class="adm-verify-req card"' + (wasOpen ? ' open' : '') + '>' +
       '<summary><b>✓ 인증 요청 카톡 문구 복사</b> <span class="adm-st adm-wait">미인증 ' + num(rows.length) + '명</span>' +
-        '<span class="adm-dim">— 선생님 이름·본인 전용 링크가 자동으로 채워집니다 (자동 발송 없음 · 복사·문자만)</span></summary>' +
+        '<span class="adm-dim">— 선생님 이름·본인 전용 링크가 자동으로 채워집니다 (자동 발송 없음 · 복사·확인 후 개별 알림톡)</span></summary>' +
       '<div class="adm-verify-req-body">' +
         '<p class="adm-dim" style="margin:8px 0 4px;font-size:12px">목록의 검색·필터가 그대로 적용됩니다. 30명씩 페이지로 넘겨 보거나, [전공 인증 → 미인증]·이름 검색으로 좁혀 주세요.</p>' +
         shown.map((r) => '<div class="adm-verify-req-row">' +
@@ -1975,7 +1975,7 @@ window.LNAdmin = (function () {
             (birthLine(birthOf(r)) ? ' <span class="adm-birth">' + esc(birthLine(birthOf(r))) + '</span>' : '') + '</span>' +
           '<span class="adm-dim">' + esc(teacherSubject(r)) + '</span>' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-verify-copy" data-id="' + esc(r.m_user_no) + '">인증 요청 카톡 복사</button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-verify-sms" data-id="' + esc(r.m_user_no) + '">문자</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="prof-alimtalk" data-id="' + esc(r.m_user_no) + '" title="' + esc(dash(r.m_name)) + ' 선생님께 ‘선생님 정보 업데이트 안내’ 알림톡을 보냅니다 (받는 분·내용 확인 후 발송)">알림톡 발송</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-open" data-id="' + esc(r.m_user_no) + '">상세</button>' +
         '</div>').join('') +
         pager +
@@ -3092,27 +3092,9 @@ window.LNAdmin = (function () {
     } else fallbackCopy(text, done);
   }
 
-  /* ---------- 문자 보내기(sms:) 링크 ----------
-     제이 님이 iPhone 을 쓰므로 iOS·안드로이드 공통 형식 `sms:{숫자만}?&body={본문}` 을 쓴는다.
-     수신자 번호가 비어 있으면 링크를 만들지 않고 토스트로 안내한다. */
-  function smsDigits(phone) { return String(phone == null ? '' : phone).replace(/[^0-9]/g, ''); }
-  function smsHref(phone, body) {
-    const d = smsDigits(phone);
-    if (!d) return '';
-    return 'sms:' + d + '?&body=' + encodeURIComponent(String(body || ''));
-  }
-  /* 문자(sms:) 보내기는 미인증 선생님 목록의 [문자] 한 곳에서만 쓴다.
-     선생님 상세의 [인증 요청 문자]·[문자 보내기] 버튼은 2026-12-15 제이 요청으로 제거. */
-  /* 토큰처럼 먼저 읽어와야 본문이 완성되는 문구용 — 클릭 핸들러에서 호출한다 */
-  function openSms(phone, body, label) {
-    const href = smsHref(phone, body);
-    if (!href) {
-      toastAdmin((label || '수신자') + ' 전화번호가 없어 문자를 열 수 없습니다. 선생님 상세의 휴대폰 번호를 확인해 주세요.');
-      return false;
-    }
-    window.location.href = href;
-    return true;
-  }
+  /* 문자 보내기(sms:) 링크 도우미는 2026-12-16 제이 님 요청으로 삭제했다 —
+     미인증 목록의 [문자] 버튼을 카카오 알림톡(‘선생님 정보 업데이트 안내’) 발송 버튼으로
+     교체해, 문자를 여는 곳이 더 이상 없다. */
 
   function subjText(s, k) { return API.instrumentLabel(s, k) || API.subjectLabel(s) || '과목 미기재'; }
   function gradeText(code) { return API.label(API.SCHOLARSHIP, code) || ''; }
@@ -3360,7 +3342,7 @@ window.LNAdmin = (function () {
   }
 
   /* 인증 요청 카톡·문자 문구 — 성함은 smsMaskName()으로 마스킹(김*늘)해 넣고 본인 전용 링크가 자동으로 채워진다.
-     번호가 바뀐 사람에게도 갈 수 있어 실명을 싣지 않는다. (자동 발송 없음, 복사·문자만) */
+     번호가 바뀐 사람에게도 갈 수 있어 실명을 싣지 않는다. (자동 발송 없음 · 복사·확인 후 개별 알림톡) */
   const VERIFY_REQUEST_TEXT = [
     '{name} 선생님, 레슨나라에 등록해 주셔서 감사합니다 :)',
     '',
@@ -4810,18 +4792,6 @@ window.LNAdmin = (function () {
     } finally { if (btn) btn.disabled = false; }
   }
 
-/** 인증 요청 문자(sms:)는 미인증 선생님 목록에서만 쓴다 — 선생님 상세의 문자 버튼은 제거(2026-12-15 제이 요청). */
-  async function smsVerifyRequest(teacherNo, btn) {
-    if (btn) btn.disabled = true;
-    try {
-      const t = await ensureProfileToken(teacherNo);
-      if (!t || !t.token) throw new Error('현행화 링크를 만들지 못했습니다.');
-      openSms(t.phone, verifyRequestText(t), '선생님');
-    } catch (err) {
-      toastAdmin(err.message || '문자를 열지 못했습니다.');
-    } finally { if (btn) btn.disabled = false; }
-  }
-
   async function setTeacherStatus(teacherNo, btn) {
     const el = document.getElementById('adm-t-status');
     const val = el ? el.value : '';
@@ -5642,9 +5612,6 @@ window.LNAdmin = (function () {
         break;
       case 'teacher-verify-copy':
         copyVerifyRequest(el.dataset.id, el);
-        break;
-      case 'teacher-verify-sms':
-        smsVerifyRequest(el.dataset.id, el);
         break;
       case 'teacher-status-set':
         setTeacherStatus(el.dataset.id, el);
