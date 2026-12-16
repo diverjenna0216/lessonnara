@@ -1895,3 +1895,24 @@ lessonnara-renewal/
 - **관리자 문구 정정(`assets/js/admin.js`)**: 현행화 상세의 “출생연도 미입력 선생님 — 본인확인은 성함만 합니다” → “성함 + 휴대폰 번호 뒷 4자리로 합니다”, “링크를 열면 성함 + 출생연도 본인확인” → 미입력자는 성함+휴대폰 뒷 4자리 병기. (같은 배포에 포함)
 - 배포: `diverjenna0216/lessonnara` `main` `7073184` · `gh-pages` `ef50d93`, `diverjenna0216/jenna-office` `lessonnara/` `main` `11ebafb` · `gh-pages` `6416ace`(pull --rebase 경유). 이후 admin.js 문구 정정분은 `main` 재푸시로 반영.
 - 배포 후 라이브 스크린샷: `downloads/lessonnara-20261217a/` — `mobile-01-gate-noyear`, `mobile-02-gate-wrong-last4`, `mobile-03-profile-birth-required`, `mobile-04-save-needs-year`, `mobile-05-saved-with-year`, `mobile-08-gate-locked`, `pc-01-gate-noyear`, `pc-03-profile-birth-required`, `pc-04-save-needs-year`, `pc-06-gate-year`, `live-mobile-03-gate-noyear`, `live-mobile-04-profile-birth-required`, `live-mobile-05-save-needs-year`, `live-mobile-06-gate-year`, `live-pc-03-gate-noyear`, `live-pc-04-profile-birth-required`, `live-pc-05-save-needs-year`, `live-pc-06-gate-year`, `live-01-fake-token-error`, `live-02-home-mobile`.
+
+## 53) 정보 업데이트 알림톡 이름 마스킹 적용 (2026-12-17, v=20261217b)
+
+요청: 제이(@jei338) 님 개인 비서 피클 — `#/admin` `[정보 업데이트 알림톡]`(`templateKey: 'profile_update'`) 보낼 내용·발송 변수의 `#{선생님이름}` 에 실명이 그대로 들어가 휴대폰 번호가 바뀐 수신자에게 실명이 노출될 수 있으니 `smsMaskName` 규칙으로 마스킹해 달라는 요청. (2026-12-09 확정한 마스킹 규칙을 알림톡에도 일치 적용)
+
+### 변경 — `supabase/functions/send-alimtalk/index.ts` (Edge Function v4 배포)
+
+- `smsMaskName(v)` 추가 — `assets/js/admin.js` 3335행 `smsMaskName()` 과 같은 규칙: `선생님` 제거·공백 제거·trim 뒤 3자 이상은 첫 글자 + 가운데 전부 `*` + 마지막 글자(`김하늘` → `김*늘`, `남궁민수` → `남**수`), 2자는 첫 글자 + `*`(`김철` → `김*`), 1자는 그대로(`박`). 영문은 글자(코드 포인트) 단위로 같게 처리(`John` → `J**n`).
+- `profile_update` 분기: `maskedTeacherName = smsMaskName(teacherName) || teacherName` 를 만들어 `vars["#{선생님이름}"]` 에 넣는다. `dryRun` 응답의 `variables`·`preview`(및 실제 발송 `kakaoOptions.variables`) 모두 마스킹 이름으로 치환된다.
+- 응답의 `teacher` 필드는 **실명 유지** → `#/admin` 확인창 상단 `받는 분:` 은 실명으로 남아 관리자가 대상을 식별할 수 있고, `── 보낼 내용 ──` 미리보기에는 마스킹 이름(`김*늘 선생님께 안내드립니다.`)이 표시된다.
+- 템플릿 본문(`#{선생님이름} 선생님께 안내드립니다.`)은 그대로 — 템플릿 재심사 없음. `match`(템플릿 1) 분기·기존 `maskName()` 은 건드리지 않았다.
+- `assets/js/admin.js` 는 변경 없음(확인창이 서버 응답의 `teacher`·`preview` 를 그대로 표시).
+- `index.html` 자산 7곳 `?v=20261217b`(og:image 캐시 쿼리는 `?v=20261216c` 유지).
+
+### 검증 (실발송 0 · 실DB 쓰기 0)
+
+- **Edge Function 배포**: `send-alimtalk` **v4 ACTIVE**(verify_jwt false). Management API 로 배포된 본문에 `const smsMaskName`, `maskedTeacherName = smsMaskName(teacherName)`, `"#{선생님이름}": maskedTeacherName` 포함 확인. 무인증 POST 401(관리자 로그인 필요)·anon key bearer POST 401·OPTIONS 204. `ln_notify_log` `kind='alimtalk'` 행 **1건(기존, 제이 님 테스트분) 그대로 — 신규 기록 0건**.
+- **함수 모의(`_test/send-alimtalk-20261217b.mjs`, 실제 함수 소스를 Node 26 으로 실행)**: **104/104 통과** — 인증·CORS, 템플릿1(`match`) 회귀(이름 `김하늘` 실명 유지·변수 9개), 템플릿2 `dryRun` 변수 2개·미리보기 머리말 `김*늘`·실명 0건·`teacher` 실명 유지, 마스킹 케이스(2자 `김*`·3자 `김*늘`·4자 `남**수`·1자 `박`·영문 `J**n`·공백 `김 하늘`→`김*늘`·`김하늘 선생님`→`김*늘`), APPROVED 발송 payload 변수에도 마스킹 이름, 예외 8종·5분 캐시 분리. 솔라피 실발송 호출 0건.
+- **화면 모의(`_test/masking-admin-20261217b.py`, PC 1360 · 모바일 390, 각 34/34 통과)**: 관리자 목록 3명(3자 김하늘·2자 김철·4자 남궁민수)의 `[정보 업데이트 알림톡]` 를 차례로 눌러 확인창 검사 — 상단 `받는 분:` 은 각각 실명 + 마스킹 연락처, `── 보낼 내용 ──` 머리말은 `김*늘`·`김*`·`남**수` 로 마스킹되고 본문에 실명 0건, 승인본 문구·현행화 링크 유지, `dryRun` 다음 확인 후에만 발송 호출. Edge Function `dryRun` 응답은 `_test/make-masked-fixture-20261217b.mjs` 로 **실제 함수 소스를 실행해 만든 fixture**(`work/ln-alimtalk/masked-fixture-20261217b.json`)를 그대로 사용. 브라우저 → `api.solapi.com` 0건 · 실DB 쓰기 0건 · 콘솔 오류 0.
+- **스크린샷(`downloads/lessonnara-20261217b/`)**: `admin-teacher-list-{pc,mobile}.png`, `confirm-window-{2char,3char,4char}-{pc,mobile}.png`(+ `confirm-text-*.txt` — `window.confirm` 은 OS 대화상자라 실제 확인창 원문을 그대로 옮겨 그린 이미지), `admin-after-send-{pc,mobile}.png`, `mask-report-{pc,mobile}.json`.
+- 두 저장소(`diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 의 `lessonnara/`) 동기화.
