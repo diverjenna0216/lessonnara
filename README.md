@@ -1786,3 +1786,16 @@ lessonnara-renewal/
 ### 검증 (실DB 쓰기 0 · 메일 0 · 알림톡 0)
 - **화면 모의(`_test/estimate-hide-20261216b.py`, PC 1280 · 모바일 390, Supabase 전면 가로채기)**: **44/44 통과** — 선생님 `#/respond`(PC·모바일)·`#/match-report`(모바일)에서 레슨 신청 카드와 화면 전체에 `예상 레슨비`·`만원~`·`레슨비`·`수수료`·`정산`·`월 수업료` 0건, 카드의 다른 항목 8개 유지, 3단계 완료(일정 저장 후) 상태에서도 0건, `ln_match_get` 외 RPC 호출 0·`ln_admin_*` 0·외부 요청 0·콘솔 오류 0. 학부모 `#/deposit`(PC·모바일)에서는 `예상 레슨비` 1줄과 `14만원~ (월 4회 기준 · 주 1회)` 유지.
 - 스크린샷(PNG, `downloads/lessonnara-20261216b/`): `teacher-respond-top-{pc,mobile}.png`, `teacher-matchreport-top-mobile.png`, `teacher-respond-done-pc.png`, `parent-deposit-top-{pc,mobile}.png`.
+
+## 49) og:image 교체 및 캐시 쿼리 (2026-12-16, v=20261216c)
+
+요청: 제이(@jei338) 님 피클 — 구 보라색 `og:image` 를 새 킨포크 홈 첫 화면에 맞춘 최종 승인 이미지(1200×630 PNG)로 교체하고 링크 공유 캐시가 바로 갱신되게 해 달라는 요청.
+
+### 변경 — `assets/img/og-image.png`, `index.html`
+- `assets/img/og-image.png`: 39,464바이트 구 이미지 → 398,167바이트 새 이미지(1200×630 RGB PNG, md5 `dcda5c4c7cc3a783eaf8b2b6030f340c`)로 교체.
+- `index.html` `<meta property="og:image">` 를 `https://lessonnara.com/assets/img/og-image.png?v=20261216c` 로 변경(카톡·SNS 공유 캐시 무효화). 기존 `twitter:image` 태그는 없어 추가하지 않음.
+- `index.html` 자산 7곳 `?v=20261216c` (`style.css`·`i18n.js`·`data.js`·`api.js`·`match.js`·`admin.js`·`app.js`).
+- 두 저장소(`diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 의 `lessonnara/`) 동기화.
+
+### 검증 (실DB 쓰기 0 · 메일 0 · 알림톡 0)
+- **라이브**: `https://lessonnara.com/` HTML 에 `og:image` = `https://lessonnara.com/assets/img/og-image.png?v=20261216c` 출력, `https://lessonnara.com/assets/img/og-image.png?v=20261216c` HTTP 200 · `content-type: image/png` · 398,167바이트(원본과 일치) 확인.
