@@ -3443,7 +3443,7 @@ window.LNAdmin = (function () {
       return;
     }
     const t = d.totals || {};
-    const mix = t.statusMix || {};
+    const mix = d.batchMix || t.statusMix || {};
     const mixText = ['활성', '미확인', '비활성'].filter((k) => mix[k]).map((k) => k + ' ' + num(mix[k])).join(' · ');
     const rows = d.rows || [];
     const sample = d.sample || null;
