@@ -1932,7 +1932,7 @@ lessonnara-renewal/
 
 둘 다 버튼·퀵리플라이 없음, `channelId` = 위 PFID. 코드의 `FALLBACK_CONTENT_PARENT`(미리보기용)는 ② 승인본 원문(머리말 `[레슨나라] 선생님 배정 안내` ~ 꼬리말 `* 카카오톡 채널 : 레슨나라`)과 같은 문구로 맞췄고, ① 의 접수 안내 본문은 승인본을 그대로 받아 미리보기에 쓴다(실발송 본문은 솔라피 템플릿).
 
-### ① 레슨 신청 접수 안내 — 자동 발송 (`supabase/functions/notify-new-entry` v24)
+### ① 레슨 신청 접수 안내 — 자동 발송 (`supabase/functions/notify-new-entry` v25)
 
 - 레슨 신청이 접수되면(DB 트리거 → `kind=lesson`) **메일과 함께** 신청자에게 알림톡 1통. 메일 발송이 끝난 뒤 별도로 시도하므로 **메일이 실패해도 접수 안내는 나가고**, 알림톡 실패가 메일 결과를 바꾸지 않는다.
 - 변수: `#{신청자명}` = `bd_writer` **실명 그대로**, `#{악기}` = 신청서에서 고른 악기명(`bd_etc_data.subject_name1`, 두 번째 악기는 `피아노 · 바이올린` 처럼 ` · ` 연결), `#{지역}` = 주소에서 `시·도 시·군·구`(`광주 광산구`), `#{희망수업}` = **횟수·시간만**(`주 1회 · 50분`) — 수업 목적(진학/취미)은 넣지 않고, 한쪽 값이 비면 있는 값만 조합(`50분`, `주 2회`).
@@ -1964,7 +1964,7 @@ lessonnara-renewal/
 - **함수 모의 — `_test/send-alimtalk-20261217c.mjs` 57/57 통과**(실제 `send-alimtalk` 소스): parent_assigned dryRun 변수 4개·학부모 수신·실명 유지·alreadySent, APPROVED 발송 payload(templateId `KA01TP261216123803152NQPRmkZ6ZaS`·to=학부모·disableSms·로그 `pa:3199`), INSPECTING 409 차단, 확정 전·미등록·번호 없음·테스트성·더미 400 7종, 두 악기 조합, match·profile_update 회귀, 알 수 없는 templateKey 400.
 - **기존 회귀 — `_test/send-alimtalk-20261217b.mjs` 104/104 통과**.
 - **화면 모의(`_test/parent-alimtalk-20261217c.py`, PC 1360 · 모바일 390, 각 43/43 통과)**: 레슨 상세 3단계에 큰 버튼 + 학부모 문구 영역 버튼, 확인창 문구(학부모 실명·번호 마스킹·배정 선생님·승인본 미리보기·`#{` 0건), `dryRun` 다음 확인 후에만 발송 호출(`templateKey·lesson_no·candidate_id`), 성공 토스트, 확정 전 레슨에서도 동작(배정 선생님 박지호), 가로 넘침 0px, `[선생님/학부모 안내 복사]`·`[알림톡 발송]`·두 textarea 유지. 브라우저 → `api.solapi.com` 0건 · 실DB 쓰기 0건 · 콘솔 오류 0. dryRun/발송 응답은 **실제 함수 소스를 실행해 만든 fixture**(`_test/make-parent-fixture-20261217c.mjs` → `work/ln-alimtalk/parent-fixture-20261217c.json`).
-- **배포 후 실측**: `send-alimtalk` v5 ACTIVE·`notify-new-entry` v24 ACTIVE, 배포 본문에 `parent_assigned`·`parentReceipt`·`SOLAPI_TEMPLATE_ID_PARENT`·`isDummyPhone` 포함. 비인증 POST 401 · anon 키 POST 401(관리자 로그인 필요) · OPTIONS 204(`https://lessonnara.com`) · GET 405, `notify-new-entry` secret 없음/틀림 401. `ln_notify_log` `kind='alimtalk'` 행 **1건(2026-12-16 제이 님 테스트분 `p:102758`) 그대로 — 신규 기록 0건**.
+- **배포 후 실측**: `send-alimtalk` v5 ACTIVE·`notify-new-entry` v25 ACTIVE, 배포 본문에 `parent_assigned`·`parentReceipt`·`SOLAPI_TEMPLATE_ID_PARENT`·`isDummyPhone` 포함. 비인증 POST 401 · anon 키 POST 401(관리자 로그인 필요) · OPTIONS 204(`https://lessonnara.com`) · GET 405, `notify-new-entry` secret 없음/틀림 401. `ln_notify_log` `kind='alimtalk'` 행 **1건(2026-12-16 제이 님 테스트분 `p:102758`) 그대로 — 신규 기록 0건**.
 - **스크린샷(`downloads/lessonnara-20261217c/`)**: `admin-lesson-detail-{pc,mobile}.png`, `admin-match-confirmed-{pc,mobile}.png`, `admin-selected-only-{pc,mobile}.png`, `admin-after-parent-alimtalk-{pc,mobile}.png`, `confirm-window-parent-{pc,mobile}.png`(+ `confirm-text-parent-{pc,mobile}.txt` — `window.confirm` 원문), `live-home-{pc,mobile}.png`, `parent-report-{pc,mobile}.json`.
 - **라이브**: `https://lessonnara.com/` · `https://diverjenna0216.github.io/jenna-office/lessonnara/` 모두 HTTP 200 + `?v=20261217c` 자산 7개, 라이브 `admin.js` 에 `sendParentAlimtalk`·`parent_assigned` 포함, 홈 콘솔 오류 0 · 가로 넘침 0.
-- 배포: `diverjenna0216/lessonnara` `main` `d3917be` · `gh-pages` `2c56ad1`, `diverjenna0216/jenna-office` `main` `e3582c3` · `gh-pages` `4e16e83`.
+- 배포(코드): `diverjenna0216/lessonnara` `main` `d3917be` · `gh-pages` `2c56ad1`, `diverjenna0216/jenna-office` `main` `e3582c3` · `gh-pages` `4e16e83`. 이 기록 커밋은 그 위에 `main`·`gh-pages` 두 저장소 모두에 이어서 올렸다.
