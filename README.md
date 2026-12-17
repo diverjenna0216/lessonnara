@@ -1916,3 +1916,55 @@ lessonnara-renewal/
 - **화면 모의(`_test/masking-admin-20261217b.py`, PC 1360 · 모바일 390, 각 34/34 통과)**: 관리자 목록 3명(3자 김하늘·2자 김철·4자 남궁민수)의 `[정보 업데이트 알림톡]` 를 차례로 눌러 확인창 검사 — 상단 `받는 분:` 은 각각 실명 + 마스킹 연락처, `── 보낼 내용 ──` 머리말은 `김*늘`·`김*`·`남**수` 로 마스킹되고 본문에 실명 0건, 승인본 문구·현행화 링크 유지, `dryRun` 다음 확인 후에만 발송 호출. Edge Function `dryRun` 응답은 `_test/make-masked-fixture-20261217b.mjs` 로 **실제 함수 소스를 실행해 만든 fixture**(`work/ln-alimtalk/masked-fixture-20261217b.json`)를 그대로 사용. 브라우저 → `api.solapi.com` 0건 · 실DB 쓰기 0건 · 콘솔 오류 0.
 - **스크린샷(`downloads/lessonnara-20261217b/`)**: `admin-teacher-list-{pc,mobile}.png`, `confirm-window-{2char,3char,4char}-{pc,mobile}.png`(+ `confirm-text-*.txt` — `window.confirm` 은 OS 대화상자라 실제 확인창 원문을 그대로 옮겨 그린 이미지), `admin-after-send-{pc,mobile}.png`, `mask-report-{pc,mobile}.json`.
 - 두 저장소(`diverjenna0216/lessonnara` `main`·`gh-pages`, `diverjenna0216/jenna-office` `main`·`gh-pages` 의 `lessonnara/`) 동기화.
+
+## 54) 학부모(신청자)용 카카오 알림톡 2종 — 신청 접수 안내(자동) · 배정 안내(수동) (2026-12-17, v=20261217c)
+
+요청: 제이(@jei338) 님 개인 비서 피클 — 제이가 채널 `@레슨나라방문레슨`(`KA01PF261215020350394nIUtGo1yfbt`)에 등록해 **2026-12-16 승인(APPROVED)** 을 받은 **신청자(학부모)용 템플릿 2종**을 사이트에 연동.
+
+### 확정 기준 — 솔라피 승인본 원문을 읽기 전용으로 확인
+
+솔라피 API Key/Secret 은 프로젝트 Secret 에만 있어 로컬에서 직접 호출할 수 없으므로, **조회(GET) 전용 임시 Edge Function**(`ln-tmpl-20261217`, `x-ln-key` 헤더 + API Key/Secret 미노출)을 잠시 배포해 `/kakao/v2/templates/{id}` 두 건을 읽고 **즉시 삭제**했다(남은 함수: `notify-new-entry`·`send-alimtalk`). 확인 결과(배포 직전 재확인):
+
+| 템플릿 | templateId | code | 상태 | 변수 |
+|---|---|---|---|---|
+| ① 레슨 신청 접수 안내 | `KA01TP2612161237599517dlsgq9f56M` | `Gv4oDDqtGY` | **APPROVED** | `#{신청자명}` `#{악기}` `#{지역}` `#{희망수업}` |
+| ② 선생님 배정 안내 | `KA01TP261216123803152NQPRmkZ6ZaS` | `u2ELl7XZCA` | **APPROVED** | `#{신청자명}` `#{악기}` `#{선생님이름}` `#{선생님연락처}` |
+
+둘 다 버튼·퀵리플라이 없음, `channelId` = 위 PFID. 코드의 `FALLBACK_CONTENT_PARENT`(미리보기용)는 ② 승인본 원문(머리말 `[레슨나라] 선생님 배정 안내` ~ 꼬리말 `* 카카오톡 채널 : 레슨나라`)과 같은 문구로 맞췄고, ① 의 접수 안내 본문은 승인본을 그대로 받아 미리보기에 쓴다(실발송 본문은 솔라피 템플릿).
+
+### ① 레슨 신청 접수 안내 — 자동 발송 (`supabase/functions/notify-new-entry` v24)
+
+- 레슨 신청이 접수되면(DB 트리거 → `kind=lesson`) **메일과 함께** 신청자에게 알림톡 1통. 메일 발송이 끝난 뒤 별도로 시도하므로 **메일이 실패해도 접수 안내는 나가고**, 알림톡 실패가 메일 결과를 바꾸지 않는다.
+- 변수: `#{신청자명}` = `bd_writer` **실명 그대로**, `#{악기}` = 신청서에서 고른 악기명(`bd_etc_data.subject_name1`, 두 번째 악기는 `피아노 · 바이올린` 처럼 ` · ` 연결), `#{지역}` = 주소에서 `시·도 시·군·구`(`광주 광산구`), `#{희망수업}` = **횟수·시간만**(`주 1회 · 50분`) — 수업 목적(진학/취미)은 넣지 않고, 한쪽 값이 비면 있는 값만 조합(`50분`, `주 2회`).
+- 안전장치(모두 skip + `ln_notify_log` `kind='alimtalk' status='skipped'` 로 사유 기록):
+  - 이름·내용·메모에 `테스트`/`test`(대소문자 무시) 포함
+  - 수신번호 미비(`bd_cell`·`bd_cell_digits` 둘 다 없음), 휴대폰 번호가 아님(`02-…`), 더미·점검 번호(`010-0000-0000`, `01000000000`, `010-0000-1234`, `010-1234-0000`)
+  - 같은 레슨에 이미 `sent` 기록(`ref_id='r:<레슨번호>'`)이 있으면 `이미 발송됨` — 중복 발송 방지
+  - SOLAPI 설정 없음
+- **템플릿 상태가 `APPROVED` 일 때만** 발송(5분 캐시로 조회). 검수 중·조회 실패면 `blocked` 로 기록하고 보내지 않는다. `dryRun`(미리보기)은 발송·기록 0건.
+
+### ② 선생님 배정 안내 — 관리자 1건씩 수동 발송 (`supabase/functions/send-alimtalk` v5)
+
+- `templateKey: 'parent_assigned'` 추가. 호출: `{ templateKey, lesson_no, candidate_id, dryRun? }`.
+- **수신자는 학부모(신청자)** — `t_bbs_type_formail.bd_cell`. 후보 선생님 정보는 기존 관리자 RPC `ln_admin_match_state` 에서 읽어 **매칭이 확정(선택)된 후보에게만** 보낼 수 있다(`selected` 또는 `deposit_status='입금확인'`). 미등록 웹 지원 후보·선생님 번호 없음·신청자 번호 없음·테스트성 입력·더미 번호는 400 으로 막는다.
+- 변수: `#{신청자명}`·`#{선생님이름}` 모두 **마스킹 없이 실명**(학부모가 받는 안내이므로 `profile_update` 의 `smsMaskName` 과 다르다), `#{악기}`, `#{선생님연락처}` = `010-1234-5678` 형식.
+- `dryRun` 응답에 `applicant`(신청자 실명)·`toMasked`(학부모 번호 마스킹)·`alreadySent`(같은 레슨 `pa:<번>` 발송 이력)를 함께 내려 확인창에서 보여 준다. 다시 보내는 것은 막지 않는다(관리자 판단).
+
+### 변경 — 프론트 (`assets/js/admin.js`)
+
+- `#/admin` 레슨 상세 **매칭 확정 영역(3단계)** 에 **[배정 안내 알림톡]** 버튼 2곳 — ⑴ `[선생님 안내 복사]`·`[학부모 안내 복사]` 옆 큰 버튼, ⑵ 학부모 안내 문구(`parentContactText`)의 `[이 문구 복사]` 옆. 확정 전(선택만 된) 레슨에서도 ⑵ 버튼으로 보낼 수 있다.
+- 누르면 ①서버 `dryRun` 미리보기 → ②확인창(`받는 분: 김정아님 (학부모) · 010-****-6789` / `배정 선생님: 김하늘 선생님` / 승인본 본문, 이미 보낸 레슨이면 안내 한 줄 추가) → ③발송. 승인 전(검수 중) 템플릿이면 미리보기에서 알리고 발송 호출을 하지 않는다.
+- 기존 `[알림톡 발송]`(match)·`[정보 업데이트 알림톡]`(profile_update) 버튼과 두 문구 textarea 는 그대로.
+- `index.html` 자산 7곳 `?v=20261217c`(og:image 캐시 쿼리는 `?v=20261216c` 유지).
+
+### 검증 (실발송 0 · 실DB 쓰기 0)
+
+- **템플릿 확인**: 두 템플릿 `GET /kakao/v2/templates/{id}` 200·`APPROVED`, 변수명이 코드와 일치(위 표). 조회 전용 임시 함수는 확인 뒤 삭제(`남은 함수: send-alimtalk, notify-new-entry`).
+- **함수 모의 — `_test/notify-alimtalk-20261217c.mjs` 80/80 통과**(실제 `notify-new-entry` 소스를 Node 24 로 실행, 솔라피·메일·DB 전부 mock): 인증 401, dryRun 발송·기록 0건, 정상 건 메일 1통+알림톡 1통(to·templateId·pfId·disableSms·변수 4개·HMAC), 테스트성·더미·번호 미비·이름 없음 skip 7종, 희망수업 조합(횟수만/시간만/두 악기), 중복 skip, INSPECTING·템플릿 조회 실패 blocked, 메일 실패에도 알림톡 1통, kind=teacher_new·점검용 행 미발송, SOLAPI 설정 없음 skip, 템플릿 5분 캐시 1회.
+- **함수 모의 — `_test/send-alimtalk-20261217c.mjs` 57/57 통과**(실제 `send-alimtalk` 소스): parent_assigned dryRun 변수 4개·학부모 수신·실명 유지·alreadySent, APPROVED 발송 payload(templateId `KA01TP261216123803152NQPRmkZ6ZaS`·to=학부모·disableSms·로그 `pa:3199`), INSPECTING 409 차단, 확정 전·미등록·번호 없음·테스트성·더미 400 7종, 두 악기 조합, match·profile_update 회귀, 알 수 없는 templateKey 400.
+- **기존 회귀 — `_test/send-alimtalk-20261217b.mjs` 104/104 통과**.
+- **화면 모의(`_test/parent-alimtalk-20261217c.py`, PC 1360 · 모바일 390, 각 43/43 통과)**: 레슨 상세 3단계에 큰 버튼 + 학부모 문구 영역 버튼, 확인창 문구(학부모 실명·번호 마스킹·배정 선생님·승인본 미리보기·`#{` 0건), `dryRun` 다음 확인 후에만 발송 호출(`templateKey·lesson_no·candidate_id`), 성공 토스트, 확정 전 레슨에서도 동작(배정 선생님 박지호), 가로 넘침 0px, `[선생님/학부모 안내 복사]`·`[알림톡 발송]`·두 textarea 유지. 브라우저 → `api.solapi.com` 0건 · 실DB 쓰기 0건 · 콘솔 오류 0. dryRun/발송 응답은 **실제 함수 소스를 실행해 만든 fixture**(`_test/make-parent-fixture-20261217c.mjs` → `work/ln-alimtalk/parent-fixture-20261217c.json`).
+- **배포 후 실측**: `send-alimtalk` v5 ACTIVE·`notify-new-entry` v24 ACTIVE, 배포 본문에 `parent_assigned`·`parentReceipt`·`SOLAPI_TEMPLATE_ID_PARENT`·`isDummyPhone` 포함. 비인증 POST 401 · anon 키 POST 401(관리자 로그인 필요) · OPTIONS 204(`https://lessonnara.com`) · GET 405, `notify-new-entry` secret 없음/틀림 401. `ln_notify_log` `kind='alimtalk'` 행 **1건(2026-12-16 제이 님 테스트분 `p:102758`) 그대로 — 신규 기록 0건**.
+- **스크린샷(`downloads/lessonnara-20261217c/`)**: `admin-lesson-detail-{pc,mobile}.png`, `admin-match-confirmed-{pc,mobile}.png`, `admin-selected-only-{pc,mobile}.png`, `admin-after-parent-alimtalk-{pc,mobile}.png`, `confirm-window-parent-{pc,mobile}.png`(+ `confirm-text-parent-{pc,mobile}.txt` — `window.confirm` 원문), `live-home-{pc,mobile}.png`, `parent-report-{pc,mobile}.json`.
+- **라이브**: `https://lessonnara.com/` · `https://diverjenna0216.github.io/jenna-office/lessonnara/` 모두 HTTP 200 + `?v=20261217c` 자산 7개, 라이브 `admin.js` 에 `sendParentAlimtalk`·`parent_assigned` 포함, 홈 콘솔 오류 0 · 가로 넘침 0.
+- 배포: `diverjenna0216/lessonnara` `main` `d3917be` · `gh-pages` `2c56ad1`, `diverjenna0216/jenna-office` `main` `e3582c3` · `gh-pages` `4e16e83`.
