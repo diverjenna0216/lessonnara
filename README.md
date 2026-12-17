@@ -1987,7 +1987,7 @@ lessonnara-renewal/
 - 동일 번호 사례: `010-9291-0143` 3계정(`#102733`·`#102723`·`#100485`) → **`#102733` 1건만** 남고 나머지는 제외. 상위 100명 안에서 같은 번호가 두 번 나오지 않음을 실DB로 확인.
 - 1번 대상은 `#102270`(활성, 최근 접속 2026-11-11), 2번 `#100811`, 3번 `#102757` … 순.
 
-### 2. Edge Function `send-alimtalk` v6 — 일괄 모드 2종
+### 2. Edge Function `send-alimtalk` v7 — 일괄 모드 2종
 
 | 호출 | 동작 |
 |---|---|
@@ -1995,6 +1995,7 @@ lessonnara-renewal/
 | `{ action: "profile_batch_send", teacher_nos: [...] }` | **최대 25명**. 건마다 ① 회원 재조회(이관·미현행화·휴식/탈퇴요청 아님·유효 휴대폰) ② `p:<번>`·같은 번호(이번 묶음 포함) 기발송 재확인 → `skipped` ③ 토큰 확보(`ln_admin_profile_token` — **발송 직전에만 생성**) ④ 솔라피 1건 발송 + `ln_notify_log` `p:<번>` 기록 ⑤ **350ms 간격**. **연속 3건 실패면 자동 중지**(`stopped`, `remaining`). |
 
 - 반환 명단·결과에는 순번·회원번호·**마스킹 성함**·상태·최근 접속일·**마스킹 연락처**(`010-****-1234`)·토큰 보유 여부만 담는다(생년월일·상세주소·원본 토큰·원본 번호 없음).
+- 응답에 이번 묶음의 상태 구성 `batchMix`(예: `활성 34 · 미확인 33 · 비활성 33`)를 함께 내려 확인 창 칩에 쓴다(남은 전체 대상의 `statusMix` 와 구분).
 - 인증은 기존 단건과 같은 `is_lessonnara_admin()`(관리자 아니면 401/403). 템플릿이 `APPROVED` 가 아니면 미리보기는 `willBlock` 로 알리고, 발송은 **409 + 0건**(로그도 남기지 않음).
 - 단건 `match`·`profile_update`·`parent_assigned` 와 `dryRun` 동작은 그대로(회귀 104/104·57/57 통과).
 
@@ -2025,7 +2026,7 @@ lessonnara-renewal/
 - **스크린샷(`downloads/lessonnara-20261217d/`)**: `admin-teacher-toolbar-{pc,mobile}.png`, `admin-batch-modal-{pc,mobile}.png`(+`-pc-element`), `admin-batch-progress-{pc,mobile}.png`, `admin-batch-done-{pc,mobile}.png`, `admin-batch-stopped-{pc,mobile}.png`, `admin-batch-autostop-{pc,mobile}.png`, `profile-update-gate-{pc,mobile}.png`, `profile-update-edit-{pc,mobile}.png`, `batch-report-{pc,mobile}.json`, `real-pool-20261217d.json`, `pool-python.json`.
 - **DB 불변 확인**: 작업 전후 `t_member` 2,229행 · `ln_teacher_tokens` · `ln_notify_log` 229행(`kind='alimtalk'` 1행, `p:%` 1행 — 2026-12-16 제이 님 테스트분) **변화 없음**. 배포 후에도 재확인한다.
 - `index.html` 자산 7곳 `?v=20261217d`(og:image 캐시 쿼리는 `?v=20261216c` 유지).
-- **배포 후 실측**: `send-alimtalk` **v6 ACTIVE**(sha `6d14ccd10201`, 함수 목록 `notify-new-entry v25`·`send-alimtalk v6`). 무인증 POST 401(관리자 로그인 필요) · anon 키/가짜 토큰 POST 401(batch preview·send·알 수 없는 action 모두) · OPTIONS 204 · GET 405 — 인증 전에는 어떤 분기로도 들어가지 않음을 확인.
+- **배포 후 실측**: `send-alimtalk` **v7 ACTIVE**(sha `a30e6a03f0ec` — v6 는 `batchMix` 추가 전, 함수 목록 `notify-new-entry v25`·`send-alimtalk v7`). 무인증 POST 401(관리자 로그인 필요) · anon 키/가짜 토큰 POST 401(batch preview·send·알 수 없는 action 모두) · OPTIONS 204 · GET 405 — 인증 전에는 어떤 분기로도 들어가지 않음을 확인.
 - **라이브(`_test/live-20261217d.py`, 읽기 전용)**: PC 1440·모바일 390 모두 통과 — 세 주소(`lessonnara.com`·`github.io/lessonnara`→301·`github.io/jenna-office/lessonnara`) 자산 `?v=20261217d` 7곳, 배포본 `admin.js`·`match.js`·`style.css` **로컬과 바이트 일치**, `admin.js` 에 `profile-batch`·`profile_batch_preview`·`profile_batch_send`·`PB_CHUNK = 25`, `match.js` 에 개편 안내, `style.css` 에 `.adm-modal-back`·`.pf-revamp`, `#/profile-update?token=<가짜>` 상단 개편 안내 노출(가짜 토큰이라 서버는 400 ‘링크 만료’ — 페이지 오류 화면 위에 안내가 그대로 보임), `#/admin` 로그인 화면 정상(로그인 시도 없음), 가로 넘침 0, 콘솔 오류 0, 페이지 → Edge Function/솔라피 호출 0건, Supabase 테이블 쓰기 0건(읽기 RPC `ln_profile_get` 1회만).
 - **DB 불변 최종 확인(배포 후)**: `t_member` **2,229행** · `ln_notify_log` **229행**(`kind='alimtalk'` 1행 — 2026-12-16 `p:102758` 테스트분, `p:%` 1행) — 작업 전과 동일. `ln_teacher_tokens` 는 service_role 에 SELECT 권한이 없어(42501) 행 수를 직접 셀 수 없으나, 토큰을 만드는 RPC(`ln_admin_profile_token`·`ln_admin_profile_tokens`)는 **미리보기 경로에서 호출 0건**(모의 테스트로 확인)이고 라이브 함수 호출은 전부 인증 단계 401 로 끝나 **토큰 생성 경로에 도달한 호출이 없다**.
-- 배포(코드): `diverjenna0216/lessonnara` `main` `91c658a` · `gh-pages` `b857c31`, `diverjenna0216/jenna-office` `lessonnara/` `main` `1c139c2` · `gh-pages` `fc655e1`. 이 기록 커밋은 그 위에 `main`·`gh-pages` 두 저장소 모두에 이어서 올렸다.
+- 배포(코드): `diverjenna0216/lessonnara` `main` `868c889` · `gh-pages` `a25ad4a`, `diverjenna0216/jenna-office` `lessonnara/` `main` `3f78cea` · `gh-pages` `12dacbc`. 이 기록 커밋은 그 위에 `main`·`gh-pages` 두 저장소 모두에 이어서 올렸다.
