@@ -1149,6 +1149,7 @@ window.LNAdmin = (function () {
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="adm-teacher-refresh">↻ 목록 새로고침</button>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="미확인">미확인 선생님 현행화 링크 CSV</button>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="비활성">비활성 선생님 현행화 링크 CSV</button>' +
+        '<button class="btn btn-primary btn-sm adm-prof-batch" type="button" data-admin-action="profile-batch" title="이관·미현행화 선생님 중 최근순 100명에게 ‘선생님 정보 업데이트 안내’ 알림톡을 보냅니다 (확인 창에서 명단·본문 확인 후 발송)">최근순 100명 알림톡 발송</button>' +
       '</div>' +
       '<div class="adm-fgrid">' +
         fcell('활동 구분', selectHtml('adm-t-statusf', [['', '전체 (활성+비활성)'], ['active', '활성 (공개)'], ['inactive', '비활성 (미공개)'], ['미확인', '미확인'], ['휴식', '휴식'], ['탈퇴요청', '탈퇴요청']], s.status, 'adm-finput')) +
@@ -3347,6 +3348,279 @@ window.LNAdmin = (function () {
     } finally {
       if (btn) btn.disabled = false;
     }
+  }
+
+  /* ---------- 일괄 알림톡 — 이관·미현행화 선생님 최근순 100명 (2026-12-17 제이(@jei338) 요청) ----------
+     선생님 관리 탭 툴바의 [최근순 100명 알림톡 발송] → ①서버 미리보기(대상 추출, 토큰 생성 없음)
+     → ②확인 모달(100명 명단 + 실제 발송 본문 샘플 1건 + 안내) → ③[100명 발송 시작]을 누를 때만
+     25명씩 4번 순차 발송. 모달 안에서 진행률·중지·연속 3건 실패 자동 중지를 보여 준다.
+     · 확인 전까지는 서버에 발송을 요청하지 않는다(미리보기는 읽기만).
+     · 이미 보낸 분·현행화 완료자·같은 번호 중복 계정은 서버가 미리 제외한다.
+     · 발송 도중 닫아도 이미 보낸 건은 ln_notify_log 에 남아 다음 미리보기에서 자동 제외된다. */
+  const PB_CHUNK = 25;
+  const pbState = {
+    open: false, loading: false, preview: null, sending: false, stop: false,
+    done: 0, sent: 0, skipped: 0, failed: 0, streak: 0, note: '',
+    results: [], keybound: false,
+  };
+
+  function pbStatusChip(st) {
+    const cls = st === '활성' ? 'on' : (st === '미확인' ? 'wait' : 'off');
+    return '<span class="adm-pb-st ' + cls + '">' + esc(st) + '</span>';
+  }
+  function pbResultOf(no) {
+    for (const r of pbState.results) if (Number(r.no) === Number(no)) return r;
+    return null;
+  }
+  function pbRowHtml(r) {
+    const res = pbResultOf(r.no);
+    const cls = res ? (res.status === 'sent' ? ' is-sent' : res.status === 'failed' ? ' is-fail' : ' is-skip') : '';
+    const label = res ? (res.status === 'sent' ? '발송' : res.status === 'failed' ? '실패' : '제외') : '–';
+    const tok = r.hasToken === null ? '<span class="adm-pb-tok">확인 불가</span>'
+      : (r.hasToken ? '<span class="adm-pb-tok yes">있음</span>' : '<span class="adm-pb-tok no">없음</span>');
+    const title = res && res.reason ? ' title="' + esc(res.reason) + '"' : '';
+    return '<tr data-no="' + esc(r.no) + '" class="' + cls.trim() + '"' + title + '>' +
+      '<td class="num">' + esc(r.seq) + '</td>' +
+      '<td class="num">#' + esc(r.no) + '</td>' +
+      '<td class="nm">' + esc(r.name || r.masked || '–') + '</td>' +
+      '<td>' + pbStatusChip(r.status || '활성') + '</td>' +
+      '<td class="num">' + esc(r.visit || '–') + '</td>' +
+      '<td class="num">' + esc(r.phone || '–') + '</td>' +
+      '<td>' + tok + '</td>' +
+      '<td><span class="adm-pb-res ' + (res ? esc(res.status) : '') + '">' + label + '</span></td>' +
+      '</tr>';
+  }
+  function pbPaintRows() {
+    const box = document.getElementById('adm-pb-rows');
+    const d = pbState.preview;
+    if (!box || !d) return;
+    box.innerHTML = (d.rows || []).map(pbRowHtml).join('');
+  }
+  function pbProgressHtml() {
+    const d = pbState.preview || {};
+    const total = (d.rows || []).length;
+    const pct = total ? Math.min(100, Math.round((pbState.done / total) * 100)) : 0;
+    const parts = [];
+    parts.push(pbState.sending
+      ? '발송 중 <b>' + pbState.done + '/' + total + '</b>'
+      : (pbState.done ? '발송 끝 <b>' + pbState.done + '/' + total + '</b>' : '대상 <b>' + total + '명</b>'));
+    parts.push('성공 <b>' + pbState.sent + '</b>');
+    parts.push('제외 <b>' + pbState.skipped + '</b>');
+    parts.push('실패 <b>' + pbState.failed + '</b>');
+    return parts.join(' · ') + '<div class="adm-pb-bar"><i style="width:' + pct + '%"></i></div>';
+  }
+  function pbPaintProgress() {
+    const box = document.getElementById('adm-pb-prog');
+    if (box) box.innerHTML = pbProgressHtml();
+  }
+
+  function pbModalHtml() {
+    return '<div class="adm-modal-back" id="adm-pb-back" data-admin-action="pb-backdrop" role="dialog" aria-modal="true" aria-label="최근순 100명 알림톡 발송 확인">' +
+      '<div class="adm-modal" role="document">' +
+        '<div class="adm-modal-head">' +
+          '<div><b>최근순 100명 알림톡 발송</b>' +
+            '<span class="adm-modal-sub">‘선생님 정보 업데이트 안내’ · 이관·미현행화 선생님 중 최근순</span></div>' +
+          '<button class="adm-modal-x" type="button" data-admin-action="pb-close" aria-label="닫기">✕</button>' +
+        '</div>' +
+        '<div class="adm-modal-body" id="adm-pb-body"><div class="list-loading">대상 명단을 불러오는 중…</div></div>' +
+        '<div class="adm-modal-foot" id="adm-pb-foot"></div>' +
+      '</div></div>';
+  }
+
+  function pbPaintBody() {
+    const body = document.getElementById('adm-pb-body');
+    const foot = document.getElementById('adm-pb-foot');
+    if (!body || !foot) return;
+    if (pbState.loading) {
+      body.innerHTML = '<div class="list-loading">대상 명단을 불러오는 중…</div>';
+      foot.innerHTML = '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="pb-close">닫기</button>';
+      return;
+    }
+    const d = pbState.preview;
+    if (!d) {
+      body.innerHTML = '<div class="adm-empty">대상 명단을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>';
+      foot.innerHTML = '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="pb-close">닫기</button>';
+      return;
+    }
+    const t = d.totals || {};
+    const mix = t.statusMix || {};
+    const mixText = ['활성', '미확인', '비활성'].filter((k) => mix[k]).map((k) => k + ' ' + num(mix[k])).join(' · ');
+    const rows = d.rows || [];
+    const sample = d.sample || null;
+
+    body.innerHTML =
+      '<div class="adm-pb-sum">' +
+        '<span class="adm-pb-chip">대상 <b>' + num(rows.length) + '명</b></span>' +
+        (mixText ? '<span class="adm-pb-chip">' + esc(mixText) + ' 포함</span>' : '') +
+        '<span class="adm-pb-chip ok">동일 번호 중복 제외 ' + num(t.dupPhone || 0) + '명</span>' +
+        (Number(t.alreadySent) > 0 ? '<span class="adm-pb-chip">이미 받은 분 <b>' + num(t.alreadySent) + '명</b> 제외</span>' : '') +
+        '<span class="adm-pb-chip">남은 전체 대상 <b>' + num(t.remaining || 0) + '명</b></span>' +
+        (d.willBlock ? '<span class="adm-pb-chip warn">템플릿 ' + esc(d.templateStatusText || '검수 중') + ' — 지금은 발송 안 됨</span>' : '') +
+      '</div>' +
+      '<p class="adm-pb-note">미리보기 단계에서는 <b>발송·토큰 생성이 되지 않습니다.</b> 이미 받은 분·현행화 완료자·중복 번호는 자동 제외되었고, ' +
+        '확인 후 <b>[발송 시작]</b>을 눌렀을 때만 <b>' + PB_CHUNK + '명씩 ' + Math.ceil(rows.length / PB_CHUNK) + '회</b>로 나누어 순차 발송합니다.</p>' +
+      '<div class="adm-pb-h"><b>발송 대상 명단 (' + num(rows.length) + '명)</b><span>최근 접속일 최신순 · 같은 번호는 가장 최근 1명만</span></div>' +
+      '<div class="adm-pb-scroll"><table class="adm-pb-table"><thead><tr>' +
+        '<th>순번</th><th>회원번호</th><th>성함</th><th>상태</th><th>최근 접속일</th><th>연락처</th><th>토큰</th><th>결과</th>' +
+      '</tr></thead><tbody id="adm-pb-rows">' + rows.map(pbRowHtml).join('') + '</tbody></table></div>' +
+      (d.tokenReadable === false ? '<p class="adm-pb-var">※ 현행화 토큰 보유 여부는 지금 읽을 수 없어 ‘확인 불가’로 표시됩니다(발송 자체는 그대로 진행됩니다).</p>' : '') +
+      (sample ?
+        '<div class="adm-pb-h"><b>실제 발송될 알림톡 본문</b><span>1번 ' + esc(sample.no) + '번 · ' + esc(sample.masked) + ' 기준</span></div>' +
+        '<pre class="adm-pb-sample" id="adm-pb-sample">' + esc(sample.preview || '') + '</pre>' +
+        '<p class="adm-pb-var">※ 링크는 예시입니다 — 실제 발송 때는 본인 전용 현행화 링크(token=…)가 자동으로 들어갑니다. 성함은 마스킹(' + esc(sample.masked) + ')해서 보냅니다.</p>' :
+        '<p class="adm-pb-var">보낼 대상이 없습니다.</p>');
+
+    pbPaintRows();
+    if (pbState.sending) {
+      foot.innerHTML = '<div class="adm-pb-prog" id="adm-pb-prog">' + pbProgressHtml() + '</div>' +
+        '<button class="btn btn-soft btn-sm adm-danger" type="button" data-admin-action="pb-stop">중지</button>';
+    } else if (pbState.done) {
+      foot.innerHTML = '<div class="adm-pb-prog" id="adm-pb-prog">' + pbProgressHtml() +
+        (pbState.note ? '<br><b>' + esc(pbState.note) + '</b>' : '') + '</div>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="pb-refresh">명단 다시 불러오기</button>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="pb-close">닫기</button>';
+    } else {
+      foot.innerHTML = '<div class="adm-pb-prog" id="adm-pb-prog">' + pbProgressHtml() + '</div>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="pb-close">닫기</button>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="pb-send"' +
+          (rows.length ? '' : ' disabled') + '>' + num(rows.length) + '명 발송 시작</button>';
+    }
+  }
+
+  function closeProfileBatch() {
+    if (pbState.sending) {
+      if (!window.confirm('발송이 진행 중입니다.\n\n지금 닫으면 이번 묶음까지만 발송되고 멈춥니다. 닫을까요?\n(이미 보낸 분은 기록에 남아 다시 열면 자동 제외됩니다)')) return;
+      pbState.stop = true;
+    }
+    const back = document.getElementById('adm-pb-back');
+    if (back) back.remove();
+    document.body.classList.remove('adm-modal-open');
+    pbState.open = false;
+  }
+
+  async function openProfileBatch() {
+    if (pbState.open) return;
+    pbState.open = true;
+    pbState.loading = true;
+    pbState.preview = null;
+    pbState.sending = false;
+    pbState.stop = false;
+    pbState.done = pbState.sent = pbState.skipped = pbState.failed = 0;
+    pbState.streak = 0;
+    pbState.note = '';
+    pbState.results = [];
+    const holder = document.createElement('div');
+    holder.innerHTML = pbModalHtml();
+    document.body.appendChild(holder.firstElementChild);
+    document.body.classList.add('adm-modal-open');
+    pbPaintBody();
+    if (!pbState.keybound) {
+      pbState.keybound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && pbState.open) closeProfileBatch();
+      });
+    }
+    await loadProfileBatchPreview();
+  }
+
+  async function loadProfileBatchPreview() {
+    pbState.loading = true;
+    pbPaintBody();
+    try {
+      const p = await callAlimtalk({ action: 'profile_batch_preview' });
+      if (p.status === 401) { sessionExpired(); closeProfileBatch(); return; }
+      if (!p.ok || !p.data || p.data.ok !== true) {
+        pbState.preview = null;
+        pbState.loading = false;
+        pbPaintBody();
+        toastAdmin(alimtalkError(p));
+        return;
+      }
+      pbState.preview = p.data;
+      pbState.loading = false;
+      pbPaintBody();
+    } catch (err) {
+      pbState.preview = null;
+      pbState.loading = false;
+      pbPaintBody();
+      toastAdmin('알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || ''));
+    }
+  }
+
+  async function stopProfileBatch() {
+    if (!pbState.sending) return;
+    pbState.stop = true;
+    pbState.note = '중지를 눌렀습니다 — 지금 묶음이 끝나면 멈춥니다.';
+    const btn = document.querySelector('[data-admin-action="pb-stop"]');
+    if (btn) { btn.disabled = true; btn.textContent = '중지 중…'; }
+  }
+
+  async function startProfileBatch(btn) {
+    const d = pbState.preview;
+    if (!d || !(d.rows || []).length) { toastAdmin('발송할 대상이 없습니다.'); return; }
+    if (pbState.sending) return;   /* 이중 클릭 잠금 */
+    if (d.willBlock) {
+      toastAdmin('템플릿이 아직 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 발송하지 않았습니다.');
+      return;
+    }
+    const nos = (d.rows || []).map((r) => Number(r.no)).filter((n) => n > 0);
+    if (!nos.length) { toastAdmin('발송할 대상이 없습니다.'); return; }
+    if (btn) { btn.disabled = true; btn.textContent = '발송 중…'; }
+    pbState.sending = true;
+    pbState.stop = false;
+    pbState.done = pbState.sent = pbState.skipped = pbState.failed = 0;
+    pbState.streak = 0;
+    pbState.note = '';
+    pbState.results = [];
+    pbPaintBody();
+    pbPaintProgress();
+
+    let aborted = false;
+    for (let i = 0; i < nos.length; i += PB_CHUNK) {
+      if (pbState.stop) break;
+      const part = nos.slice(i, i + PB_CHUNK);
+      let r;
+      try {
+        r = await callAlimtalk({ action: 'profile_batch_send', teacher_nos: part });
+      } catch (err) {
+        pbState.note = '서버에 연결하지 못했습니다. ' + ((err && err.message) || '');
+        aborted = true;
+        break;
+      }
+      if (r.status === 401) { sessionExpired(); pbState.sending = false; closeProfileBatch(); return; }
+      if (!r.ok || !r.data || r.data.ok !== true) {
+        pbState.note = '발송을 멈췄습니다 — ' + alimtalkError(r);
+        aborted = true;
+        break;
+      }
+      const res = r.data.results || [];
+      for (const x of res) {
+        pbState.done++;
+        if (x.status === 'sent') { pbState.sent++; pbState.streak = 0; }
+        else if (x.status === 'failed') { pbState.failed++; pbState.streak++; }
+        else { pbState.skipped++; pbState.streak = 0; }
+        pbState.results.push(x);
+      }
+      pbPaintRows();
+      pbPaintProgress();
+      if (r.data.stopped) {
+        pbState.note = '연속 3건 실패로 자동 중지했습니다. 원인을 확인한 뒤 [명단 다시 불러오기]로 이어서 보내 주세요.';
+        aborted = true;
+        break;
+      }
+      if (pbState.streak >= 3) {
+        pbState.note = '연속 3건 실패로 자동 중지했습니다.';
+        aborted = true;
+        break;
+      }
+    }
+    if (!aborted && pbState.stop) pbState.note = '중지를 눌러 멈췄습니다.';
+    pbState.sending = false;
+    pbPaintBody();
+    const tail = pbState.done ? ' — 성공 ' + pbState.sent + ' · 제외 ' + pbState.skipped + ' · 실패 ' + pbState.failed : '';
+    toastAdmin((aborted ? '발송을 멈췄습니다' : '알림톡 발송을 마쳤습니다') + tail);
+    /* 목록·카운트 최신화 (이미 보낸 분·현행화 반영) */
+    try { await loadTeachers(); } catch (e) { /* 목록 갱신 실패는 발송 결과와 무관 */ }
   }
 
   /* ---------- 프로필 현행화 안내 문구 (2026-12-06 제이 님 요청 · 2종) ----------
@@ -5569,6 +5843,21 @@ window.LNAdmin = (function () {
       case 'match-alimtalk': sendAlimtalk(el.dataset.id, el); break;
       case 'match-parent-alimtalk': sendParentAlimtalk(el.dataset.id, el); break;
       case 'prof-alimtalk': sendProfileAlimtalk(el.dataset.id, el); break;
+      /* 일괄 알림톡 (최근순 100명) — 2026-12-17 */
+      case 'profile-batch': openProfileBatch(); break;
+      case 'pb-send': startProfileBatch(el); break;
+      case 'pb-stop': stopProfileBatch(); break;
+      case 'pb-close': closeProfileBatch(); break;
+      case 'pb-refresh':
+        pbState.done = pbState.sent = pbState.skipped = pbState.failed = 0;
+        pbState.streak = 0;
+        pbState.note = '';
+        pbState.results = [];
+        loadProfileBatchPreview();
+        break;
+      case 'pb-backdrop':
+        if (e.target === el) closeProfileBatch();
+        break;
       case 'match-copy-summary': {
         const c = candById(el.dataset.id);
         if (c && matchState.st) copyText(parentSummaryText(c, matchState.st), '학부모 전달용 프로필 요약을 복사했습니다.');

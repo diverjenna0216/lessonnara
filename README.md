@@ -1968,3 +1968,60 @@ lessonnara-renewal/
 - **스크린샷(`downloads/lessonnara-20261217c/`)**: `admin-lesson-detail-{pc,mobile}.png`, `admin-match-confirmed-{pc,mobile}.png`, `admin-selected-only-{pc,mobile}.png`, `admin-after-parent-alimtalk-{pc,mobile}.png`, `confirm-window-parent-{pc,mobile}.png`(+ `confirm-text-parent-{pc,mobile}.txt` — `window.confirm` 원문), `live-home-{pc,mobile}.png`, `parent-report-{pc,mobile}.json`.
 - **라이브**: `https://lessonnara.com/` · `https://diverjenna0216.github.io/jenna-office/lessonnara/` 모두 HTTP 200 + `?v=20261217c` 자산 7개, 라이브 `admin.js` 에 `sendParentAlimtalk`·`parent_assigned` 포함, 홈 콘솔 오류 0 · 가로 넘침 0.
 - 배포(코드): `diverjenna0216/lessonnara` `main` `d3917be` · `gh-pages` `2c56ad1`, `diverjenna0216/jenna-office` `main` `e3582c3` · `gh-pages` `4e16e83`. 이 기록 커밋은 그 위에 `main`·`gh-pages` 두 저장소 모두에 이어서 올렸다.
+
+## 55) 이관·미현행화 선생님 최근순 100명 일괄 알림톡 + 현행화 페이지 개편 안내 (2026-12-17, v=20261217d)
+
+요청: 제이(@jei338) 님 개인 비서 피클 — ⑴ `#/admin` 에서 **이관·미현행화 선생님 최근순 100명**에게 ‘선생님 정보 업데이트 안내’(`profile_update`) 알림톡을 **확인 창을 거쳐 일괄 발송**, ⑵ 같은 배포에 `#/profile-update` **상단 개편 안내 문구** 추가.
+
+### 1. 대상 풀 (실DB 기준 실측)
+
+| 단계 | 조건 | 인원 |
+|---|---|---|
+| 이관·미현행화·상태 | `m_user_no <= 102757` · `m_subject_1 IS NOT NULL` · `m_profile_updated_at IS NULL` · `m_profile_reviewed_at IS NULL` · 상태 `휴식`·`탈퇴요청` 제외 | **2,178명** |
+| 유효 휴대폰 | `isDummyPhone` 통과(`^01[016789]\d{7,8}$`, 같은 숫자 반복·끝 `0000`·가운데 `0000` 제외) | 2,176명 (2명 제외) |
+| 기수신 제외 | `ln_notify_log` `kind='alimtalk'` · `ref_id='p:<번>'` · `status='sent'` 회원 + **그 회원의 번호와 같은 번호를 쓰는 다른 계정** | 2,176명 (기수신 1명 `#102758` 은 이관 범위 밖이라 변화 없음) |
+| 동일 번호 중복 제외 | 정규화 번호 기준 **가장 최근 1건만** (정렬 `m_visit_date DESC, m_access_date DESC, m_user_no DESC`) | **2,150명** (25개 번호·26명 제외) |
+| 이번 미리보기 | 위 풀의 최근순 상위 **100명** | 100명 |
+
+- 상태 구성(2,150명): `활성 5 · 미확인 733 · 비활성 1,412` — **비활성 포함**(요청대로).
+- 동일 번호 사례: `010-9291-0143` 3계정(`#102733`·`#102723`·`#100485`) → **`#102733` 1건만** 남고 나머지는 제외. 상위 100명 안에서 같은 번호가 두 번 나오지 않음을 실DB로 확인.
+- 1번 대상은 `#102270`(활성, 최근 접속 2026-11-11), 2번 `#100811`, 3번 `#102757` … 순.
+
+### 2. Edge Function `send-alimtalk` v6 — 일괄 모드 2종
+
+| 호출 | 동작 |
+|---|---|
+| `{ action: "profile_batch_preview" }` | 대상 풀을 서버가 직접 계산해 **최근순 100명 + 남은 전체 대상 수**를 반환. **토큰을 만들지 않는다** — `ln_teacher_tokens` 는 관리자 로그인 토큰으로 **읽기(GET)만** 해 `hasToken` 을 채우고, 읽을 수 없으면 `null`(화면 ‘확인 불가’). 샘플 본문 1건은 `smsMaskName(1번 성함)` + 예시 링크(`…?token=...`)로 조립. |
+| `{ action: "profile_batch_send", teacher_nos: [...] }` | **최대 25명**. 건마다 ① 회원 재조회(이관·미현행화·휴식/탈퇴요청 아님·유효 휴대폰) ② `p:<번>`·같은 번호(이번 묶음 포함) 기발송 재확인 → `skipped` ③ 토큰 확보(`ln_admin_profile_token` — **발송 직전에만 생성**) ④ 솔라피 1건 발송 + `ln_notify_log` `p:<번>` 기록 ⑤ **350ms 간격**. **연속 3건 실패면 자동 중지**(`stopped`, `remaining`). |
+
+- 반환 명단·결과에는 순번·회원번호·**마스킹 성함**·상태·최근 접속일·**마스킹 연락처**(`010-****-1234`)·토큰 보유 여부만 담는다(생년월일·상세주소·원본 토큰·원본 번호 없음).
+- 인증은 기존 단건과 같은 `is_lessonnara_admin()`(관리자 아니면 401/403). 템플릿이 `APPROVED` 가 아니면 미리보기는 `willBlock` 로 알리고, 발송은 **409 + 0건**(로그도 남기지 않음).
+- 단건 `match`·`profile_update`·`parent_assigned` 와 `dryRun` 동작은 그대로(회귀 104/104·57/57 통과).
+
+### 3. 화면 (`assets/js/admin.js` · `assets/css/style.css`)
+
+- `#/admin › 선생님 관리` 툴바(CSV 버튼 옆)에 **[최근순 100명 알림톡 발송]** 버튼.
+- 누르면 ① 서버 미리보기 → ② **확인 모달**(모달은 `body` 에 붙는 `.adm-modal-back`, Esc·바깥 클릭 닫기):
+  - 요약 칩 — `대상 100명` · `활성 40 · 미확인 40 · 비활성 40 포함` · `동일 번호 중복 제외 N명` · `이미 받은 분 N명 제외`(있을 때만) · `남은 전체 대상 N명` · 템플릿이 검수 중이면 경고 칩
+  - 안내 — “미리보기 단계에서는 **발송·토큰 생성이 되지 않습니다.** 이미 받은 분·현행화 완료자·중복 번호는 자동 제외되었고, 확인 후 **[발송 시작]**을 눌렀을 때만 **25명씩 4회**로 나누어 순차 발송합니다.”
+  - 명단 표 — 순번 · 회원번호 · 성함 · 상태 · 최근 접속일 · 연락처 · 토큰 · 결과 (창 안에서만 가로 스크롤, 행별 발송/실패/제외 색 구분)
+  - **실제 발송될 알림톡 본문 1건**(1번 대상, 마스킹 성함 + 예시 링크)
+- **[100명 발송 시작]** 을 눌렀을 때만 발송. 이중 클릭 잠금(`pbState.sending`), 진행률 `발송 중 25/100 · 성공 25 · 제외 0 · 실패 0` + 진행 바, **[중지]**(현재 묶음이 끝나면 멈춤), **연속 3건 실패 자동 중지** + 원인·재개 안내(`[명단 다시 불러오기]`).
+- 발송이 끝나면 선생님 목록·카운트를 다시 불러온다.
+
+### 4. `#/profile-update` 상단 개편 안내 (`assets/js/match.js` · `assets/css/style.css`)
+
+- 알림톡 본문은 **카카오 재심사 없이 기존 승인본 유지**. 대신 링크로 들어온 선생님이 바로 보도록 현행화 페이지 상단에 안내 박스(`.pf-revamp`)를 둔다.
+- 문구: “레슨나라 홈페이지가 새롭게 개편되었습니다. 원활한 레슨 매칭을 위해 등록된 프로필 정보를 확인하시고 최신 정보로 업데이트해 주세요.”
+- **본인확인 화면과 정보 입력(수정) 화면 모두** 같은 자리(`#tk-root` 바로 위)에 노출된다.
+
+### 5. 검증 (실발송 0건 · 실DB 쓰기 0건)
+
+- **함수 모의 — `_test/send-alimtalk-batch-20261217d.mjs` 93/93 통과**(실제 함수 소스를 Node 24 로 실행, 솔라피·Supabase 전부 mock, 회원은 합성 fixture):
+  미리보기 대상 필터(이관 경계 `102757` 포함·`102758` 제외, 휴식/탈퇴요청, 현행화 저장·확인 완료, 과목 없음, 더미·점검 번호 4종, 기수신 회원 + 같은 번호 계정), 정렬 3단(방문일→접속일→회원번호), **동일 번호 3계정 `#102733`·`#102723`·`#100485` → 1건만**, 상위 100명 상한, 상태 구성, `hasToken` true/false/**읽기 403 → null**, 원본 번호·토큰 미노출, 샘플 마스킹·예시 링크, **미리보기 중 토큰 생성 RPC 0건·`ln_teacher_tokens` 쓰기 0건**, 발송 25건 상한·빈 배열·인증, 건별 재검증 skip 사유 5종, payload(마스킹 이름·`disableSms`·PFID·템플릿2), 로그 `p:<번>`, 묶음 안 중복 방어, 연속 3건 실패 자동 중지, 검수 중 409 + 0건, 토큰 생성 실패 → `failed` 후 계속.
+- **기존 회귀**: `_test/send-alimtalk-20261217b.mjs` **104/104**, `_test/send-alimtalk-20261217c.mjs` **57/57** 통과(템플릿 1·2·3 단건 동작 그대로).
+- **실DB 읽기 전용 대조 — `_test/batch-real-readonly-20261217d.mjs` 20/20 통과**: 운영 `t_member`(2,229행)·`ln_notify_log`(229행)를 **GET 만** 해서 함수를 그대로 실행. `ln_admin_profile_token` 은 호출되면 throw(미리보기 토큰 생성 0건 확인), `ln_notify_log` POST 는 throw(쓰기 0건). 결과가 파이썬 독립 구현(`_test/batch-pool-live-20261217d.py`)과 **상위 100명 순서 완전 일치**(2,150명·중복 26명·유효번호 제외 2명). 결과 파일은 개인정보가 있어 저장소가 아닌 `downloads/lessonnara-20261217d/` 에만 둔다.
+- **화면 모의 — `_test/batch-ui-20261217d.py` PC 1440 · 모바일 390 각각 모두 통과**: 툴바 버튼, 모달(요약 칩·100행 표·표 머리·연락처 마스킹·샘플 본문 마스킹/예시 링크/`#{` 0건), 미리보기 단계 발송 호출 0건, [100명 발송 시작] → **25명×4회** 순차 호출·`100/100` 완료·이중 클릭 잠금, **[중지] → 25/100 에서 정지**, **연속 3건 실패 자동 중지(3/100)**·실패 행 3개 표시, `#/profile-update` 본인확인/정보 입력 두 화면의 개편 안내, 가로 넘침 0px, 콘솔 오류 0, 4xx/5xx 0, 브라우저 → `api.solapi.com` 0건, 실DB 쓰기 0건.
+- **스크린샷(`downloads/lessonnara-20261217d/`)**: `admin-teacher-toolbar-{pc,mobile}.png`, `admin-batch-modal-{pc,mobile}.png`(+`-pc-element`), `admin-batch-progress-{pc,mobile}.png`, `admin-batch-done-{pc,mobile}.png`, `admin-batch-stopped-{pc,mobile}.png`, `admin-batch-autostop-{pc,mobile}.png`, `profile-update-gate-{pc,mobile}.png`, `profile-update-edit-{pc,mobile}.png`, `batch-report-{pc,mobile}.json`, `real-pool-20261217d.json`, `pool-python.json`.
+- **DB 불변 확인**: 작업 전후 `t_member` 2,229행 · `ln_teacher_tokens` · `ln_notify_log` 229행(`kind='alimtalk'` 1행, `p:%` 1행 — 2026-12-16 제이 님 테스트분) **변화 없음**. 배포 후에도 재확인한다.
+- `index.html` 자산 7곳 `?v=20261217d`(og:image 캐시 쿼리는 `?v=20261216c` 유지).
