@@ -3293,6 +3293,62 @@ window.LNAdmin = (function () {
     }
   }
 
+  /* ---------- 카카오 알림톡 (템플릿 3 · 선생님 배정 안내 → 학부모) ----------
+     2026-12-17 제이(@jei338) 님 요청. 매칭 확정된 선생님을 학부모(신청자)에게 알린다.
+     학부모 안내 문구 영역의 [배정 안내 알림톡] — dryRun 미리보기 확인창을 거친 뒤
+     1건씩 수동 발송(일괄 발송 없음). 수신자는 학부모 번호, #{신청자명}·#{선생님이름} 은
+     실명 그대로(서버도 마스킹하지 않는다 — profile_update 와 다름). */
+  async function sendParentAlimtalk(id, btn) {
+    const c = candById(id);
+    if (!c || !matchState.st) return;
+    const lessonNo = Number(matchState.lesson);
+    if (!lessonNo) { toastAdmin('레슨 신청을 먼저 열어 주세요.'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      /* ① 미리보기 — 발송 없음 */
+      const p = await callAlimtalk({ templateKey: 'parent_assigned', lesson_no: lessonNo, candidate_id: Number(id), dryRun: true });
+      if (p.status === 401) { sessionExpired(); return; }
+      if (!p.ok || !p.data || p.data.ok !== true) { toastAdmin(alimtalkError(p)); return; }
+      const d = p.data;
+      const msg = [
+        '[배정 안내 알림톡]',
+        '받는 분: ' + (d.applicant || '신청자') + '님 (학부모) · ' + (d.toMasked || '연락처 확인 필요'),
+        '배정 선생님: ' + (d.teacher || c.name || '선생님') + ' 선생님',
+        '레슨: #' + (lessonNo || '-'),
+        '',
+        '── 보낼 내용 ──',
+        String(d.preview || ''),
+        '',
+        d.willBlock
+          ? '※ 템플릿이 ' + (d.templateStatusText || '검수 중') + ' 상태입니다. 지금은 실제 발송을 하지 않습니다.'
+          : (d.alreadySent
+            ? '※ 이 레슨으로 이미 배정 안내를 보낸 기록이 있습니다. 다시 보낼까요?'
+            : '위 내용으로 학부모님께 알림톡을 보낼까요?'),
+      ].join('\n');
+      if (!window.confirm(msg)) return;
+      if (d.willBlock) {
+        toastAdmin('템플릿이 아직 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 발송하지 않았습니다. 검수 완료 후 보낼 수 있습니다.');
+        return;
+      }
+      /* ② 실제 발송 */
+      const r = await callAlimtalk({ templateKey: 'parent_assigned', lesson_no: lessonNo, candidate_id: Number(id) });
+      if (r.status === 401) { sessionExpired(); return; }
+      if (r.ok && r.data && r.data.ok === true) {
+        toastAdmin('배정 안내 알림톡을 보냈습니다 — ' + (r.data.applicant || '신청자') + '님(' + (r.data.toMasked || '') + ') · ' + (r.data.teacher || c.name || '선생님') + ' 선생님');
+        return;
+      }
+      if (r.status === 409) {
+        toastAdmin('발송되지 않았습니다 — ' + alimtalkError(r));
+        return;
+      }
+      toastAdmin('알림톡 발송 실패 — ' + alimtalkError(r));
+    } catch (err) {
+      toastAdmin('알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || ''));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   /* ---------- 프로필 현행화 안내 문구 (2026-12-06 제이 님 요청 · 2종) ----------
      두 문구 모두 {선생님성함}·{개별 profile-update 링크}를 채워 넣는다.
      2026-12-09 제이 님 요청: 문자 오발송 위험 때문에 실명 대신 마스킹(김*수)을 넣는다.
@@ -3898,6 +3954,7 @@ window.LNAdmin = (function () {
         '<textarea class="input adm-msg-area" id="adm-msg-parent" rows="8">' + esc(parentContactText(sel, st)) + '</textarea></label>' +
       '<div class="adm-msg-actions">' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-parent">이 문구 복사</button>' +
+        '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-parent-alimtalk" data-id="' + esc(sel.id) + '">배정 안내 알림톡</button>' +
       '</div>' +
     '</details>';
   }
@@ -3977,10 +4034,11 @@ window.LNAdmin = (function () {
   function matchStep3Html(st, cands, sel, ready, cur) {
     let body;
     if (sel && (sel.deposit_status || 'none') === '입금확인') {
-      body = '<p><b>' + esc(sel.name || sel.masked) + '</b> 선생님으로 <b>매칭 확정</b>되었습니다. 양쪽 연락처가 공개되었으니 아래 두 문구를 복사해 각각 보내 주세요.</p>' +
+      body = '<p><b>' + esc(sel.name || sel.masked) + '</b> 선생님으로 <b>매칭 확정</b>되었습니다. 양쪽 연락처가 공개되었으니 아래 문구를 복사해 보내고, 학부모님께는 <b>[배정 안내 알림톡]</b>으로 배정 선생님을 안내할 수 있습니다.</p>' +
         '<div class="adm-bigbtns">' +
           '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님 안내 복사</button>' +
           '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-copy-parent-contact" data-id="' + esc(sel.id) + '">학부모 안내 복사</button>' +
+          '<button class="btn btn-soft adm-big" type="button" data-admin-action="match-parent-alimtalk" data-id="' + esc(sel.id) + '">배정 안내 알림톡</button>' +
         '</div>' + msgEditHtml(sel, st) +
         '<p class="adm-dim">' + (sel.proceed === '어려움'
           ? '선생님이 <b>진행 어려움</b>으로 답했습니다 — 다른 선생님을 다시 선택해 주세요.'
@@ -4000,7 +4058,7 @@ window.LNAdmin = (function () {
           : '후보를 먼저 추가해 주세요.')) + '</p>';
     }
     return stepSectionHtml(3, cur,
-      '확정 뒤에는 <b>[선생님 안내 복사]</b>·<b>[학부모 안내 복사]</b> 두 문구만 복사해 보내면 됩니다.',
+      '확정 뒤에는 <b>[선생님 안내 복사]</b>·<b>[학부모 안내 복사]</b> 문구를 복사해 보내고, 학부모님께는 <b>[배정 안내 알림톡]</b>을 보낼 수 있습니다.',
       body);
   }
 
@@ -5509,6 +5567,7 @@ window.LNAdmin = (function () {
         break;
       }
       case 'match-alimtalk': sendAlimtalk(el.dataset.id, el); break;
+      case 'match-parent-alimtalk': sendParentAlimtalk(el.dataset.id, el); break;
       case 'prof-alimtalk': sendProfileAlimtalk(el.dataset.id, el); break;
       case 'match-copy-summary': {
         const c = candById(el.dataset.id);
