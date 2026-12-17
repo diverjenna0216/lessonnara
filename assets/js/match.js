@@ -68,6 +68,17 @@ window.LNMatch = (function () {
 
   function loading() { return '<div class="tk-card"><div class="list-loading">불러오는 중…</div></div>'; }
 
+  /* 홈페이지 개편 안내 (2026-12-17 제이(@jei338) 님 요청)
+     알림톡 본문은 카카오 재심사 없이 기존 승인본을 그대로 쓰고, 링크로 들어온 선생님이
+     바로 볼 수 있도록 현행화 페이지(#/profile-update) 상단에 안내 박스를 둔다.
+     본인확인 화면·정보 입력(수정) 화면 모두 같은 자리(#tk-root 위)에 고정 노출된다. */
+  function revampNoticeHtml() {
+    return '<div class="pf-revamp" role="note">' +
+      '<span class="pf-revamp-kicker">홈페이지 개편 안내</span>' +
+      '<p>레슨나라 홈페이지가 새롭게 개편되었습니다. 원활한 레슨 매칭을 위해 등록된 프로필 정보를 확인하시고 최신 정보로 업데이트해 주세요.</p>' +
+      '</div>';
+  }
+
   /* 미인증 선생님 인증 넛지 (응답 링크 상단) — 인증 완료된 선생님에게는 절대 미노출 */
   function respondVerifyNudge(st) {
     const t = (st && st.teacher) || {};
@@ -808,7 +819,8 @@ window.LNMatch = (function () {
     pf = { token: token, data: null, areas: [], activeSido: '서울', verifyFocus: !!(q && q.verify), gate: null, hasBirthYear: null };
     return {
       title: '선생님 프로필 현행화 — 레슨나라',
-      html: shell('선생님 프로필 현행화', '로그인 없이 이 링크에서 내 프로필을 최신 상태로 고칠 수 있습니다.', '<div id="tk-root">' + loading() + '</div>'),
+      html: shell('선생님 프로필 현행화', '로그인 없이 이 링크에서 내 프로필을 최신 상태로 고칠 수 있습니다.',
+        revampNoticeHtml() + '<div id="tk-root">' + loading() + '</div>'),
       after: function () {
         const root = document.getElementById('tk-root');
         if (!root) return;
