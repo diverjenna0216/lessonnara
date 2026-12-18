@@ -2191,3 +2191,12 @@ lessonnara-renewal/
   - 다시 열면 기본값 초기화, willBlock 경고·비활성, window.confirm 0회
   - **가로 넘침 0px**(문서·모달 본문) · **콘솔 오류 0** · 4xx/5xx 0 · api.solapi.com 0 · 실DB 쓰기 0
   - 스크린샷 `downloads/lessonnara-20261218d/` — `match-modal-{pc,mobile}.png`, `parent-modal-{pc,mobile}.png`(+ `*-pc-element.png`, `*-after-send-*.png`, `edit-report-*.json`)
+
+### 4. 배포
+
+- **Edge Function `send-alimtalk` v10 ACTIVE** (sha `6a95a6aa36bf`) — `notify-new-entry` v25 유지. 무인증 POST 401 · anon+가짜 토큰 POST(dryRun·variables·batch 모두) 401 · GET 405 · OPTIONS 204 — 인증 전에는 어떤 분기로도 들어가지 않음(실발송·로그 쓰기 0건).
+- `index.html` 자산 쿼리 7곳 `?v=20261218c` → **`?v=20261218d`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `821c66c` · `gh-pages` `281314b`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `5a7aba1` · `gh-pages` `38a646d`.
+
+### 5. 라이브 확인
+
+- **라이브(`_test/live-20261218d.py`) PC·모바일 모두 통과** — 세 주소 모두 자산 7곳 `?v=20261218d`(옛 `20261218c` 없음), `index.html`·`admin.js`·`style.css` **로컬과 SHA-256 바이트 일치**(`index.html` `79065d6edc79802e…`). `admin.js` 에 편집 모달 마커(`adm-at-back`·`adm-at-fields`·`adm-at-preview`·`openAlimtalkEdit`·`submitAlimtalkEdit`·`atRenderTemplate`·`templateContent`)와 편집 키 7개·`#{신청자명}`·`#{악기}`·`#{선생님연락처}`·고정 링크 키, 두 버튼 액션 유지 확인. `style.css` 에 `.adm-at-*`(기존 `.adm-modal`·`.pf-revamp` 유지). `#/profile-update?token=livecheck0000`(가짜 토큰)에서 개편 안내 1개 유지·가로 넘침 0, `#/admin` 로그인 화면 정상. 페이지 → Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건(RPC는 읽기 `ln_profile_get` 1회), 콘솔 오류 0(가짜 토큰의 예상 400 1건 제외).
