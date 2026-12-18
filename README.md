@@ -2140,8 +2140,8 @@ lessonnara-renewal/
 
 ### 3. 배포
 
-- `index.html` 자산 쿼리 6곳 + `og:image` 외 `?v=20261218b` → **`?v=20261218c`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `d65f6ce` · `gh-pages` (동기화 커밋), `diverjenna0216/jenna-office` `lessonnara/` `main`·`gh-pages` 동기화.
+- `index.html` 자산 쿼리 6곳 `?v=20261218b` → **`?v=20261218c`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `13416b5` · `gh-pages` `3ccd888`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `b4ee112` · `gh-pages` `b829e85`.
 
 ### 4. 라이브 확인
 
-- `https://lessonnara.com/`·`https://diverjenna0216.github.io/lessonnara/`·`https://diverjenna0216.github.io/jenna-office/lessonnara/` 세 주소에서 자산 7곳 `?v=20261218c`, `match.js`·`style.css` **로컬과 바이트 일치**, `match.js` 에 `pf-done`·`pf-saved-at`·`마지막 저장`·`담당자 확인 후 인증 배지가 부여됩니다` 포함, PC·모바일 가로 넘침 0·콘솔 오류 0.
+- **라이브(`_test/live-20261218c.py`) PC·모바일 50/50 통과** — 세 주소 모두 자산 7곳 `?v=20261218c`(옛 `20261218b` 없음), `index.html`·`match.js`·`style.css` **로컬과 SHA-256 바이트 일치**(`index.html` `a3818015d4a88049…`), `match.js` 에 `마지막 저장: `·`kstStamp`·`pf-done`·`pf-saved-at`·`업데이트가 완료되었습니다`·`담당자 확인 후 인증 배지가 부여됩니다`, `style.css` 에 `.pf-done`·`.pf-saved-at`(기존 `.pf-revamp` 유지). `#/profile-update?token=livecheck0000`(가짜 토큰)에서 개편 안내 1개·**저장 전 완료 배너 0개**·가로 넘침 0, `#/admin` 로그인 화면 정상. 페이지 → Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건(RPC는 읽기 `ln_profile_get` 1회), 콘솔 오류 0(가짜 토큰의 예상 400 1건 제외).
