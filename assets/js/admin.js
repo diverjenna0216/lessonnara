@@ -3072,7 +3072,7 @@ window.LNAdmin = (function () {
      2026-12-06 · 방문상담 예치금 폐지(매칭 확정 = 연락처 연결) / 문구별 [문자 보내기]
      - 링크는 여기서 만들고 '복사'만 합니다. 자동 발송은 하지 않습니다.
      ========================================================= */
-  let matchState = { lesson: null, st: null, rec: null, ts: { open: false, q: '', rows: null, loading: false, error: '' } };
+  let matchState = { lesson: null, st: null, rec: null, ts: { open: false, q: '', area: '', subject: '', rows: null, loading: false, error: '' } };
   let settingsState = null;
 
   function baseUrl() { return location.href.split('#')[0].split('?')[0]; }
@@ -4435,14 +4435,40 @@ window.LNAdmin = (function () {
     });
   }
 
-  /* ---------- 선생님 직접 검색 (2026-12-15) ---------- */
+  /* ---------- 선생님 직접 검색 (2026-12-15 → 2026-12-18g: 지역·과목 확장) ---------- */
+  /* 과목 드롭다운 — API.SUBJECT(대과목 5) + API.KIND(세부 악기 44) 공식 목록.
+     대과목 이름과 같은 세부 악기(피아노·국악)는 대과목 옵션이 이미 모든 세부 악기를 포함하므로 한 번만 둔다. */
+  function tsSubjectOptionsHtml(cur) {
+    const curV = String(cur || '');
+    const seen = {};
+    let major = '', detail = '';
+    Object.keys(API.SUBJECT || {}).forEach((s) => {
+      const label = API.SUBJECT[s];
+      seen[label] = true;
+      major += '<option value="' + esc(label) + '"' + (curV === label ? ' selected' : '') + '>' + esc(label) + '</option>';
+    });
+    Object.keys(API.KIND || {}).forEach((s) => {
+      Object.keys(API.KIND[s]).forEach((k) => {
+        const label = API.KIND[s][k];
+        if (seen[label]) return;
+        seen[label] = true;
+        detail += '<option value="' + esc(label) + '"' + (curV === label ? ' selected' : '') + '>' + esc(label) + '</option>';
+      });
+    });
+    return '<option value="">과목 전체</option>' +
+      '<optgroup label="대과목">' + major + '</optgroup>' +
+      '<optgroup label="세부 악기">' + detail + '</optgroup>';
+  }
+
   function teacherSearchBoxHtml() {
     const ts = matchState.ts || {};
     if (!ts.open) return '<div id="adm-match-search" hidden></div>';
     return '<div id="adm-match-search" class="adm-ts">' +
-      '<div class="adm-ts-head"><b>선생님 직접 검색</b> <span class="adm-dim">이름 또는 연락처(뒤 4자리만 넣어도 찾습니다) · 비활성·휴식·미확인 선생님까지 검색합니다.</span></div>' +
+      '<div class="adm-ts-head"><b>선생님 직접 검색</b> <span class="adm-dim">이름·연락처, 지역, 과목 중 하나 이상으로 찾습니다 · 비활성·휴식·미확인 선생님까지 검색합니다.</span></div>' +
       '<div class="adm-ts-form">' +
-        '<input class="input" id="adm-ts-q" type="search" value="' + esc(ts.q || '') + '" placeholder="예: 김민지 또는 5678" aria-label="선생님 이름 또는 연락처" />' +
+        '<input class="input adm-ts-q" id="adm-ts-q" type="search" value="' + esc(ts.q || '') + '" placeholder="예: 김민지 또는 5678" aria-label="선생님 이름 또는 연락처" />' +
+        '<input class="input adm-ts-area" id="adm-ts-area" type="search" value="' + esc(ts.area || '') + '" placeholder="지역 예: 인천 연수구" aria-label="지역" />' +
+        '<select class="input adm-ts-subject" id="adm-ts-subject" aria-label="과목">' + tsSubjectOptionsHtml(ts.subject) + '</select>' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-search-run">검색</button>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-search-close">접기</button>' +
       '</div>' +
@@ -4454,10 +4480,16 @@ window.LNAdmin = (function () {
     const ts = matchState.ts || {};
     if (ts.loading) return '<div class="list-loading">선생님을 찾는 중…</div>';
     if (ts.error) return '<div class="adm-empty">' + esc(ts.error) + '</div>';
-    if (!ts.rows) return '<p class="adm-ts-hint">이름(두 글자 이상)이나 연락처 뒤 4자리를 넣고 [검색]을 눌러 주세요.</p>';
-    if (!ts.rows.length) return '<div class="adm-empty">검색 결과가 없습니다. 이름 두 글자 이상 또는 연락처 뒤 4자리로 다시 찾아보세요.</div>';
-    return '<div class="adm-ts-list">' + ts.rows.map((t) => {
+    if (!ts.rows) return '<p class="adm-ts-hint">이름(두 글자 이상)·연락처 뒤 4자리, 지역(예: 인천 연수구), 과목 중 하나 이상을 넣고 [검색]을 눌러 주세요.</p>';
+    if (!ts.rows.length) return '<div class="adm-empty">검색 결과가 없습니다. 이름·연락처, 지역, 과목 조건을 바꿔 다시 찾아보세요.</div>';
+    const more = ts.rows.length >= 50
+      ? '<p class="adm-ts-more">조건에 맞는 선생님이 많아 앞 50명만 보여 줍니다. 지역·과목을 함께 넣어 좁혀 보세요.</p>' : '';
+    return more + '<div class="adm-ts-list">' + ts.rows.map((t) => {
       const isCand = !!t.candidate_id;
+      const subj1 = subjText(t.subject_1, t.kind_1);
+      const subj2 = t.subject_2 ? subjText(t.subject_2, t.kind_2) : '';
+      const extras = Array.isArray(t.extra_instruments) && t.extra_instruments.length ? t.extra_instruments.join(', ') : '';
+      const subLine = [subj1, subj2, extras ? '추가 ' + extras : '', t.instrument || '', t.career ? (API.label(API.CAREER, t.career) || '') : '', t.area, t.days].filter(Boolean).join(' · ');
       return '<div class="adm-ts-row' + (isCand ? ' has' : '') + '" data-tno="' + esc(t.teacher_no) + '">' +
         '<div class="adm-ts-main">' +
           nameDetailBtnHtml(t.name, 'ts', t.teacher_no) + ' ' +
@@ -4465,13 +4497,15 @@ window.LNAdmin = (function () {
           (t.verified ? '<span class="adm-st adm-done">✓ 인증</span> ' : '') +
           teacherStatusChip(t) +
           (hasProfileUpdate(t) ? ' <span class="adm-st adm-prof" title="프로필 현행화 ' + esc(profDay(t.profile_updated_at)) + '">현행화 ' + esc(profShort(t.profile_updated_at)) + '</span>' : '') +
-          '<p>' + esc([subjText(t.subject_1, t.kind_1), t.career ? (API.label(API.CAREER, t.career) || '') : '', t.area, t.days].filter(Boolean).join(' · ')) + '</p>' +
+          '<p>' + esc(subLine) + '</p>' +
           (t.phone ? '<p class="adm-dim">' + esc(t.phone) + '</p>' : '') +
         '</div>' +
         '<div class="adm-ts-acts">' +
           (isCand
             ? '<span class="adm-st adm-done">이미 후보</span>'
             : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-add-candidate" data-tno="' + esc(t.teacher_no) + '">후보 추가</button>') +
+          '<button class="btn btn-soft btn-sm adm-alimtalk" type="button" data-admin-action="match-ts-alimtalk" data-tno="' + esc(t.teacher_no) + '"' +
+            ' title="필요하면 후보로 등록하고 응답 링크를 만든 뒤 ‘레슨매칭 배정 안내’ 알림톡을 엽니다(보내기 전 내용을 먼저 보여 줍니다)">알림톡 발송</button>' +
           '<button class="btn btn-ghost btn-sm adm-detail-toggle" type="button" data-admin-action="match-ts-detail" data-tno="' + esc(t.teacher_no) + '"' +
             ' data-detail-kind="ts" data-detail-key="' + esc(t.teacher_no) + '" aria-expanded="false" aria-controls="adm-ts-detail-' + esc(t.teacher_no) + '">상세 보기</button>' +
         '</div>' +
@@ -4490,7 +4524,7 @@ window.LNAdmin = (function () {
   }
 
   function toggleTeacherSearch(force) {
-    const ts = matchState.ts || (matchState.ts = { open: false, q: '', rows: null, loading: false, error: '' });
+    const ts = matchState.ts || (matchState.ts = { open: false, q: '', area: '', subject: '', rows: null, loading: false, error: '' });
     ts.open = force === false ? false : !ts.open;
     paintTeacherSearchBox();
     if (ts.open) {
@@ -4539,18 +4573,27 @@ window.LNAdmin = (function () {
       toastAdmin(who + ' 선생님을 후보로 등록하고 응답 링크를 만들었습니다. 알림톡 내용을 확인해 주세요.');
       await sendAlimtalk(cd.id, btn);
     } catch (err) {
-      toastAdmin(err.message || (who + ' 선생님을 후보로 등록하지 못해 알림톡을 보내지 못했습니다.'));
+      toastAdmin(rpcErrMsg(err, who + ' 선생님을 후보로 등록하지 못해 알림톡을 보내지 못했습니다.'));
     } finally {
       if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = label; }
     }
   }
 
   async function runTeacherSearch(btn) {
-    const ts = matchState.ts || (matchState.ts = { open: true, q: '', rows: null, loading: false, error: '' });
-    const el = document.getElementById('adm-ts-q');
-    const q = String((el && el.value) || ts.q || '').trim();
-    if (q.length < 2) { toastAdmin('이름은 두 글자 이상, 연락처는 숫자 두 자리 이상 입력해 주세요.'); return; }
+    const ts = matchState.ts || (matchState.ts = { open: true, q: '', area: '', subject: '', rows: null, loading: false, error: '' });
+    const elQ = document.getElementById('adm-ts-q');
+    const elA = document.getElementById('adm-ts-area');
+    const elS = document.getElementById('adm-ts-subject');
+    const q = String(elQ ? elQ.value : (ts.q || '')).trim();
+    const area = String(elA ? elA.value : (ts.area || '')).trim();
+    const subject = String(elS ? elS.value : (ts.subject || '')).trim();
+    /* 2026-12-18g: 이름·연락처 / 지역 / 과목 중 하나만 채워도 검색(AND 조합) */
+    if (!q && !area && !subject) { toastAdmin('이름·연락처, 지역, 과목 중 하나 이상 입력해 주세요.'); return; }
+    if (q && q.length < 2 && q.replace(/[^0-9]/g, '').length < 2) { toastAdmin('이름은 두 글자 이상, 연락처는 숫자 두 자리 이상 입력해 주세요.'); return; }
+    if (area && area.length < 2) { toastAdmin('지역은 두 글자 이상 입력해 주세요. (예: 인천, 연수구, 인천 연수구)'); return; }
     ts.q = q;
+    ts.area = area;
+    ts.subject = subject;
     ts.rows = null;
     ts.error = '';
     ts.loading = true;
@@ -4558,7 +4601,9 @@ window.LNAdmin = (function () {
     if (out) out.innerHTML = teacherSearchResultHtml();
     if (btn) btn.disabled = true;
     try {
-      const rows = await apiRpc('ln_admin_search_teachers', { p_q: q, p_lesson_no: matchState.lesson });
+      const rows = await apiRpc('ln_admin_search_teachers', {
+        p_q: q, p_lesson_no: matchState.lesson, p_area: area, p_subject: subject,
+      });
       ts.rows = Array.isArray(rows) ? rows : [];
     } catch (err) {
       ts.error = err.message || '선생님을 검색하지 못했습니다.';
@@ -4567,6 +4612,56 @@ window.LNAdmin = (function () {
       if (btn) btn.disabled = false;
       const o = document.getElementById('adm-ts-out');
       if (o) o.innerHTML = teacherSearchResultHtml();
+    }
+  }
+
+  /* 직접 검색 행 원스텝 알림톡 (2026-12-18g 제이 님 요청 — 추천 목록 alimtalkFromRecommend 와 같은 흐름)
+     ① 이미 후보(candidate_id)면 바로 ‘레슨매칭 배정 안내’ 변수 편집 모달.
+     ② 아직 후보가 아니면 후보 등록·응답 링크 생성(ln_admin_prepare_links, p_allow_inactive=true —
+        직접 검색은 비활성 선생님도 포함하므로) → loadMatch 재조회(검색 결과는 matchState.ts 로 유지) →
+        검색 결과 행을 ‘이미 후보’로 다시 그린 뒤 모달.
+     실제 발송은 모달에서 제이가 [발송]을 눌러야만 일어난다(취소하면 0건). */
+  async function alimtalkFromSearch(tno, btn) {
+    const lesson = matchState.lesson;
+    if (!lesson) { toastAdmin('레슨 신청을 먼저 열어 주세요.'); return; }
+    const row = ((matchState.ts || {}).rows || [])
+      .filter((t) => String(t.teacher_no) === String(tno))[0];
+    if (!row) return;
+    const who = row.name || row.masked || '선생님';
+    /* ① 이미 후보 — 링크 생성 없이 바로 모달 */
+    if (row.candidate_id) {
+      await sendAlimtalk(row.candidate_id, btn);
+      return;
+    }
+    /* ② 아직 후보 아님 — 후보 등록 → candidate_id 확보 → 검색 결과 유지 → 모달 */
+    const label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '후보 등록 중…'; }
+    try {
+      await apiRpc('ln_admin_prepare_links', {
+        p_lesson_no: Number(lesson),
+        p_teacher_nos: [Number(tno)],
+        p_allow_inactive: true,
+      });
+      await loadMatch(lesson);
+      const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(lesson))[0];
+      if (lrow) { lrow.bd_stage = '선생님 응답대기'; applyLessonFilters(); }
+      syncStageSelect('선생님 응답대기');
+      const cd = ((matchState.st || {}).candidates || [])
+        .filter((c) => String(c.teacher_no) === String(tno))[0];
+      if (!cd) {
+        toastAdmin(who + ' 선생님을 후보로 등록했지만 알림톡을 열지 못했습니다. 아래 후보 목록에서 [알림톡 발송]을 눌러 주세요.');
+        return;
+      }
+      /* loadMatch 가 검색 상자(matchState.ts)를 그대로 다시 그리므로, 그 행만 후보로 바꿔 다시 그린다 */
+      row.candidate_id = cd.id;
+      const out = document.getElementById('adm-ts-out');
+      if (out) out.innerHTML = teacherSearchResultHtml();
+      toastAdmin(who + ' 선생님을 후보로 등록하고 응답 링크를 만들었습니다. 알림톡 내용을 확인해 주세요.');
+      await sendAlimtalk(cd.id, btn);
+    } catch (err) {
+      toastAdmin(err.message || (who + ' 선생님을 후보로 등록하지 못해 알림톡을 보내지 못했습니다.'));
+    } finally {
+      if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = label; }
     }
   }
 
@@ -4663,7 +4758,7 @@ window.LNAdmin = (function () {
       ? cands.map(candRowHtml).join('')
       : '<div class="adm-empty">아직 후보가 없습니다. [조건 맞는 선생님 추천]이나 [선생님 직접 검색 추가]로 후보를 고르면 응답 링크(카톡 문구)가 만들어집니다.</div>';
     return stepSectionHtml(1, cur,
-      '추천으로 후보를 고르거나 이름·연락처로 선생님을 직접 찾아 추가합니다. 후보마다 <b>[섭외 문구 복사]</b>로 카톡 초대 문구를, <b>[알림톡 발송]</b>으로 카카오 알림톡을 보냅니다(보내기 전 내용을 먼저 확인).',
+      '추천으로 후보를 고르거나 이름·연락처·지역·과목으로 선생님을 직접 찾아 추가합니다. 후보마다 <b>[섭외 문구 복사]</b>로 카톡 초대 문구를, <b>[알림톡 발송]</b>으로 카카오 알림톡을 보냅니다(보내기 전 내용을 먼저 확인).',
       '<div class="adm-mstep-acts">' +
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-search-toggle">선생님 직접 검색 추가</button>' +
@@ -4917,7 +5012,7 @@ window.LNAdmin = (function () {
     if (!box) return;
     /* 레슨이 바뀌면 직접 검색 상태(검색어·결과)를 비운다 */
     if (matchState.lesson !== Number(lessonId)) {
-      matchState.ts = { open: false, q: '', rows: null, loading: false, error: '' };
+      matchState.ts = { open: false, q: '', area: '', subject: '', rows: null, loading: false, error: '' };
     }
     matchState.lesson = Number(lessonId);
     matchState.rec = null;
@@ -6015,7 +6110,7 @@ window.LNAdmin = (function () {
     if (e.key !== 'Enter') return;
     const el = e.target;
     if (el.id === 'adm-lesson-q') { e.preventDefault(); state.lesson.q = el.value; applyLessonFilters(true); }
-    else if (el.id === 'adm-ts-q') { e.preventDefault(); runTeacherSearch(null); }
+    else if (el.id === 'adm-ts-q' || el.id === 'adm-ts-area') { e.preventDefault(); runTeacherSearch(null); }
     else if (el.id === 'adm-teacher-q') { e.preventDefault(); state.teacher.q = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-t-dong') { e.preventDefault(); clearTimeout(dongTimer); state.teacher.dong = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-member-q') { e.preventDefault(); state.member.q = el.value; state.member.page = 1; switchTab('members'); }
@@ -6296,6 +6391,7 @@ window.LNAdmin = (function () {
       }
       case 'match-alimtalk': sendAlimtalk(el.dataset.id, el); break;
       case 'match-rec-alimtalk': alimtalkFromRecommend(el.dataset.tno, el); break;
+      case 'match-ts-alimtalk': alimtalkFromSearch(el.dataset.tno, el); break;
       case 'match-parent-alimtalk': sendParentAlimtalk(el.dataset.id, el); break;
       /* 수동 알림톡 변수 편집 모달 (2026-12-18) */
       case 'at-close': closeAlimtalkEdit(); break;
