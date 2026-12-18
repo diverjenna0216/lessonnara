@@ -19,6 +19,23 @@ window.LNMatch = (function () {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const won = (n) => (n == null || n === '' || isNaN(n)) ? '-' : Number(n).toLocaleString('ko-KR') + '원';
   const dash = (v) => (v == null || String(v).trim() === '' || (API.eduClean && API.eduClean(v) === '') ? '-' : String(v));
+  /* 저장 시각 표기 (2026-12-18 제이(@jei338) 님 요청)
+     서버 timestamptz(UTC)를 선생님이 보는 화면에서는 한국 시간 'YYYY-MM-DD HH:MM'으로 보여 준다. */
+  const kstStamp = (v) => {
+    if (!v) return '';
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return '';
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false,
+      }).formatToParts(d).reduce((a, p) => { a[p.type] = p.value; return a; }, {});
+      const hh = parts.hour === '24' ? '00' : parts.hour;
+      return parts.year + '-' + parts.month + '-' + parts.day + ' ' + hh + ':' + parts.minute;
+    } catch (e) {
+      return String(v).slice(0, 16).replace('T', ' ');
+    }
+  };
   /* 학력: 대학교·대학교 전공 / 대학원·대학원 전공을 따로 보여 준다 */
   const eduOf = (v) => (API.eduClean ? API.eduClean(v) : (v == null ? '' : String(v).trim()));
   const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -455,7 +472,30 @@ window.LNMatch = (function () {
   }
 
   /* ---------------- profile-update ---------------- */
-  let pf = { token: '', data: null, areas: [], activeSido: '서울', gate: null, hasBirthYear: null };
+  let pf = { token: '', data: null, areas: [], activeSido: '서울', gate: null, hasBirthYear: null, done: null };
+
+  /* 저장 완료 뒤에도 화면에 남는 안내 (2026-12-18 제이(@jei338) 님 요청)
+     2.8초 토스트는 금방 사라져 선생님이 저장이 됐는지 헷갈린다. 저장 직후 상태를 pf.done 에
+     남겨 renderProfile() 재조회로 화면을 다시 그려도 맨 위에 계속 보이게 한다.
+     · 미인증 선생님: 담당자 확인 후 인증 배지가 부여된다는 안내까지
+     · 이미 인증된 선생님: 완료 문구만 */
+  function markSaved(res) {
+    const r = res || {};
+    pf.done = {
+      at: r.profile_updated_at || new Date().toISOString(),
+      verified: r.verified === true,
+    };
+  }
+
+  function pfDoneHtml() {
+    if (!pf.done) return '';
+    const at = kstStamp(pf.done.at);
+    return '<div class="pf-done" role="status" aria-live="polite">' +
+      '<b>업데이트가 완료되었습니다.</b>' +
+      (pf.done.verified ? '' : '<p>담당자 확인 후 인증 배지가 부여됩니다.</p>') +
+      (at ? '<span class="pf-done-at">마지막 저장: ' + esc(at) + '</span>' : '') +
+      '</div>';
+  }
 
   /* ---------- 본인확인 게이트 (2026-12-09 → 2026-12-17 방안 A) ----------
      현행화 링크는 문자로 보내므로 번호가 바뀐 분에게 갈 수 있다. 토큰만 가진 제3자가
@@ -690,7 +730,9 @@ window.LNMatch = (function () {
     return '<div class="tk-card">' +
         '<div class="tk-card-head"><span class="tk-kicker">내 프로필</span>' +
           '<h2>' + esc(p.name || p.masked) + ' 선생님' + verified + '</h2>' +
-          '<p>' + esc(subjLabel(p.subject_1, p.kind_1)) + ' · ' + esc(p.area_text || '지역 미기재') + '</p></div>' +
+          '<p>' + esc(subjLabel(p.subject_1, p.kind_1)) + ' · ' + esc(p.area_text || '지역 미기재') + '</p>' +
+          (kstStamp(p.profile_updated_at) ? '<p class="pf-saved-at">마지막 저장: ' + esc(kstStamp(p.profile_updated_at)) + '</p>' : '') +
+        '</div>' +
         '<dl class="tk-list">' +
           '<div><dt>현재 상태</dt><dd><b>' + esc(statusLabel(p.status)) + '</b></dd></div>' +
           '<div><dt>레슨 가능 요일</dt><dd>' + esc(dash(p.days)) + '</dd></div>' +
@@ -797,7 +839,7 @@ window.LNMatch = (function () {
       pf.areas = areaGroupsFromText(p.area_text);
       const s = D.pickerSidos.filter((x) => (p.area_text || '').indexOf(x) >= 0)[0];
       if (s) pf.activeSido = s;
-      root.innerHTML = '<div class="tk-stack">' + profileBody(p) + '</div>';
+      root.innerHTML = '<div class="tk-stack">' + pfDoneHtml() + profileBody(p) + '</div>';
       root.querySelectorAll('input[name="pf-days"]').forEach((cb) => {
         cb.addEventListener('change', () => {
           const label = cb.closest('.chip');
@@ -816,7 +858,7 @@ window.LNMatch = (function () {
 
   function pageProfile(q) {
     const token = tokenFrom(q);
-    pf = { token: token, data: null, areas: [], activeSido: '서울', verifyFocus: !!(q && q.verify), gate: null, hasBirthYear: null };
+    pf = { token: token, data: null, areas: [], activeSido: '서울', verifyFocus: !!(q && q.verify), gate: null, hasBirthYear: null, done: null };
     return {
       title: '선생님 프로필 현행화 — 레슨나라',
       html: shell('선생님 프로필 현행화', '로그인 없이 이 링크에서 내 프로필을 최신 상태로 고칠 수 있습니다.',
@@ -1071,6 +1113,7 @@ window.LNMatch = (function () {
       btn.disabled = true;
       btn.textContent = (photoFile || vFile) ? '사진 올리는 중…' : '저장 중…';
       let photoWarn = '';
+      let savedRes = null;
       /* 프로필 사진은 ‘선택’이라 올리지 못해도 나머지 내용은 저장한다(pf-save 전체를 막지 않음) */
       (photoFile
         ? API.uploadTeacherPhoto(photoFile).catch((err) => {
@@ -1090,6 +1133,7 @@ window.LNMatch = (function () {
             handleGated(root, r);
             return null;
           }
+          savedRes = r;   /* 저장 결과(저장 시각·인증 여부) — 재조회 화면의 완료 안내에 쓴다 */
           /* 저장으로 출생연도가 새로 채워졌으면, 같은 화면의 후속 액션(verify 등)이
              ‘출생연도 필요’로 막히지 않도록 본인확인 상태도 함께 갱신한다. */
           if (pf.hasBirthYear === false) {
@@ -1121,6 +1165,7 @@ window.LNMatch = (function () {
           if (vres.gated) { setInlineErr('pf-photo-err', photoWarn); handleGated(root, vres.res); return; }
           if (vres.ok) {
             setInlineErr('pf-photo-err', photoWarn);
+            markSaved(savedRes);
             toast(photoWarn
               ? '내용은 저장하고 인증 신청도 접수했습니다. 다만 프로필 사진은 올리지 못했습니다.'
               : '저장했습니다. 전공 인증 신청도 함께 접수되었습니다. 매니저 확인 후 배지가 표시됩니다.');
@@ -1134,6 +1179,7 @@ window.LNMatch = (function () {
             } else {
               toast('저장했습니다. 프로필이 최신 상태로 반영되었습니다.');
             }
+            markSaved(savedRes);
             renderProfile(root);
             return;
           }
@@ -1192,6 +1238,7 @@ window.LNMatch = (function () {
       API.rpc('ln_profile_update', Object.assign({ p_token: pf.token, p_action: 'rest', p_payload: {} }, gateArgs()))
         .then((r) => {
           if (r && r.gated) { handleGated(root, r); return; }
+          pf.done = null;   /* 휴식 전환 뒤에는 ‘업데이트가 완료되었습니다’를 남기지 않는다 */
           toast('휴식으로 전환했습니다. 언제든 다시 활동할 수 있습니다.'); renderProfile(root);
         })
         .catch((err) => toast((err && err.message) || '변경하지 못했습니다.', true));
@@ -1202,6 +1249,7 @@ window.LNMatch = (function () {
       API.rpc('ln_profile_update', Object.assign({ p_token: pf.token, p_action: 'leave', p_payload: {} }, gateArgs()))
         .then((r) => {
           if (r && r.gated) { handleGated(root, r); return; }
+          pf.done = null;
           toast('탈퇴 요청을 보냈습니다. 매니저가 확인합니다.'); renderProfile(root);
         })
         .catch((err) => toast((err && err.message) || '요청하지 못했습니다.', true));
