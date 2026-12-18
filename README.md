@@ -2261,3 +2261,58 @@ lessonnara-renewal/
 - `선생님 추천중` 은 DB 단계 값에 없어 **`선생님 응답대기`(화면 표기 ‘응답대기’)로 되돌린다.** 화면 문구·토스트에는 ‘선생님 추천중(응답대기)’으로 함께 적었다. 새 단계 값을 정식으로 추가하려면 CHECK 제약·7단계 목록·필터·공개 화면 문구를 함께 손봐야 하므로 제이 님 결정이 필요하다.
 - 제이 님이 실제 레슨 1건에서 [매칭 확정 취소]를 눌러 보는 실사용 확인이 남아 있다(우리 쪽은 모의 세션 검증).
 - 확정 후 보낸 안내 문구·알림톡은 취소해도 되돌릴 수 없다(확인창에 명시).
+
+## 60) `#/admin` 매칭 1단계 — 선생님 이름 클릭 = 인라인 프로필 상세 토글 + 추천 행 [알림톡 발송] 원스텝 (2026-12-18, v=20261218f)
+
+제이(@jei338) 님 비서 요청 2건 — ① 1단계 세 목록(추천·후보·직접 검색)에서 **선생님 이름을 누르면 체크박스가 아니라 프로필 상세가 열리고 닫히게**, ② `조건 점수순 추천` 행 오른쪽에 **[알림톡 발송] 원스텝 버튼**(아직 후보가 아니면 후보 등록·응답 링크 생성까지 한 번에)을 넣었다. DB·Edge Function·솔라피는 건드리지 않았고 **실발송 0건 · 실DB 쓰기 0건**으로 검증했다.
+
+### 1. 먼저 확인한 현행 (읽기 전용)
+
+| 항목 | 실제 |
+|---|---|
+| 추천 이름 | `<label class="adm-rec-name" for="adm-rec-…">` 안에 `<b>이름</b>` — 이름을 눌러도 체크박스가 토글됐다 |
+| 후보·직접 검색 이름 | `<b>이름</b>` 만 있어 클릭 동작 없음 |
+| 상세 토글 | `toggleDetail(btn, kind)` 가 `btn.textContent = open ? '상세 접기' : '상세 보기'` 를 **누른 버튼에 그대로** 써서, 이름 버튼을 그대로 쓰면 이름이 ‘상세 접기’로 덮인다 |
+| 후보 여부 | `ln_admin_recommend` 응답의 `candidate_id`(없으면 `null`) — 이미 후보면 체크박스 `disabled` |
+| 후보 등록·링크 | `ln_admin_prepare_links(p_lesson_no, p_teacher_nos[], p_allow_inactive)` — 후보 upsert + `bd_stage='선생님 응답대기'`, **`candidate_id` 는 응답에 없어 재조회 필요** |
+| 알림톡 | `sendAlimtalk(candidate_id, btn)` → `openAlimtalkEdit('match', …)` 변수 편집 모달(`send-alimtalk` dryRun). 후보 목록 버튼과 같은 경로 |
+
+### 2. 화면 (`assets/js/admin.js` · `assets/css/style.css`)
+
+| 위치 | 변경 |
+|---|---|
+| 공통 | `nameDetailBtnHtml(text, kind, key)` — `<button class="adm-name-toggle" data-admin-action="match-name-detail" data-detail-kind data-detail-key aria-expanded aria-controls>` 안에 `<b>이름</b>`. `[상세 보기]` 버튼 3종에도 같은 `data-detail-*` + `aria-expanded` 부여 |
+| 추천 목록 `recommendHtml` | `<label for=…>` → `<span class="adm-rec-name">` — **이름 클릭이 더 이상 체크박스를 건드리지 않는다**(체크박스 자체 클릭만 체크/해제). 이름·배지를 `.adm-rec-info`, 액션을 `.adm-rec-acts`(행 오른쪽)로 분리 |
+| 추천 행 원스텝 | `.adm-rec-acts` 에 `[알림톡 발송]`(`data-admin-action="match-rec-alimtalk" data-tno`) + `[상세 보기]` |
+| 후보 `candRowHtml` · 직접 검색 `teacherSearchResultHtml` | `<b>이름</b>` → 이름 버튼, `[상세 보기]` 에 `data-detail-*` |
+| `toggleDetail` | `syncDetailToggles(kind, key, open)` 로 **같은 행의 이름 버튼 + `[상세 보기]` 버튼을 한꺼번에** 같은 상태로. 이름 버튼은 `aria-expanded`·`is-open` 만 바꾸고 **글자는 절대 덮지 않는다**. 열 때 `scrollIntoView({block:'nearest'})` |
+| `alimtalkFromRecommend` | ① `candidate_id` 있으면 `sendAlimtalk(id)` 바로(=`prepare_links` 0건) ② 없으면 `ln_admin_prepare_links`(1명) → `loadMatch` → 목록 단계 `선생님 응답대기` 동기화 → `openRecommend`(읽기 전용 재조회로 추천 목록 복원) → 새 `candidate_id` 로 `sendAlimtalk` → 모달. 실패는 토스트, 버튼은 `disabled`+`후보 등록 중…` |
+| CSS | `.adm-name-toggle`(은은한 밑줄·호버/열림 시 진한 색, `:focus-visible`), `.adm-rec-main`(flex) · `.adm-rec-info` · `.adm-rec-acts`(오른쪽 정렬, 390px 줄바꿈). **기존 목록의 `.adm-name-btn`(레슨·선생님 열기)은 손대지 않아 밑줄·굵기 그대로** |
+| 모바일 보정 | `@media (max-width:640px)` 에서 `.adm-ts-main{flex:0 1 auto}` — 세로 정렬 시 `flex-basis:260px` 이 높이로 잡혀 검색 행마다 생기던 260px 빈 공간 제거 |
+| `index.html` | 자산 쿼리 7곳 `?v=20261218e` → **`?v=20261218f`** |
+
+### 3. 검증 (실발송 0건 · 실DB 쓰기 0건)
+
+- **UI 모의 `_test/name-toggle-20261218f.py` — PC 1440 · 모바일 390 각 82/82 통과** (Supabase REST·RPC·`/functions/v1/send-alimtalk` 를 모두 가로챈 모의 응답)
+  - 추천: 이름 클릭으로 상세 열림/닫힘 · **이름 텍스트 유지** · 체크박스 불변, `[상세 보기]`↔`[상세 접기]`·`aria-expanded` 교차 동기화(버튼으로 열고 이름으로 닫기, 이름으로 열고 버튼으로 닫기), 체크박스 자체는 정상 체크/해제, 이미 후보인 행(체크박스 disabled)도 이름으로 상세 열림
+  - 후보·직접 검색: 같은 6종(상세 열림·이름 유지·체크박스 불변·교차 동기화·내용 렌더·`aria-controls`)
+  - 원스텝: 미등록(박서연) `[알림톡 발송]` → `ln_admin_prepare_links` **1건**(`p_lesson_no=5101`·`p_teacher_nos=[3003]`·`p_allow_inactive=false`) → 재조회 → 모달(그 선생님 이름·미리보기) / 기등록(김하늘) `[알림톡 발송]` → **`prepare_links` 0건**·바로 모달 / **dryRun 만 1건, 실제 발송 0건**, 모달 닫아도 발송 0건, 솔라피 직접 호출 0건
+  - 공통: 기존 레슨 목록 이름 버튼 밑줄·굵기 회귀 0, 문서·추천/후보/검색 행 가로 넘침 0px, 콘솔 오류 0, 4xx/5xx 0, 외부 요청 0, Supabase 테이블 쓰기 0, 쓰기 RPC 0
+  - 스크린샷 `downloads/lessonnara-20261218f/` — `rec-name-open-{pc,mobile}.png`(+`-element`), `cand-name-open-*`, `ts-name-open-*`, `rec-alimtalk-modal-{pc,mobile}.png`(+`-element`), `rec-alimtalk-modal-cand-*`, `match-step1-final-*`, `zoom-rec-row-*`, `report-name-toggle-{pc,mobile}.json`
+- **회귀**: `_test/match-revert-20261218e.py` PC·모바일 각 35/35 통과, `_test/alimtalk-edit-20261218d.py` 는 버전 고정 단언(`?v=20261218d`) 1건만 실패하고 모달 동작 검사 전부 통과.
+
+### 4. 배포
+
+- `index.html` 자산 쿼리 7곳 `?v=20261218e` → **`?v=20261218f`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `ffbea62` · `gh-pages` `b5dacd7`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `8f6293e` · `gh-pages` `6aabe57`.
+- DB·Edge Function 변경 0건(`send-alimtalk` v10 그대로).
+
+### 5. 라이브 확인
+
+- **라이브(`_test/live-20261218f.py`) PC·모바일 모두 통과** — 세 주소 모두 자산 7곳 `?v=20261218f`(옛 `20261218e` 없음), `index.html`·`admin.js`·`style.css` **로컬과 SHA-256 바이트 일치**(`index.html` `4ed2185effadd2ec…`, 세 주소 동일). `admin.js` 에 `adm-name-toggle`·`match-name-detail`·`syncDetailToggles`·`nameDetailBtnHtml`·`data-detail-kind`·`match-rec-alimtalk`·`alimtalkFromRecommend`·`adm-rec-acts`·`ln_admin_prepare_links` 마커, 기존 `match-alimtalk`·`openAlimtalkEdit`·`ln_admin_select_teacher`·`ln_admin_settle_done`·`ln_admin_match_revert` 유지, `style.css` 에 `.adm-name-toggle`·`.adm-rec-acts`·`.adm-revert`·`.adm-modal`·`.adm-at-*` 유지.
+- `#/admin` 로그인 화면 정상, `#/profile-update` 개편 안내 유지, 페이지 → Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건, 콘솔 오류 0(가짜 토큰의 예상 400 1건 제외). 스크린샷 `live-*-home-{pc,mobile}.png`, `live-admin-login-*`, `live-report-{pc,mobile}.json`.
+
+### 6. 남은 확인
+
+- **실제 알림톡 발송은 모달에서 제이가 [발송]을 눌러야 한다** — 우리 쪽 검증은 dryRun 까지만(변수 편집 모달이 열리는 것까지) 확인했다.
+- 원스텝은 후보 등록을 함께 하므로, 잘못 누르면 후보가 1명 늘고 응답 링크가 발급된다(되돌리려면 후보 목록 [후보 제외]). 제이 님이 실사용에서 이 흐름을 한 번 확인해 주시면 좋다.
+- 후보 데이터에 ‘알림톡 보냄’ 플래그가 없어, 추천·후보 두 목록 모두 버튼 글자는 `알림톡 발송` 그대로다(재발송 여부는 모달이 판단). 필요하면 `ln_notify_log` 를 붙여 `알림톡 재발송` 표기를 따로 넣을 수 있다.
