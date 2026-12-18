@@ -2145,3 +2145,49 @@ lessonnara-renewal/
 ### 4. 라이브 확인
 
 - **라이브(`_test/live-20261218c.py`) PC·모바일 50/50 통과** — 세 주소 모두 자산 7곳 `?v=20261218c`(옛 `20261218b` 없음), `index.html`·`match.js`·`style.css` **로컬과 SHA-256 바이트 일치**(`index.html` `a3818015d4a88049…`), `match.js` 에 `마지막 저장: `·`kstStamp`·`pf-done`·`pf-saved-at`·`업데이트가 완료되었습니다`·`담당자 확인 후 인증 배지가 부여됩니다`, `style.css` 에 `.pf-done`·`.pf-saved-at`(기존 `.pf-revamp` 유지). `#/profile-update?token=livecheck0000`(가짜 토큰)에서 개편 안내 1개·**저장 전 완료 배너 0개**·가로 넘침 0, `#/admin` 로그인 화면 정상. 페이지 → Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건(RPC는 읽기 `ln_profile_get` 1회), 콘솔 오류 0(가짜 토큰의 예상 400 1건 제외).
+
+## 58) 수동 알림톡 2종 발송 전 변수 편집 모달 · 실시간 최종 본문 미리보기 (2026-12-18, v=20261218d · `send-alimtalk` v10)
+
+제이(@jei338) 님 비서 요청 — `#/admin`의 수동 알림톡 2종(`레슨매칭 배정 안내` · `선생님 배정 안내`)을 보내기 전 `window.confirm()` 대신 **전용 편집 모달**을 띄우고, 고정 문구는 그대로 두고 **변수 값만** 직접 고쳐 **최종 발송 본문 미리보기**를 실시간으로 확인한 뒤 발송한다. `선생님 정보 업데이트 안내`(`profile_update`, 단건·100명 일괄)와 자동 발송 `레슨 신청 접수 안내`(`notify-new-entry` v25)는 그대로 유지했다.
+
+### 1. Edge Function `send-alimtalk` v10 — 변수 덮어쓰기 + 안전 규칙
+
+| 항목 | 변경 |
+|---|---|
+| `EDITABLE_VARS` | 클라이언트가 보낸 `variables` 중 허용 키만 반영 — `match`: `#{선생님이름}`·`#{레슨번호}`·`#{과목}`·`#{지역}`·`#{희망일정}`·`#{레슨비}`·`#{시작예정}` 7개 / `parent_assigned`: `#{신청자명}`·`#{악기}`·`#{선생님이름}`·`#{선생님연락처}` 4개 / `profile_update`: 없음(항상 서버 값) |
+| `LOCKED_VARS` (보호) | `match`의 `#{상세링크}`·`#{응답링크}`와 `profile_update`의 `#{현행화링크}`는 클라이언트가 보내도 **절대 반영하지 않음**(서버 계산 값 고정). 허용 목록에 없는 키·다른 템플릿 키도 무시 |
+| `applyVariableOverrides()` | 문자열만 반영(숫자·null·배열·객체 무시), 제어문자·개행은 공백으로, 연속 공백 정리, 앞뒤 공백 제거, 200자 상한. 빈 값은 무시(서버 기본값 유지). 결과 `appliedOverrides`·`ignoredOverrides` |
+| 적용 위치 | 변수 구성 직후 한 번 적용 → dryRun `variables`·`preview`, 실제 발송 솔라피 `kakaoOptions.variables` 모두 같은 `vars` 사용 |
+| dryRun 응답 추가 | `templateContent`(템플릿 원문 `#{…}` 그대로 · 모달 실시간 미리보기용), `editableVariables`, `lockedVariables`, `appliedOverrides`, `ignoredOverrides` |
+| 유지 | `profile_batch_preview` / `profile_batch_send`(100명 일괄), `profile_update` 단건, 템플릿 미승인 409 차단(override 로 우회 불가), 관리자 인증(401/403) |
+
+### 2. 화면 — 전용 변수 편집 모달 (`assets/js/admin.js` · `assets/css/style.css`)
+
+| 위치 | 변경 |
+|---|---|
+| `sendAlimtalk()` (match, 매칭 1단계 [알림톡 발송]) | `window.confirm()` 제거 → `openAlimtalkEdit('match', …)` 전용 모달 |
+| `sendParentAlimtalk()` (parent_assigned, 3단계 [배정 안내 알림톡]) | `window.confirm()` 제거 → `openAlimtalkEdit('parent_assigned', …)` 전용 모달 |
+| 모달 구성 | 요약 칩(받는 분·마스킹 번호·레슨·템플릿 상태) → 변수 입력칸(match 7개 · parent 4개, 라벨+`#{키}` 표시) → match 는 `🔒 시스템 링크 · 수정 불가` (상세링크·응답링크 서버 값 읽기 전용 표시, 입력칸 없음) → **최종 발송 본문 미리보기** |
+| 실시간 미리보기 | dryRun 의 `templateContent` 에 현재 입력값으로 `#{…}` 치환(`atRenderTemplate`, 함수 replacer 사용). `input` 이벤트마다 즉시 갱신 |
+| [발송] | 입력된 7/4개 키를 `variables` 로 그대로 전달(`templateKey`·`lesson_no`·`candidate_id` 유지). 발송 중 버튼 비활성·`발송 중…`·취소 버튼 숨김·이중 클릭/Esc/배경 클릭 차단. 성공 시 모달 닫고 기존 성공 토스트 |
+| 빈 항목·검수 중 | 빈 항목이 있으면 발송 버튼 비활성 + `빈 항목을 채워 주세요: …`, 입력칸 `is-empty`. 템플릿 `willBlock` 이면 경고 박스 + 발송 비활성 |
+| 닫기 | X·취소·Esc(발송 중 제외)·배경 클릭 |
+| CSS | `.adm-at-modal`(720px) · `.adm-at-meta/.adm-at-h/.adm-at-fields/.adm-at-field/.adm-at-input/.adm-at-locked/.adm-at-lock/.adm-at-preview`, 640px 이하 1열·고정 링크 세로 배치 |
+
+### 3. 검증 (실발송 0건 · 실DB 쓰기 0건)
+
+- **함수 모의 `_test/send-alimtalk-edit-20261218d.mjs` — 96/96 통과**(실제 함수 소스를 Node 24 로 실행, 솔라피·Supabase 전부 mock):
+  - match dryRun 기본 변수 9개 · `templateContent` · `editableVariables` 7 · `lockedVariables` 2
+  - match override — 허용 7키 반영(preview·variables·실제 발송 payload), `#{상세링크}`·`#{응답링크}` 등 무시(서버 값 유지), 최종 본문에 수정 값 반영
+  - 변수 정리 — 개행·탭 공백화, 200자 상한, 빈 값·숫자·null·배열·비객체 무시
+  - parent_assigned override 4키 반영·발송 payload 확인
+  - profile_update 보호 — 단건 dryRun·발송 모두 클라이언트 `variables` 무시(마스킹 이름 `김*늘`·서버 현행화 링크 유지)
+  - 템플릿 미승인(INSPECTING) → dryRun `willBlock` · 발송 409(override 우회 불가), 인증 401/403, 기본값 회귀
+- **기존 회귀**: `send-alimtalk-20261217b.mjs` 104/104 · `send-alimtalk-20261217c.mjs` 57/57 · `send-alimtalk-batch-20261218a.mjs` 155/155 · `notify-alimtalk-20261217c.mjs` 80/80 통과
+- **UI 모의 `_test/alimtalk-edit-20261218d.py` — PC 1440 · 모바일 390 모두 전 항목 통과** (Playwright, dryRun 응답은 실제 함수 소스로 만든 `edit-fixtures-20261218d.json`):
+  - 모달(제목·role=dialog·요약 칩), match 7칸 / parent 4칸, 고정 링크 안내(입력 요소 없음)
+  - 기본 미리보기 = 서버 preview, 입력할 때마다 미리보기 즉시 갱신(7/4개), 빈 항목 비활성·안내
+  - 발송 중 이중 클릭·X·Esc 차단, 발송 호출 정확히 1건, 수정된 `variables` 그대로 전달(링크 키 미포함), 성공 토스트
+  - 다시 열면 기본값 초기화, willBlock 경고·비활성, window.confirm 0회
+  - **가로 넘침 0px**(문서·모달 본문) · **콘솔 오류 0** · 4xx/5xx 0 · api.solapi.com 0 · 실DB 쓰기 0
+  - 스크린샷 `downloads/lessonnara-20261218d/` — `match-modal-{pc,mobile}.png`, `parent-modal-{pc,mobile}.png`(+ `*-pc-element.png`, `*-after-send-*.png`, `edit-report-*.json`)
