@@ -226,8 +226,18 @@
     '</div>';
   }
 
+  /* 2026-12-18(v=20261218h): 관리자 로그인 세션이 있을 때만 푸터에 [로그아웃] 버튼을 보여 준다.
+     세션 상태와 로그아웃은 window.LNAdmin(admin.js)과 공유한다. */
+  function adminSessionActive() {
+    try { return !!(window.LNAdmin && typeof window.LNAdmin.hasSession === 'function' && window.LNAdmin.hasSession()); }
+    catch (e) { return false; }
+  }
+
   function renderFooter() {
     const c = D.company;
+    const footerLogout = adminSessionActive()
+      ? '<button class="footer-logout-btn" type="button" data-action="footer-logout">' + esc(T('로그아웃')) + '</button>'
+      : '';
     footerEl.innerHTML =
       '<footer class="site-footer"><div class="container">' +
         '<div class="footer-top">' +
@@ -245,7 +255,7 @@
           '<span>' + esc(T('사업자등록번호')) + ' <b>' + esc(c.bizNo) + '</b></span><span>' + esc(T('카카오톡 아이디')) + ' <b>' + esc(c.kakaoId) + '</b></span>' +
           '<span>' + esc(T('이메일')) + ' <b>' + esc(c.email) + '</b></span></div>' +
           '<div class="biz" style="margin-top:6px"><span>' + esc(T('상담시간')) + ' <b>' + esc(T(c.hours)) + '</b> (' + esc(T(c.hoursNote)) + ')</span></div>' +
-          '<div class="footer-legal">© ' + new Date().getFullYear() + ' 레슨나라. <a class="footer-admin-link" href="#/admin">' + esc(T('관리자')) + '</a></div>' +
+          '<div class="footer-legal">© ' + new Date().getFullYear() + ' 레슨나라. <a class="footer-admin-link" href="#/admin">' + esc(T('관리자')) + '</a>' + footerLogout + '</div>' +
         '</div>' +
       '</div></footer>';
   }
@@ -3605,6 +3615,13 @@
       case 'logout':
         S.user = null; save(); renderHeader(); render(); toast('로그아웃되었습니다.');
         break;
+      case 'footer-logout': {
+        let was = false;
+        if (window.LNAdmin && typeof window.LNAdmin.logout === 'function') was = window.LNAdmin.logout();
+        renderFooter();
+        if (was) toast(T('로그아웃되었습니다.'));
+        break;
+      }
       case 'copy-kakao':
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(D.company.kakaoId).then(() => toast('채널 아이디를 복사했습니다.'),
@@ -4008,6 +4025,10 @@
   }
 
   /* initial */
+  /* #/admin에서 로그인·로그아웃·세션 만료가 일어나면 푸터 [로그아웃] 버튼도 즉시 맞춘다 */
+  if (window.LNAdmin && typeof window.LNAdmin.onSessionChange === 'function') {
+    window.LNAdmin.onSessionChange(function () { renderFooter(); });
+  }
   renderFooter();
   if (!location.hash) location.hash = '#/home';
   render();

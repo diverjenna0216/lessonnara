@@ -112,6 +112,26 @@ window.LNAdmin = (function () {
   function clearSession() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
   let session = readSession();
 
+  /* ---------- 세션 변경 알림 (2026-12-18, v=20261218h) ----------
+     푸터(app.js)의 [로그아웃] 버튼은 관리자 세션이 있을 때만 보인다.
+     로그인·로그아웃·세션 만료 때마다 app.js에 알려 푸터를 즉시 다시 그린다. */
+  const sessionListeners = [];
+  function notifySessionChange() {
+    sessionListeners.forEach((fn) => { try { fn(!!session); } catch (e) { /* ignore */ } });
+  }
+  /* 관리자 로그아웃 — 세션을 지우고, #/admin 화면이 열려 있으면 로그인 화면으로 되돌린다.
+     푸터 [로그아웃] 버튼과 #/admin 상단 [로그아웃] 버튼이 함께 쓴다. 로그인 상태였으면 true. */
+  function logoutAdmin() {
+    const was = !!session;
+    session = null;
+    clearSession();
+    state.error = '';
+    const root = document.getElementById('admin-root');
+    if (root) renderRoot();          /* #/admin 이면 로그인 화면으로 전환 */
+    notifySessionChange();           /* 푸터 [로그아웃] 버튼 숨김 등 즉시 동기화 */
+    return was;
+  }
+
   /* ---------- 로그인 아이디 저장 ----------
      ‘아이디 저장’을 체크한 경우에만 관리자 이메일을 브라우저에 남긴다.
      비밀번호는 어떤 경우에도 저장하지 않는다. */
@@ -391,6 +411,7 @@ window.LNAdmin = (function () {
     clearSession();
     state.error = '로그인 세션이 만료되었습니다. 다시 로그인해 주세요.';
     renderRoot();
+    notifySessionChange();
   }
   async function apiRpc(fn, args) {
     const res = await authFetch('/rest/v1/rpc/' + fn, {
@@ -896,8 +917,11 @@ window.LNAdmin = (function () {
     if (!who) return;
     who.innerHTML =
       '<span class="adm-who-mail">' + esc((session && session.email) || '') + '</span>' +
-      '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="pwd-open">비밀번호 변경</button>' +
-      '<button class="btn btn-primary btn-sm" type="button" data-admin-action="logout">로그아웃</button>';
+      '<button class="btn btn-ghost btn-sm adm-pwd-btn" type="button" data-admin-action="pwd-open">비밀번호 변경</button>' +
+      /* 2026-12-18(v=20261218h) 제이 님 요청: [로그아웃]을 더 눈에 띄게 — 아이콘 + 크림 솔리드 알약 */
+      '<button class="btn adm-logout-btn" type="button" data-admin-action="logout">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>' +
+        '로그아웃</button>';
   }
 
   function loginHtml() {
@@ -5959,6 +5983,7 @@ window.LNAdmin = (function () {
     login(email, pw).then(() => {
       renderRoot();
       toastAdmin('관리자로 로그인했습니다.');
+      notifySessionChange();
     }).catch((err) => {
       state.error = err.message || '로그인에 실패했습니다.';
       const box = document.getElementById('admin-root');
@@ -6125,10 +6150,7 @@ window.LNAdmin = (function () {
         switchTab(el.dataset.tab);
         break;
       case 'logout':
-        session = null;
-        clearSession();
-        renderRoot();
-        toastAdmin('로그아웃되었습니다.');
+        if (logoutAdmin()) toastAdmin('로그아웃되었습니다.');
         break;
       case 'pwd-open': {
         const box = document.getElementById('adm-pwd');
@@ -6552,5 +6574,11 @@ window.LNAdmin = (function () {
   });
   window.addEventListener('focus', autoRefreshTeachers);
 
-  return { page: page };
+  return {
+    page: page,
+    /* 2026-12-18(v=20261218h): 푸터 [로그아웃] 버튼(app.js)과 관리자 세션 상태 공유 */
+    hasSession: function () { return !!session; },
+    logout: logoutAdmin,
+    onSessionChange: function (fn) { if (typeof fn === 'function') sessionListeners.push(fn); },
+  };
 })();
