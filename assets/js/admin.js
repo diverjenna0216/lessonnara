@@ -4602,6 +4602,28 @@ window.LNAdmin = (function () {
       '</div>');
   }
 
+  /* 2026-12-18e 제이(@jei338) 요청 — 매칭 확정 취소(정산 전)
+     기존 안내·알림톡 버튼과 섞이지 않게 별도 상자에 경고 톤 보조 버튼으로 둔다.
+     정산 완료 건은 누르면 [정산 완료 취소]를 먼저 하라는 안내만 하고 실행하지 않는다. */
+  function revertHtml(sel) {
+    if (!sel) return '';
+    const settled = !!sel.settled_at;
+    return '<div class="adm-revert">' +
+      '<div class="adm-revert-head"><b>매칭 확정 취소</b>' +
+        '<span class="adm-dim">' + (settled
+          ? '정산이 완료된 건이라 매칭 확정을 취소할 수 없습니다.'
+          : '잘못 확정했을 때 되돌립니다. 진행 단계가 <b>선생님 추천중(응답대기)</b>으로 돌아가고 양쪽 연락처 공개가 닫힙니다.') + '</span></div>' +
+      '<div class="adm-revert-acts">' +
+        '<button class="btn btn-ghost btn-sm adm-revert-btn" type="button" data-admin-action="match-revert" data-id="' + esc(sel.id) + '"' +
+          (settled ? ' data-settled="1"' : '') + '>' +
+          (settled ? '매칭 확정 취소 (정산 완료 취소 먼저)' : '매칭 확정 취소') + '</button>' +
+      '</div>' +
+      (settled
+        ? '<p class="adm-revert-hint">정산 완료 건은 <b>[정산 완료 취소]</b>를 먼저 누른 뒤 매칭 확정을 취소할 수 있습니다. (4단계 정산 영역 · 단계·기타 설정)</p>'
+        : '<p class="adm-revert-hint">후보와 선생님 응답 기록은 그대로 남아 다시 확정할 수 있고, 선생님이 입력한 일정도 지워지지 않습니다.</p>') +
+    '</div>';
+  }
+
   function matchStep3Html(st, cands, sel, ready, cur) {
     let body;
     if (sel && (sel.deposit_status || 'none') === '입금확인') {
@@ -4610,7 +4632,7 @@ window.LNAdmin = (function () {
           '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-copy-teacher-contact" data-id="' + esc(sel.id) + '">선생님 안내 복사</button>' +
           '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-copy-parent-contact" data-id="' + esc(sel.id) + '">학부모 안내 복사</button>' +
           '<button class="btn btn-soft adm-big" type="button" data-admin-action="match-parent-alimtalk" data-id="' + esc(sel.id) + '">배정 안내 알림톡</button>' +
-        '</div>' + msgEditHtml(sel, st) +
+        '</div>' + msgEditHtml(sel, st) + revertHtml(sel) +
         '<p class="adm-dim">' + (sel.proceed === '어려움'
           ? '선생님이 <b>진행 어려움</b>으로 답했습니다 — 다른 선생님을 다시 선택해 주세요.'
           : (sel.proceed === '가능'
@@ -5067,6 +5089,47 @@ window.LNAdmin = (function () {
       if (box) box.innerHTML = '';
     } catch (err) {
       toastAdmin(err.message || '매칭을 확정하지 못했습니다.');
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  /* RPC 오류 본문(HTTP 400 {"code":…,"message":…})에서 사람이 읽을 문장만 뽑는다 */
+  function rpcErrMsg(err, fallback) {
+    const raw = String((err && err.message) || '');
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (m) {
+      try {
+        const o = JSON.parse(m[0]);
+        const t = o.message || o.msg || o.error_description || '';
+        if (t) return t;
+      } catch (e) { /* JSON 이 아니면 아래로 */ }
+    }
+    return raw && raw.indexOf('HTTP ') !== 0 ? raw : (fallback || '처리하지 못했습니다.');
+  }
+
+  /* 2026-12-18e 매칭 확정 취소 — 정산 전 확정만 되돌린다(정산 완료 건은 [정산 완료 취소] 먼저) */
+  async function revertMatch(id, btn) {
+    const c = candById(id);
+    if (!c) return;
+    const who = c.name || c.masked || '이 선생님';
+    if (c.settled_at) {
+      toastAdmin('정산 완료된 건이라 매칭 확정을 취소할 수 없습니다. [정산 완료 취소]를 먼저 눌러 주세요. (4단계 정산 영역 · 단계·기타 설정)');
+      return;
+    }
+    if (!window.confirm(who + ' 선생님의 매칭 확정을 취소할까요?\n\n· 진행 단계가 ‘선생님 추천중(응답대기)’으로 돌아갑니다.\n· 학부모님·선생님 양쪽 연락처 공개가 닫힙니다(이미 보낸 안내 문구는 되돌릴 수 없습니다).\n· 후보와 선생님 응답 기록은 남아 다시 확정할 수 있습니다.')) return;
+    if (btn) btn.disabled = true;
+    try {
+      const r = await apiRpc('ln_admin_match_revert', {
+        p_lesson_no: matchState.lesson, p_candidate_id: Number(c.id), p_reason: null,
+      });
+      toastAdmin('매칭 확정을 취소했습니다. 진행 단계가 ‘선생님 추천중(응답대기)’으로 돌아갔습니다 — 다른 선생님을 찾거나 다시 확정할 수 있습니다.');
+      await loadMatch(matchState.lesson);
+      const stage = (r && r.stage) || '선생님 응답대기';
+      const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
+      if (lrow) { lrow.bd_stage = stage; applyLessonFilters(); }
+      syncStageSelect(stage);
+      calState().rows = [];
+    } catch (err) {
+      toastAdmin(rpcErrMsg(err, '매칭 확정을 취소하지 못했습니다.'));
     } finally { if (btn) btn.disabled = false; }
   }
 
@@ -6197,6 +6260,7 @@ window.LNAdmin = (function () {
         selectTeacher(el.dataset.id, el);
         break;
       case 'match-stage-back': stageBack(el); break;
+      case 'match-revert': revertMatch(el.dataset.id, el); break;
       case 'match-cand-drop': dropCandidate(el.dataset.id, el); break;
       case 'match-cand-detail': toggleDetail(el, 'cand'); break;
       case 'match-rec-detail': toggleDetail(el, 'rec'); break;

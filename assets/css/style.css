@@ -1795,6 +1795,20 @@ body.adm-modal-open .toast-root{bottom:calc(104px + env(safe-area-inset-bottom))
 .adm-msg-area{width:100%;min-height:150px;font-family:inherit;font-size:12px;line-height:1.65;resize:vertical}
 .adm-msg-actions{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .adm-msg-actions .btn{font-size:11.5px;padding:7px 10px}
+/* 2026-12-18e 매칭 확정 취소(정산 전) — 안내·알림톡 버튼과 구분되는 경고 톤 보조 상자 */
+.adm-revert{margin-top:12px;padding:12px 14px;border:1px solid #e8ded2;border-radius:12px;background:#fdfaf7}
+.adm-revert-head{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.adm-revert-head b{font-size:12.5px;color:#8a3b2f}
+.adm-revert-head .adm-dim{font-size:11.5px;line-height:1.6;flex:1 1 240px;min-width:0}
+.adm-revert-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.adm-revert-btn{font-size:11.5px;padding:7px 10px;background:#fff;border-color:#e3d6c8;color:#a8443a}
+.adm-revert-btn:hover{background:#fdf5f4;border-color:#d9b3ae;color:#8a3b2f}
+.adm-revert-btn:disabled{opacity:.6}
+.adm-revert-hint{margin:8px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted)}
+@media (max-width:640px){
+  .adm-revert{padding:12px}
+  .adm-revert-acts .adm-revert-btn{width:100%}
+}
 .adm-rec{margin-top:14px;background:#fff;border:1px solid var(--line-2);border-radius:14px;padding:12px 14px}
 .adm-rec-head{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
 .adm-rec-head b{font-size:13px;color:var(--ink)}
