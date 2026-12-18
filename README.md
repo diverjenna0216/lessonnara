@@ -2030,3 +2030,37 @@ lessonnara-renewal/
 - **라이브(`_test/live-20261217d.py`, 읽기 전용)**: PC 1440·모바일 390 모두 통과 — 세 주소(`lessonnara.com`·`github.io/lessonnara`→301·`github.io/jenna-office/lessonnara`) 자산 `?v=20261217d` 7곳, 배포본 `admin.js`·`match.js`·`style.css` **로컬과 바이트 일치**, `admin.js` 에 `profile-batch`·`profile_batch_preview`·`profile_batch_send`·`PB_CHUNK = 25`, `match.js` 에 개편 안내, `style.css` 에 `.adm-modal-back`·`.pf-revamp`, `#/profile-update?token=<가짜>` 상단 개편 안내 노출(가짜 토큰이라 서버는 400 ‘링크 만료’ — 페이지 오류 화면 위에 안내가 그대로 보임), `#/admin` 로그인 화면 정상(로그인 시도 없음), 가로 넘침 0, 콘솔 오류 0, 페이지 → Edge Function/솔라피 호출 0건, Supabase 테이블 쓰기 0건(읽기 RPC `ln_profile_get` 1회만).
 - **DB 불변 최종 확인(배포 후)**: `t_member` **2,229행** · `ln_notify_log` **229행**(`kind='alimtalk'` 1행 — 2026-12-16 `p:102758` 테스트분, `p:%` 1행) — 작업 전과 동일. `ln_teacher_tokens` 는 service_role 에 SELECT 권한이 없어(42501) 행 수를 직접 셀 수 없으나, 토큰을 만드는 RPC(`ln_admin_profile_token`·`ln_admin_profile_tokens`)는 **미리보기 경로에서 호출 0건**(모의 테스트로 확인)이고 라이브 함수 호출은 전부 인증 단계 401 로 끝나 **토큰 생성 경로에 도달한 호출이 없다**.
 - 배포(코드): `diverjenna0216/lessonnara` `main` `868c889` · `gh-pages` `a25ad4a`, `diverjenna0216/jenna-office` `lessonnara/` `main` `3f78cea` · `gh-pages` `12dacbc`. 이 기록 커밋은 그 위에 `main`·`gh-pages` 두 저장소 모두에 이어서 올렸다.
+
+## 56) 알림톡 일괄 발송 — 잔액 부족은 1건 즉시 중지 · 중지 사유를 화면에 표시 (2026-12-18, v=20261218a)
+
+요청: 제이(@jei338) 님 개인 비서 피클 — 2026-12-18 08:42 운영 발송이 `NotEnoughBalance`(솔라피 잔액 소진)로 3건 연속 실패해 자동 중지됐으나 화면에는 “연속 3건 실패로 자동 중지”만 보여 원인을 알 수 없었다. ⑴ 중지 안내에 **실제 실패 사유**를 함께 표시, ⑵ 잔액 부족 같은 **계정 공통 오류는 3건까지 가지 않고 1건에서 즉시 중지**. ⑶ 충전 후 이어 보내야 하므로 `failed` 를 명단에서 빼지 않는 현행 구조(`status=eq.sent` 만 제외)는 **그대로 유지**.
+
+### 1. Edge Function `send-alimtalk` v8 — 잔액 소진 1건 즉시 중지
+
+- 발송 실패 응답에서 **계정 잔액 소진**을 판별해 `balance: true` 로 표시하고, `batchSend()` 가 그 1건에서 바로 멈춘다(`stopped: true`). 판별 기준(모두 실제 솔라피 응답 형식):
+  - `errorCode`: `NotEnoughBalance` · `NotEnoughCash` · `InsufficientBalance` · `InsufficientCash` · `NoBalance`
+  - 메시지 상태코드: `1030`(잔액 부족) · `2025`(잔액 차감 실패) · `2230`(잔액 부족)
+  - 오류 문구에 `잔액` / `not enough balance` / `insufficient balance` 포함, 또는 HTTP `402`
+- 응답에 중지 사유를 함께 내려 준다: `stopReason`(`balance`|`streak`) · `stopTitle` · `stopText` · `stopDetail`(원문 `[코드] 메시지`, 180자) · `remaining`.
+- 수신자·회원 단위 오류(카톡 미가입·결번·토큰 생성 실패 등)는 **기존대로 연속 3건 실패 시 중지**(`stopReason: "streak"`, `stopDetail` = 마지막 실패 원문). 제외(skip) 건은 지금처럼 streak 을 0으로 되돌린다.
+- `ln_notify_log` 실패 기록 형식은 종전과 같다(`[errorCode] 메시지`, 500자).
+
+### 2. 화면 (`assets/js/admin.js` · `assets/css/style.css`)
+
+- 자동 중지되면 모달 **본문 맨 위**에 안내 박스(`#adm-pb-alert`, `role="alert"`)를 띄운다 — 툴팁·토스트가 아니라 화면에 남는 블록이라 모바일에서도 바로 읽힌다.
+  - 잔액 부족(주황): `⚠ 솔라피 충전 잔액 부족` / `솔라피 충전 잔액 부족 — 충전 후 [명단 다시 불러오기]로 이어서 보내 주세요.` / `원문 사유: [NotEnoughBalance] 보유 잔액이 부족하여 발송에 실패하였습니다. [차감금액: 13, 보유잔액: 0, …]`
+  - 연속 3건 실패(붉은색): `⛔ 연속 3건 실패` + 원인 확인·재개 안내 + 마지막 실패 원문
+  - 서버가 사유를 안 내려주면 마지막 실패 행의 `reason` 으로 채운다(하위 호환).
+- 실패한 행의 결과 셀에도 사유를 텍스트(`.adm-pb-why`, 줄바꿈 허용)로 표시 — 기존 `title` 툴팁은 유지.
+- 미리보기 안내 문구에 “**잔액이 부족하면 1건에서 바로 멈추고** 사유를 이 화면에 보여 드립니다.” 추가.
+
+### 3. 검증 (실발송 0건 · 우리 쪽 실DB 쓰기 0건)
+
+- **함수 모의 — `_test/send-alimtalk-batch-20261218a.mjs` 138/138 통과**(실제 함수 소스를 Node 24 로 실행, 솔라피·Supabase 전부 mock, 회원은 합성 fixture): `NotEnoughBalance`(HTTP 400)·상태코드 `1030`·문구에만 ‘잔액’·`402` 각각 **1건에서 즉시 중지**, 나머지 미시도(`remaining`), 결과의 `balance`·`errorCode`·`detail`, 실패 로그 1건만, skip 뒤 잔액 부족도 즉시 중지, 25명 묶음 4번째에서 잔액 → 앞 3건만 발송, 잔액 아닌 일반 실패 2건 뒤 성공은 계속, 수신자 오류 3연속은 `stopReason: streak` + 원문 사유, 토큰 오류는 즉시 중지 아님. 기존 12-17d 검사 93건 포함.
+- **기존 회귀**: `_test/send-alimtalk-20261217b.mjs` **104/104**, `_test/send-alimtalk-20261217c.mjs` **57/57**, `_test/notify-alimtalk-20261217c.mjs` **80/80** 통과.
+- **화면 모의 — `_test/batch-ui-20261218a.py` PC 1440 · 모바일 390 각각 모두 통과**: 잔액 부족 모의에서 `1/100` 즉시 중지·발송 호출 1회(3건 아님), `#adm-pb-alert` 가 본문에 표시되고 제목·충전 안내·원문 사유가 **텍스트로** 보임(`title` 툴팁 아님, `role=alert`), 안내 박스가 모달 안에 들어가고 안쪽 가로 넘침 0px, 실패 행 사유 텍스트 1개, 연속 3건 중지에서도 원문 사유 표시, 정상 발송 100/100·[중지] 25/100 동작 유지, 가로 넘침 0, 콘솔 오류 0, 4xx/5xx 0, 브라우저 → `api.solapi.com` 0건, 실DB 쓰기 0건.
+- **스크린샷(`downloads/lessonnara-20261218a/`)**: `admin-batch-balance-stop-{pc,mobile}.png`(+`-pc-element`), `admin-batch-autostop-{pc,mobile}.png`, `admin-batch-modal-{pc,mobile}.png`, `admin-batch-progress/done/stopped-{pc,mobile}.png`, `profile-update-{gate,edit}-{pc,mobile}.png`, `live-*-{pc,mobile}.png`, `batch-report-{pc,mobile}.json`, `live-report-{pc,mobile}.json`.
+- **함수 배포 후 실측**: `send-alimtalk` **v8 ACTIVE**(`ezbr_sha256` `e86b60829daf`, `source_sha256` `0dcc8c2f…`) · `notify-new-entry v25` 그대로. 무인증·anon 키·가짜 토큰 POST(preview·send·알 수 없는 action) **모두 401**, OPTIONS 204, GET 405 — 인증 전에는 어떤 분기로도 들어가지 않는다.
+- **라이브(`_test/live-20261218a.py`, 읽기 전용)**: PC·모바일 모두 통과 — 세 주소 자산 `?v=20261218a` 7곳, 배포본 `admin.js`·`match.js`·`style.css` **로컬과 바이트 일치**, `admin.js` 에 `adm-pb-alert`·`stopReason`·`stopText`·`솔라피 충전 잔액 부족`·`adm-pb-why`, `style.css` 에 `.adm-pb-alert`·`.adm-pb-why`, `#/profile-update?token=<가짜>` 안내 노출(서버 400 예상), `#/admin` 로그인 화면 정상, 가로 넘침 0, 콘솔 오류 0, 페이지 → Edge Function/솔라피 호출 0건, Supabase 테이블 쓰기 0건(읽기 RPC `ln_profile_get` 1회).
+- **DB**: 우리 쪽 쓰기 0건. `t_member` **2,229행** 변화 없음. `ln_notify_log` 는 **제이 님의 실제 발송으로만** 늘었다 — 2026-12-18(KST) 40행: `sent` 31 · `failed` 9(모두 08:43 `[NotEnoughBalance]`). 09:04:26~09:04:43 에 `p:102751`→`p:102750`→`p:102749`… 순으로 14건이 새로 `sent` 되어 **충전 후 이어 보내기가 v8 로 정상 동작**함을 확인했다.
+- 배포(코드): `diverjenna0216/lessonnara` `main` `5960664` · `gh-pages` `6032e57`, `diverjenna0216/jenna-office` `lessonnara/` `main` `019ba3f` · `gh-pages` `1b5c95f`. 이 기록 커밋은 그 위에 `main`·`gh-pages` 두 저장소 모두에 이어서 올렸다.
