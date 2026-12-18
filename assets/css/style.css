@@ -1470,6 +1470,14 @@ body.adm-modal-open .toast-root{bottom:calc(104px + env(safe-area-inset-bottom))
 .adm-pb-res.sent{color:#42533a}
 .adm-pb-res.fail{color:#9c4b45}
 .adm-pb-res.skip{color:#8a837a}
+/* 결과 셀 안의 실패 사유 — 툴팁 없이 바로 읽히게(모바일 대응) */
+.adm-pb-why{display:block;margin-top:3px;max-width:190px;font-size:10.5px;line-height:1.45;font-weight:600;color:#9c4b45;white-space:normal;word-break:break-word}
+/* 자동 중지 안내 — 잔액 부족(1건 즉시 중지) / 연속 3건 실패 */
+.adm-pb-alert{margin:0 0 12px;padding:12px 14px;border-radius:12px;border:1px solid #f0cfcb;background:#fdf2f1;color:#7d2f29}
+.adm-pb-alert.warn{border-color:#f3dcae;background:#fff6e5;color:#6b4a06}
+.adm-pb-alert-h{font-size:12.5px;font-weight:800;letter-spacing:-0.01em}
+.adm-pb-alert-t{margin:4px 0 0;font-size:12px;line-height:1.6;font-weight:600;white-space:normal;word-break:break-word}
+.adm-pb-alert-d{margin:5px 0 0;font-size:11px;line-height:1.55;white-space:normal;word-break:break-word;opacity:.85}
 /* 샘플 본문 */
 .adm-pb-sample{margin:0;padding:13px 15px;border-radius:12px;background:#fbf9f5;border:1px solid var(--line,#eae6df);font-size:12.5px;line-height:1.7;color:var(--ink-2,#4a443e);white-space:pre-wrap;word-break:break-all;max-height:230px;overflow-y:auto}
 .adm-pb-var{margin:6px 0 0;font-size:11px;color:var(--muted,#8a837a)}
@@ -1485,6 +1493,8 @@ body.adm-modal-open .toast-root{bottom:calc(104px + env(safe-area-inset-bottom))
   .adm-modal-foot .adm-pb-prog{flex:1 1 100%;margin:0 0 6px;text-align:left}
   .adm-modal-foot .btn{flex:1 1 auto;min-width:0}
   .adm-pb-table{min-width:600px}
+  .adm-pb-alert{padding:11px 12px}
+  .adm-pb-why{max-width:150px}
 }
 /* 글 수정(편집) 폼 */
 .adm-detail.adm-editing .adm-fields,.adm-detail.adm-editing .adm-block{display:none}

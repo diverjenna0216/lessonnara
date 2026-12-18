@@ -3353,7 +3353,9 @@ window.LNAdmin = (function () {
   /* ---------- 일괄 알림톡 — 이관·미현행화 선생님 최근순 100명 (2026-12-17 제이(@jei338) 요청) ----------
      선생님 관리 탭 툴바의 [최근순 100명 알림톡 발송] → ①서버 미리보기(대상 추출, 토큰 생성 없음)
      → ②확인 모달(100명 명단 + 실제 발송 본문 샘플 1건 + 안내) → ③[100명 발송 시작]을 누를 때만
-     25명씩 4번 순차 발송. 모달 안에서 진행률·중지·연속 3건 실패 자동 중지를 보여 준다.
+     25명씩 4번 순차 발송. 모달 안에서 진행률·중지·자동 중지를 보여 준다.
+     · 자동 중지 사유는 모달 본문 안내 박스에 그대로 띄운다 — 잔액 부족은 1건에서 바로 멈추고
+       원문 사유([NotEnoughBalance] 보유 잔액이 부족…)까지 함께 보여 준다(2026-12-18 제이 님 요청).
      · 확인 전까지는 서버에 발송을 요청하지 않는다(미리보기는 읽기만).
      · 이미 보낸 분·현행화 완료자·같은 번호 중복 계정은 서버가 미리 제외한다.
      · 발송 도중 닫아도 이미 보낸 건은 ln_notify_log 에 남아 다음 미리보기에서 자동 제외된다. */
@@ -3361,6 +3363,7 @@ window.LNAdmin = (function () {
   const pbState = {
     open: false, loading: false, preview: null, sending: false, stop: false,
     done: 0, sent: 0, skipped: 0, failed: 0, streak: 0, note: '',
+    stopReason: '', stopTitle: '', stopText: '', stopDetail: '',
     results: [], keybound: false,
   };
 
@@ -3379,6 +3382,9 @@ window.LNAdmin = (function () {
     const tok = r.hasToken === null ? '<span class="adm-pb-tok">확인 불가</span>'
       : (r.hasToken ? '<span class="adm-pb-tok yes">있음</span>' : '<span class="adm-pb-tok no">없음</span>');
     const title = res && res.reason ? ' title="' + esc(res.reason) + '"' : '';
+    /* 실패 사유는 툴팁(title)뿐 아니라 행 안에 바로 보이게 한다 — 모바일에는 툴팁이 없다 */
+    const why = res && res.status === 'failed' && res.reason
+      ? '<span class="adm-pb-why">' + esc(res.reason) + '</span>' : '';
     return '<tr data-no="' + esc(r.no) + '" class="' + cls.trim() + '"' + title + '>' +
       '<td class="num">' + esc(r.seq) + '</td>' +
       '<td class="num">#' + esc(r.no) + '</td>' +
@@ -3387,7 +3393,7 @@ window.LNAdmin = (function () {
       '<td class="num">' + esc(r.visit || '–') + '</td>' +
       '<td class="num">' + esc(r.phone || '–') + '</td>' +
       '<td>' + tok + '</td>' +
-      '<td><span class="adm-pb-res ' + (res ? esc(res.status) : '') + '">' + label + '</span></td>' +
+      '<td><span class="adm-pb-res ' + (res ? esc(res.status) : '') + '">' + label + '</span>' + why + '</td>' +
       '</tr>';
   }
   function pbPaintRows() {
@@ -3412,6 +3418,25 @@ window.LNAdmin = (function () {
   function pbPaintProgress() {
     const box = document.getElementById('adm-pb-prog');
     if (box) box.innerHTML = pbProgressHtml();
+  }
+
+  /* 자동 중지 안내 — 중지 사유(잔액 부족 / 연속 3건 실패)와 원문 사유를 모달 본문에 직접 붙인다.
+     툴팁·토스트가 아니라 화면에 남는 블록이라 모바일에서도 바로 읽힌다(2026-12-18 제이 님 요청). */
+  function pbStopNoticeHtml() {
+    if (!pbState.stopText) return '';
+    const kind = pbState.stopReason === 'balance' ? 'warn' : 'fail';
+    return '<div class="adm-pb-alert ' + kind + '" id="adm-pb-alert" role="alert">' +
+      '<div class="adm-pb-alert-h">' + (kind === 'warn' ? '⚠ ' : '⛔ ') + esc(pbState.stopTitle || '자동 중지') + '</div>' +
+      '<p class="adm-pb-alert-t">' + esc(pbState.stopText) + '</p>' +
+      (pbState.stopDetail ? '<p class="adm-pb-alert-d">원문 사유: ' + esc(pbState.stopDetail) + '</p>' : '') +
+      '</div>';
+  }
+  /* 중지 관련 상태를 한 번에 지운다(새로 열 때·새 발송을 시작할 때) */
+  function pbClearStop() {
+    pbState.stopReason = '';
+    pbState.stopTitle = '';
+    pbState.stopText = '';
+    pbState.stopDetail = '';
   }
 
   function pbModalHtml() {
@@ -3449,6 +3474,7 @@ window.LNAdmin = (function () {
     const sample = d.sample || null;
 
     body.innerHTML =
+      pbStopNoticeHtml() +
       '<div class="adm-pb-sum">' +
         '<span class="adm-pb-chip">대상 <b>' + num(rows.length) + '명</b></span>' +
         (mixText ? '<span class="adm-pb-chip">' + esc(mixText) + ' 포함</span>' : '') +
@@ -3458,7 +3484,8 @@ window.LNAdmin = (function () {
         (d.willBlock ? '<span class="adm-pb-chip warn">템플릿 ' + esc(d.templateStatusText || '검수 중') + ' — 지금은 발송 안 됨</span>' : '') +
       '</div>' +
       '<p class="adm-pb-note">미리보기 단계에서는 <b>발송·토큰 생성이 되지 않습니다.</b> 이미 받은 분·현행화 완료자·중복 번호는 자동 제외되었고, ' +
-        '확인 후 <b>[발송 시작]</b>을 눌렀을 때만 <b>' + PB_CHUNK + '명씩 ' + Math.ceil(rows.length / PB_CHUNK) + '회</b>로 나누어 순차 발송합니다.</p>' +
+        '확인 후 <b>[발송 시작]</b>을 눌렀을 때만 <b>' + PB_CHUNK + '명씩 ' + Math.ceil(rows.length / PB_CHUNK) + '회</b>로 나누어 순차 발송합니다.' +
+        ' <b>잔액이 부족하면 1건에서 바로 멈추고</b> 사유를 이 화면에 보여 드립니다.</p>' +
       '<div class="adm-pb-h"><b>발송 대상 명단 (' + num(rows.length) + '명)</b><span>최근 접속일 최신순 · 같은 번호는 가장 최근 1명만</span></div>' +
       '<div class="adm-pb-scroll"><table class="adm-pb-table"><thead><tr>' +
         '<th>순번</th><th>회원번호</th><th>성함</th><th>상태</th><th>최근 접속일</th><th>연락처</th><th>토큰</th><th>결과</th>' +
@@ -3508,6 +3535,7 @@ window.LNAdmin = (function () {
     pbState.done = pbState.sent = pbState.skipped = pbState.failed = 0;
     pbState.streak = 0;
     pbState.note = '';
+    pbClearStop();
     pbState.results = [];
     const holder = document.createElement('div');
     holder.innerHTML = pbModalHtml();
@@ -3571,6 +3599,7 @@ window.LNAdmin = (function () {
     pbState.done = pbState.sent = pbState.skipped = pbState.failed = 0;
     pbState.streak = 0;
     pbState.note = '';
+    pbClearStop();
     pbState.results = [];
     pbPaintBody();
     pbPaintProgress();
@@ -3604,12 +3633,24 @@ window.LNAdmin = (function () {
       pbPaintRows();
       pbPaintProgress();
       if (r.data.stopped) {
-        pbState.note = '연속 3건 실패로 자동 중지했습니다. 원인을 확인한 뒤 [명단 다시 불러오기]로 이어서 보내 주세요.';
+        /* 서버가 내려준 실제 사유를 그대로 보여 준다(잔액 부족이면 1건에서 바로 멈춘다). */
+        pbState.stopReason = r.data.stopReason === 'balance' ? 'balance' : 'streak';
+        pbState.stopTitle = r.data.stopTitle || (pbState.stopReason === 'balance' ? '솔라피 충전 잔액 부족' : '연속 3건 실패');
+        pbState.stopText = r.data.stopText || '연속 3건 실패로 자동 중지했습니다. 원인을 확인한 뒤 [명단 다시 불러오기]로 이어서 보내 주세요.';
+        pbState.stopDetail = r.data.stopDetail || '';
+        if (!pbState.stopDetail) {
+          const lastFail = pbState.results.slice().reverse().find((x) => x.status === 'failed' && x.reason);
+          if (lastFail) pbState.stopDetail = String(lastFail.reason);
+        }
+        pbState.note = pbState.stopText;
         aborted = true;
         break;
       }
       if (pbState.streak >= 3) {
-        pbState.note = '연속 3건 실패로 자동 중지했습니다.';
+        pbState.stopReason = 'streak';
+        pbState.stopTitle = '연속 3건 실패';
+        pbState.stopText = '연속 3건 실패로 자동 중지했습니다. 원인을 확인한 뒤 [명단 다시 불러오기]로 이어서 보내 주세요.';
+        pbState.note = pbState.stopText;
         aborted = true;
         break;
       }
