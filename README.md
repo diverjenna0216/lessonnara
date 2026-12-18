@@ -2389,3 +2389,55 @@ lessonnara-renewal/
 - 지역 검색은 부분일치라 넓게 잡힌다(예: "인천" 271명 → 상한 50명, 목록의 ‘앞 50명만’ 안내로 좁히도록 유도). 시·도 접미사(특별시·광역시·도·시)만 떼어 비교하고 구·군 접미사는 떼지 않는다("강남"은 "강남구"에 부분일치로 걸린다).
 - `휴식` 상태이면서 과목이 있는 선생님은 현재 0명이지만, 생기면 `ln_admin_prepare_links` 허용 범위(`비활성`만) 밖이라 원스텝에서 서버 거부 메시지가 뜬다. 필요하면 그때 `ln_admin_prepare_links` 조건을 넓혀야 한다.
 - 제이 님이 실제 레슨 1건에서 지역·과목으로 검색 → `[알림톡 발송]` 모달 열림까지 한 번 써 보시면 좋다.
+
+## 62) 푸터 [로그아웃] 버튼(관리자 세션 시) + `#/admin` 상단 [로그아웃] 시인성 보완 (2026-12-18, v=20261218h)
+
+제이(@jei338) 님 개인 비서 요청 — ① 푸터 `관리자` 옆에 **관리자 로그인 세션이 있을 때만** `로그아웃` 버튼을 두고, ② `#/admin` 상단 `#adm-who`의 `[로그아웃]` 버튼을 PC(1440)·모바일(390) 모두에서 더 눈에 띄게 보완. **프론트엔드만 수정 — DB·Edge Function 변경 0건, 실DB 쓰기 0건·실발송 0건.**
+
+### 1. 화면 (`assets/js/app.js` · `assets/js/admin.js` · `assets/css/style.css` · `assets/js/i18n.js`)
+
+| 위치 | 변경 |
+|---|---|
+| `admin.js` 세션 공유 | `sessionListeners`·`notifySessionChange()` 추가. `logoutAdmin()` — 세션 정리(`localStorage` `ln_admin_session_v1` 삭제) + `#admin-root`가 있으면 `renderRoot()`로 로그인 화면 전환 + 세션 변경 알림. `window.LNAdmin = { page, hasSession, logout, onSessionChange }`으로 공개 |
+| `admin.js` 동기화 지점 | 로그인 성공(`notifySessionChange()`) · `#/admin` `[로그아웃]` 클릭(`logoutAdmin()`) · `sessionExpired()` 에서 알림 → `app.js`가 푸터를 즉시 다시 그림 |
+| `app.js` `renderFooter()` | `adminSessionActive()`(`window.LNAdmin.hasSession()`)일 때만 `<button class="footer-logout-btn" data-action="footer-logout">로그아웃</button>`을 `footer-admin-link` 바로 뒤(다음 형제)에 출력. **비로그인 시 마크업·문구는 기존과 동일** |
+| `app.js` 클릭 처리 | `case 'footer-logout'` — `LNAdmin.logout()` 호출 → `renderFooter()` → 로그인 상태였으면 `toast('로그아웃되었습니다.')`. `#/admin`에 있으면 로그인 화면으로 전환 |
+| `admin.js` `renderWho()` | `[비밀번호 변경]`에 `adm-pwd-btn`, `[로그아웃]`에 `adm-logout-btn` + 로그아웃 아이콘(16px SVG, `aria-hidden`). 기존 `btn-primary` 클래스 제거 |
+| CSS 푸터 | `.footer-logout-btn` — 흰 바탕·차콜 글자(`#3a342e`)·1px 테두리(`#a79e92`)·999px 알약, `관리자` 링크와 같은 크기(11.5px·700), `margin-left:6px`. 대비 12.28:1 |
+| CSS `#adm-who` 로그아웃 | `#adm-who .adm-logout-btn` — 크림 솔리드(`#fbf8f4`) + 차콜 글자(`#24201e`) + 2px 테두리 + 3px 링·그림자, 굵기 800, 높이 42px(PC). 대비 **15.25:1**. `[비밀번호 변경]`(`rgba(255,255,255,.12)` 유리 알약·40→42px)과 배경·테두리·굵기로 구분 |
+| CSS 모바일(≤860px) | `#adm-who .adm-logout-btn`·`.adm-pwd-btn` 높이 **44px** 터치 영역, `#adm-who` 안에서 `[로그아웃]`은 `margin-left:auto`로 오른쪽 정렬(이메일은 윗줄·버튼 두 개는 아랫줄) |
+| `i18n.js` | EN 사전에 `'로그아웃': 'Log out'`, `'로그아웃되었습니다.': 'Logged out.'` 추가 |
+| `index.html` | 자산 쿼리 7곳 `?v=20261218g` → **`?v=20261218h`** (`og-image.png?v=20261216c` 유지) |
+
+### 2. 검증 (실DB 쓰기 0건 · 실발송 0건)
+
+- **UI 모의 `_test/footer-logout-20261218h.py` — PC(1440×900) 51/51 · 모바일(390×844) 53/53 통과** (Supabase REST·RPC·Auth 모두 모의 응답, 로그인 토큰은 모의 `/auth/v1/token`)
+  - 비로그인 푸터: `.footer-logout-btn` 0개·`.footer-legal` 문구 `© 2026 레슨나라. 관리자` 그대로·`.footer-legal button` 0개
+  - `#/admin` 로그인(모의) 직후 재이동 없이 푸터에 `로그아웃` 버튼 표시 · `관리자` 링크의 바로 다음 형제·같은 줄·간격 6px · 문구 `© 2026 레슨나라. 관리자 로그아웃`
+  - `#adm-who`: 이메일·`비밀번호 변경`·`로그아웃`(SVG 포함) / 로그아웃 배경 `rgb(251,248,244)`·글자 `rgb(36,32,30)` 대비 15.25 / 비밀번호 변경(`rgba(255,255,255,.12)`)과 배경·2px 테두리·800 굵기로 구분 / 오른쪽 정렬
+  - PC 버튼 높이 42px·두 버튼 한 줄 / 모바일 44×110px(높이·너비 ≥44)·이메일 윗줄·버튼 아랫줄·오른쪽 끝 정렬(우측 오차 0px)
+  - 푸터 `로그아웃` 클릭(`#/admin`): localStorage 세션 삭제·`LNAdmin.hasSession()===false`·푸터 즉시 재렌더(버튼 사라짐)·`#/admin` 로그인 화면 전환·`#adm-who` 비움·토스트 `로그아웃되었습니다.`·주소 `#/admin` 유지
+  - 재로그인 → 새로고침(저장 세션) → 상단 `[로그아웃]` 클릭: 세션 삭제·로그인 화면·**푸터 `로그아웃`도 즉시 사라짐**·관리자 토스트
+  - `#/home`에서 푸터 `로그아웃` 클릭: 세션 삭제·푸터 버튼 사라짐·홈 유지·토스트·문구 복귀
+  - 회귀: `#/lessons` 모의 목록 렌더, `#/profile-update` 본인확인 화면(개편 안내), `#/admin` 탭 UI·선생님 관리 탭 전환, 홈 — 가로 넘침 0, 콘솔 오류 0, 4xx/5xx 0, 테이블 쓰기 0, Edge Function·솔라피·외부 요청 0
+  - 스크린샷 `downloads/lessonnara-20261218h/` — `footer-logged-out-{pc,mobile}.png`(+`-element`), `footer-logged-in-{pc,mobile}.png`(+`-element`), `admin-logout-{pc,mobile}.png`, `admin-logout-element-{pc,mobile}.png`, `admin-after-footer-logout-{pc,mobile}.png`, `admin-login-*`, `admin-tab-teachers-*`, `home-logged-in-*`, `home-after-footer-logout-*`, `lessons-*`, `profile-update-*`, `report-footer-logout-20261218h-{pc,mobile}.json`
+- **회귀**: `_test/search-area-subject-20261218g.py` PC 63/63 통과(직전 관리자 UI 전체 흐름 — 로그인 세션 모의).
+
+### 3. 배포
+
+- DB·Edge Function 변경 0건(`send-alimtalk` v10 그대로).
+- `index.html` 자산 쿼리 7곳 `?v=20261218g` → **`?v=20261218h`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `3d4ad2f` · `gh-pages` `df7226b`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `bb5d92f` · `gh-pages` `e119db2`.
+
+### 4. 라이브 확인
+
+- **라이브(`_test/live-20261218h.py`) PC·모바일 모두 통과(74/74)** — 세 주소 모두 자산 7곳 `?v=20261218h`(옛 `20261218g` 없음, `og-image.png?v=20261216c` 유지), **`index.html`·`app.js`·`admin.js`·`style.css` 로컬과 SHA-256 바이트 일치**(세 주소 동일):
+  - `index.html` `70306151a1de1c89…` · `app.js` `d76718e4d3d664d7…` · `admin.js` `217f454d23a65c37…` · `style.css` `55245587deb6e5b9…`
+- `app.js` 에 `footer-logout-btn`·`data-action="footer-logout"`·`adminSessionActive`·`LNAdmin.hasSession`·`LNAdmin.onSessionChange`, `admin.js` 에 `adm-logout-btn`·`adm-pwd-btn`·`logoutAdmin`·`notifySessionChange`·`hasSession`·`onSessionChange`, `style.css` 에 `.footer-logout-btn`·`#adm-who .adm-logout-btn`·`#adm-who .adm-pwd-btn`·`min-height:44px` 마커 확인. 기존 마커(`adm-ts-area`·`match-ts-alimtalk`·`adm-name-toggle`·`match-rec-alimtalk`·`openAlimtalkEdit`·`ln_admin_match_revert`·`.adm-modal-back` 등) 유지.
+- 라이브 비로그인 푸터 — 세 주소 모두 `관리자` 링크만 보이고 `로그아웃` 버튼 없음(마크업 기존과 동일), 홈 가로 넘침 0. `#/admin` 로그인 화면 정상, `#/profile-update` 개편 안내 유지, 페이지 → Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건, 콘솔 오류 0(가짜 토큰의 예상 400 1건 제외).
+- 라이브 DB(읽기 전용) — 이번 변경은 DB 없음. 기존 `ln_admin_search_teachers` anon 호출 401 `42501 permission denied` 유지 확인. 스크린샷 `live-*-home-*`, `live-*-footer-*`, `live-admin-login-*`, `live-report-{pc,mobile}.json`.
+
+### 5. 남은 확인
+
+- 관리자 실계정 비밀번호는 공유되지 않아 우리 쪽 로그인 검증은 **모의 세션·모의 `/auth/v1/token`** 으로 했다. 제이 님이 실계정으로 `#/admin` 로그인 → 푸터 `로그아웃` 버튼이 보이는지, 상단 크림색 `[로그아웃]`이 눈에 잘 띄는지 한 번 확인해 주시면 좋다.
+- 푸터 `로그아웃`은 관리자 세션 토큰을 브라우저(`localStorage` `ln_admin_session_v1`)에서 지우는 방식(서버 세션 폐기 API 호출 없음)이라 기존 `#/admin` 로그아웃과 동일한 동작이다.
+- 로그인한 관리자에게 같은 기기·같은 브라우저에서만 푸터에 `로그아웃`이 보인다(일반 방문자 화면에는 노출되지 않음).
