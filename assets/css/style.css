@@ -1624,6 +1624,20 @@ body.adm-modal-open .toast-root{bottom:calc(104px + env(safe-area-inset-bottom))
 .pf-photo-err{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--amber-100,#fff6e5);border:1px solid #f3dcae;color:#6b4a06;font-size:12.5px;line-height:1.65;font-weight:600}
 .pf-photo-err[hidden]{display:none}
 .pf-save-hint{margin-top:10px;padding:11px 13px;border-radius:12px;background:var(--gray-100,#f4f4f8);border:1px dashed var(--line-2,#e3e1df);font-size:12px}
+/* 저장 완료 뒤 화면에 남는 안내 + 마지막 저장 시각 (2026-12-18 제이(@jei338) 님 요청)
+   토스트(2.8초)가 사라진 뒤에도 저장이 끝났다는 걸 알 수 있게 #tk-root 맨 위에 둔다. */
+.pf-done{display:grid;gap:5px;padding:15px 17px;border-radius:16px;background:linear-gradient(135deg,var(--mint-100,#edefe6),#f5f7f1);border:1px solid #cfd8c9;box-shadow:0 10px 26px -26px rgba(36,32,30,.55)}
+.pf-done b{display:flex;align-items:flex-start;gap:7px;font-size:14px;line-height:1.5;font-weight:800;color:#31402f;letter-spacing:-.01em;word-break:keep-all}
+.pf-done b::before{content:'✓';flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-top:1px;border-radius:999px;background:var(--mint-600,#5f6b57);color:#fff;font-size:11px;font-weight:900;line-height:1}
+.pf-done p{margin:0 0 0 25px;font-size:12.5px;line-height:1.65;color:#42523f;word-break:keep-all}
+.pf-done-at{display:block;margin-left:25px;font-size:11.5px;line-height:1.5;color:#6c7a68;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.pf-saved-at{margin:7px 0 0;font-size:12px;line-height:1.5;color:var(--muted,#8a837a);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+@media (max-width:640px){
+  .pf-done{padding:14px 15px;border-radius:14px}
+  .pf-done b{font-size:13.5px}
+  .pf-done p{margin-left:25px;font-size:12px}
+  .pf-done-at{margin-left:25px;font-size:11px}
+}
 @media (max-width:640px){
   .pf-verify-hl{flex-direction:column;gap:6px}
 }
