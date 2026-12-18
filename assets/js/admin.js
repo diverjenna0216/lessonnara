@@ -4402,6 +4402,39 @@ window.LNAdmin = (function () {
     return '<span class="adm-st adm-done">활성</span>';
   }
 
+  /* ---------- 선생님 이름 = 인라인 프로필 상세 토글 (2026-12-18f) ----------
+     목록 3곳(추천·후보·직접 검색)에서 이름을 누르면 체크박스가 아니라 상세가 열린다.
+     이름 버튼과 [상세 보기] 버튼은 같은 data-detail-kind·data-detail-key로 묶여 상태가 함께 맞춰진다. */
+  function detailPrefix(kind) {
+    return kind === 'rec' ? 'adm-rec-detail-' : (kind === 'ts' ? 'adm-ts-detail-' : 'adm-cand-detail-');
+  }
+
+  function nameDetailBtnHtml(text, kind, key) {
+    const k = esc(key);
+    return '<button class="adm-name-toggle" type="button" data-admin-action="match-name-detail" data-kind="' + kind + '"' +
+      ' data-detail-kind="' + kind + '" data-detail-key="' + k + '"' +
+      ' aria-expanded="false" aria-controls="' + detailPrefix(kind) + k + '"' +
+      ' title="눌러서 선생님 프로필 상세 보기"><b>' + esc(text) + '</b></button>';
+  }
+
+  function detailToggleEls(kind, key) {
+    return Array.from(document.querySelectorAll('[data-detail-kind]'))
+      .filter((el) => el.dataset.detailKind === kind && String(el.dataset.detailKey) === String(key));
+  }
+
+  /* 이름 버튼·[상세 보기] 버튼의 문구와 aria-expanded를 한꺼번에 같은 상태로 맞춘다 */
+  function syncDetailToggles(kind, key, open) {
+    detailToggleEls(kind, key).forEach((el) => {
+      el.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (el.classList.contains('adm-name-toggle')) {
+        /* 선생님 이름은 '상세 접기/보기'로 덮어쓰지 않고 색만 바꾼다 */
+        el.classList.toggle('is-open', open);
+        return;
+      }
+      el.textContent = open ? '상세 접기' : '상세 보기';
+    });
+  }
+
   /* ---------- 선생님 직접 검색 (2026-12-15) ---------- */
   function teacherSearchBoxHtml() {
     const ts = matchState.ts || {};
@@ -4427,7 +4460,7 @@ window.LNAdmin = (function () {
       const isCand = !!t.candidate_id;
       return '<div class="adm-ts-row' + (isCand ? ' has' : '') + '" data-tno="' + esc(t.teacher_no) + '">' +
         '<div class="adm-ts-main">' +
-          '<b>' + esc(t.name) + '</b> ' +
+          nameDetailBtnHtml(t.name, 'ts', t.teacher_no) + ' ' +
           (t.masked && t.masked !== t.name ? '<span class="adm-dim">' + esc(t.masked) + '</span> ' : '') +
           (t.verified ? '<span class="adm-st adm-done">✓ 인증</span> ' : '') +
           teacherStatusChip(t) +
@@ -4439,7 +4472,8 @@ window.LNAdmin = (function () {
           (isCand
             ? '<span class="adm-st adm-done">이미 후보</span>'
             : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-add-candidate" data-tno="' + esc(t.teacher_no) + '">후보 추가</button>') +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-ts-detail" data-tno="' + esc(t.teacher_no) + '">상세 보기</button>' +
+          '<button class="btn btn-ghost btn-sm adm-detail-toggle" type="button" data-admin-action="match-ts-detail" data-tno="' + esc(t.teacher_no) + '"' +
+            ' data-detail-kind="ts" data-detail-key="' + esc(t.teacher_no) + '" aria-expanded="false" aria-controls="adm-ts-detail-' + esc(t.teacher_no) + '">상세 보기</button>' +
         '</div>' +
         '<div class="adm-cand-detail" id="adm-ts-detail-' + esc(t.teacher_no) + '" hidden></div>' +
       '</div>';
@@ -4462,6 +4496,52 @@ window.LNAdmin = (function () {
     if (ts.open) {
       const q = document.getElementById('adm-ts-q');
       if (q) { q.focus({ preventScroll: true }); q.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    }
+  }
+
+  /* 추천 목록 원스텝 알림톡 (2026-12-18f 제이 님 요청)
+     이미 후보면 바로 ‘레슨매칭 배정 안내’ 변수 편집 모달, 아직 후보가 아니면
+     후보 등록·응답 링크 생성(ln_admin_prepare_links) → 재조회로 candidate_id 확보 → 모달.
+     실제 발송은 모달에서 제이가 [발송]을 눌러야만 일어난다(취소하면 0건). */
+  async function alimtalkFromRecommend(tno, btn) {
+    const lesson = matchState.lesson;
+    if (!lesson) { toastAdmin('레슨 신청을 먼저 열어 주세요.'); return; }
+    const row = ((matchState.rec || {}).candidates || [])
+      .filter((c) => String(c.teacher_no) === String(tno))[0];
+    if (!row) return;
+    const who = row.name || row.masked || '선생님';
+    /* ① 이미 후보 — 링크 생성 없이 바로 모달 */
+    if (row.candidate_id) {
+      await sendAlimtalk(row.candidate_id, btn);
+      return;
+    }
+    /* ② 아직 후보 아님 — 후보 등록 → candidate_id 확보 → 모달 */
+    const label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '후보 등록 중…'; }
+    try {
+      await apiRpc('ln_admin_prepare_links', {
+        p_lesson_no: Number(lesson),
+        p_teacher_nos: [Number(tno)],
+        p_allow_inactive: includeInactive(),
+      });
+      await loadMatch(lesson);
+      const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(lesson))[0];
+      if (lrow) { lrow.bd_stage = '선생님 응답대기'; applyLessonFilters(); }
+      syncStageSelect('선생님 응답대기');
+      /* 추천 목록은 loadMatch에서 비워지므로 읽기 전용 RPC로 다시 그린다(이번엔 후보로 표시) */
+      await openRecommend(null);
+      const cd = ((matchState.st || {}).candidates || [])
+        .filter((c) => String(c.teacher_no) === String(tno))[0];
+      if (!cd) {
+        toastAdmin(who + ' 선생님을 후보로 등록했지만 알림톡을 열지 못했습니다. 아래 후보 목록에서 [알림톡 발송]을 눌러 주세요.');
+        return;
+      }
+      toastAdmin(who + ' 선생님을 후보로 등록하고 응답 링크를 만들었습니다. 알림톡 내용을 확인해 주세요.');
+      await sendAlimtalk(cd.id, btn);
+    } catch (err) {
+      toastAdmin(err.message || (who + ' 선생님을 후보로 등록하지 못해 알림톡을 보내지 못했습니다.'));
+    } finally {
+      if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = label; }
     }
   }
 
@@ -4544,7 +4624,7 @@ window.LNAdmin = (function () {
       '<label class="adm-cand-pick" title="학부모 통합 요약에 넣기">' +
         '<input type="checkbox" name="adm-pick" value="' + esc(c.id) + '" data-pick="1" /></label>' +
       '<div class="adm-cand-main">' +
-        '<b>' + esc(c.name || c.masked) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
+        nameDetailBtnHtml(c.name || c.masked, 'cand', c.id) + ' <span class="adm-dim">' + esc(c.masked) + '</span> ' +
         (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
         (c.referrer_name ? '<span class="adm-st adm-ref" title="추천인: ' + esc(c.referrer_name + (c.referrer_major ? ' · ' + c.referrer_major : '')) + '">' + (c.ref_eligible ? '친구 추천 40% 대상' : '추천인 있음') + '</span>' : '') +
         (web ? '<span class="adm-st adm-web">웹 지원</span>' : '') +
@@ -4564,7 +4644,8 @@ window.LNAdmin = (function () {
         (unreg ? '' : '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-copy-kakao" data-id="' + esc(c.id) + '">섭외 문구 복사</button>') +
         (unreg ? '' : '<button class="btn btn-soft btn-sm adm-alimtalk" type="button" data-admin-action="match-alimtalk" data-id="' + esc(c.id) + '" title="카카오 알림톡으로 매칭 안내를 보냅니다 (누르면 보낼 내용을 먼저 보여 줍니다)">알림톡 발송</button>') +
         '<details class="adm-cand-more"><summary>더 보기</summary><div class="adm-cand-morein">' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-cand-detail" data-id="' + esc(c.id) + '">상세 보기</button>' +
+          '<button class="btn btn-ghost btn-sm adm-detail-toggle" type="button" data-admin-action="match-cand-detail" data-id="' + esc(c.id) + '"' +
+            ' data-detail-kind="cand" data-detail-key="' + esc(c.id) + '" aria-expanded="false" aria-controls="adm-cand-detail-' + esc(c.id) + '">상세 보기</button>' +
           (unreg ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-link" data-id="' + esc(c.id) + '">링크만 복사</button>') +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-summary" data-id="' + esc(c.id) + '">학부모 개별 요약</button>' +
           (sel2 ? '' : '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-select" data-id="' + esc(c.id) + '">매칭 확정 · 연락처 연결</button>') +
@@ -4803,14 +4884,21 @@ window.LNAdmin = (function () {
         '<input type="checkbox" name="adm-rec" id="' + tid + '" value="' + esc(c.teacher_no) + '"' + (has ? ' disabled' : '') + ' />' +
         '<span class="adm-rec-score">' + esc(c.score) + '</span>' +
         '<span class="adm-rec-main">' +
-          '<label class="adm-rec-name" for="' + tid + '"><b>' + esc(c.name) + '</b> <span class="adm-dim">' + esc(c.masked) + '</span> ' +
+          '<span class="adm-rec-info">' +
+          '<span class="adm-rec-name">' + nameDetailBtnHtml(c.name, 'rec', c.teacher_no) + ' <span class="adm-dim">' + esc(c.masked) + '</span> ' +
             (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
             (c.inactive ? ' <span class="adm-st adm-hold">비활성</span>' : (c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '')) +
             (c.response ? ' ' + responseChip(c.response) : '') +
             (birthLine(birthOfCand(c)) ? ' <span class="adm-st adm-mute" title="생년월일 ' + esc(birthLine(birthOfCand(c))) + ' · 관리자 전용">' + esc(birthOfCand(c).text) + '</span>' : '') +
             '<span class="adm-rec-sub">' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.major, c.grad_school, c.grad_major, c.area, c.days].filter(Boolean).join(' · ')) + '</span>' +
-          '</label>' +
-          '<button class="adm-rec-more" type="button" data-admin-action="match-rec-detail" data-tno="' + esc(c.teacher_no) + '">상세 보기</button>' +
+          '</span>' +
+          '</span>' +
+          '<span class="adm-rec-acts">' +
+            '<button class="btn btn-soft btn-sm adm-alimtalk" type="button" data-admin-action="match-rec-alimtalk" data-tno="' + esc(c.teacher_no) + '"' +
+              ' title="필요하면 후보로 등록하고 응답 링크를 만든 뒤 ‘레슨매칭 배정 안내’ 알림톡을 엽니다(보내기 전 내용을 먼저 보여 줍니다)">알림톡 발송</button>' +
+            '<button class="adm-rec-more adm-detail-toggle" type="button" data-admin-action="match-rec-detail" data-tno="' + esc(c.teacher_no) + '"' +
+              ' data-detail-kind="rec" data-detail-key="' + esc(c.teacher_no) + '" aria-expanded="false" aria-controls="adm-rec-detail-' + esc(c.teacher_no) + '">상세 보기</button>' +
+          '</span>' +
           '<div class="adm-cand-detail" id="adm-rec-detail-' + esc(c.teacher_no) + '" hidden></div>' +
         '</span>' +
       '</div>';
@@ -4931,14 +5019,19 @@ window.LNAdmin = (function () {
   }
 
   async function toggleDetail(btn, kind) {
-    const id = (kind === 'rec' || kind === 'ts') ? btn.dataset.tno : btn.dataset.id;
+    const id = (btn && btn.dataset.detailKey != null && btn.dataset.detailKey !== '')
+      ? btn.dataset.detailKey
+      : ((kind === 'rec' || kind === 'ts') ? btn.dataset.tno : btn.dataset.id);
     if (id == null || id === '') return;
-    const prefix = kind === 'rec' ? 'adm-rec-detail-' : (kind === 'ts' ? 'adm-ts-detail-' : 'adm-cand-detail-');
-    const box = document.getElementById(prefix + id);
+    const box = document.getElementById(detailPrefix(kind) + id);
     if (!box) return;
     const open = box.hidden;
     box.hidden = !open;
-    btn.textContent = open ? '상세 접기' : '상세 보기';
+    /* 이름으로 열든 [상세 보기]로 열든 같은 행의 두 버튼을 같은 상태로 맞춘다 */
+    syncDetailToggles(kind, id, open);
+    if (open) {
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { /* 스크롤 불가 환경은 무시 */ }
+    }
     if (!open || box.dataset.filled === '1') return;
     const obj = kind === 'rec'
       ? ((matchState.rec || {}).candidates || []).filter((c) => String(c.teacher_no) === String(id))[0]
@@ -6187,6 +6280,7 @@ window.LNAdmin = (function () {
       case 'match-search-run': runTeacherSearch(el); break;
       case 'match-add-candidate': addCandidateFromSearch(el.dataset.tno, el); break;
       case 'match-ts-detail': toggleDetail(el, 'ts'); break;
+      case 'match-name-detail': toggleDetail(el, (el.dataset.kind === 'rec' || el.dataset.kind === 'ts') ? el.dataset.kind : 'cand'); break;
       case 'match-create-links':
         createMatchLinks(el);
         break;
@@ -6201,6 +6295,7 @@ window.LNAdmin = (function () {
         break;
       }
       case 'match-alimtalk': sendAlimtalk(el.dataset.id, el); break;
+      case 'match-rec-alimtalk': alimtalkFromRecommend(el.dataset.tno, el); break;
       case 'match-parent-alimtalk': sendParentAlimtalk(el.dataset.id, el); break;
       /* 수동 알림톡 변수 편집 모달 (2026-12-18) */
       case 'at-close': closeAlimtalkEdit(); break;

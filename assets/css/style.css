@@ -1758,6 +1758,8 @@ body.adm-modal-open .toast-root{bottom:calc(104px + env(safe-area-inset-bottom))
   .adm-mstep{padding:12px}
   .adm-mstep-head>div{flex:1 1 0}
   .adm-ts-row{flex-direction:column}
+  /* 2026-12-18f 모바일에서 flex-basis 260px이 세로 높이로 잡혀 생기던 빈 공간 제거 */
+  .adm-ts-main{flex:0 1 auto}
   .adm-ts-acts{width:100%}
   .adm-cand-morein{justify-content:flex-start}
 }
@@ -1782,8 +1784,21 @@ body.adm-modal-open .toast-root{bottom:calc(104px + env(safe-area-inset-bottom))
 .adm-cand-dl>div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .adm-cand-dl dt{font-size:11px;font-weight:800;color:var(--muted)}
 .adm-cand-dl dd{margin:0;font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
-.adm-rec-name{display:block;cursor:pointer}
+.adm-rec-name{display:block}
+/* 2026-12-18f 선생님 이름 = 인라인 프로필 상세 토글 (체크박스와 분리, 은은한 밑줄)
+   기존 목록의 .adm-name-btn(레슨·선생님 열기)과 섞이지 않도록 별도 클래스를 쓴다. */
+.adm-name-toggle{display:inline;font:inherit;font-weight:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line-2);text-underline-offset:2px}
+.adm-name-toggle>b{font-weight:800}
+.adm-name-toggle:hover{color:var(--violet-700);text-decoration-color:currentColor}
+.adm-name-toggle.is-open{color:var(--violet-700);text-decoration-color:currentColor}
+.adm-name-toggle:focus-visible{outline:2px solid var(--violet-400);outline-offset:2px;border-radius:3px}
 .adm-rec-more{margin-top:4px;font-size:11px;font-weight:800;color:var(--violet-700);background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+/* 2026-12-18f 추천 행 액션줄 — [알림톡 발송] + [상세 보기] (행 오른쪽, 모바일 390px 줄바꿈 허용) */
+.adm-rec-main{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-start;justify-content:space-between}
+.adm-rec-info{flex:1 1 220px;min-width:0}
+.adm-rec-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.adm-rec-acts .btn{font-size:11.5px;padding:6px 10px}
+.adm-rec-acts .adm-rec-more{margin-top:0}
 .adm-rec-more:hover{text-decoration:underline}
 .adm-cand-actions .btn.adm-drop{color:#a8443a}
 .adm-cand-actions .btn.adm-drop:hover{border-color:#d9b3ae;background:#fdf5f4}
