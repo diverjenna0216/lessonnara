@@ -3420,11 +3420,11 @@ window.LNAdmin = (function () {
     if (box) box.innerHTML = pbProgressHtml();
   }
 
-  /* 자동 중지 안내 — 중지 사유(잔액 부족 / 연속 3건 실패)와 원문 사유를 모달 본문에 직접 붙인다.
+  /* 자동 중지 안내 — 중지 사유(잔액 부족·일일 한도·인증·연속 3건 실패)와 원문 사유를 모달 본문에 직접 붙인다.
      툴팁·토스트가 아니라 화면에 남는 블록이라 모바일에서도 바로 읽힌다(2026-12-18 제이 님 요청). */
   function pbStopNoticeHtml() {
     if (!pbState.stopText) return '';
-    const kind = pbState.stopReason === 'balance' ? 'warn' : 'fail';
+    const kind = pbState.stopReason && pbState.stopReason !== 'streak' ? 'warn' : 'fail';
     return '<div class="adm-pb-alert ' + kind + '" id="adm-pb-alert" role="alert">' +
       '<div class="adm-pb-alert-h">' + (kind === 'warn' ? '⚠ ' : '⛔ ') + esc(pbState.stopTitle || '자동 중지') + '</div>' +
       '<p class="adm-pb-alert-t">' + esc(pbState.stopText) + '</p>' +
@@ -3485,7 +3485,7 @@ window.LNAdmin = (function () {
       '</div>' +
       '<p class="adm-pb-note">미리보기 단계에서는 <b>발송·토큰 생성이 되지 않습니다.</b> 이미 받은 분·현행화 완료자·중복 번호는 자동 제외되었고, ' +
         '확인 후 <b>[발송 시작]</b>을 눌렀을 때만 <b>' + PB_CHUNK + '명씩 ' + Math.ceil(rows.length / PB_CHUNK) + '회</b>로 나누어 순차 발송합니다.' +
-        ' <b>잔액이 부족하면 1건에서 바로 멈추고</b> 사유를 이 화면에 보여 드립니다.</p>' +
+        ' <b>잔액이 부족하거나 일일 발송량을 넘으면 1건에서 바로 멈추고</b> 사유를 이 화면에 보여 드립니다.</p>' +
       '<div class="adm-pb-h"><b>발송 대상 명단 (' + num(rows.length) + '명)</b><span>최근 접속일 최신순 · 같은 번호는 가장 최근 1명만</span></div>' +
       '<div class="adm-pb-scroll"><table class="adm-pb-table"><thead><tr>' +
         '<th>순번</th><th>회원번호</th><th>성함</th><th>상태</th><th>최근 접속일</th><th>연락처</th><th>토큰</th><th>결과</th>' +
@@ -3633,9 +3633,9 @@ window.LNAdmin = (function () {
       pbPaintRows();
       pbPaintProgress();
       if (r.data.stopped) {
-        /* 서버가 내려준 실제 사유를 그대로 보여 준다(잔액 부족이면 1건에서 바로 멈춘다). */
-        pbState.stopReason = r.data.stopReason === 'balance' ? 'balance' : 'streak';
-        pbState.stopTitle = r.data.stopTitle || (pbState.stopReason === 'balance' ? '솔라피 충전 잔액 부족' : '연속 3건 실패');
+        /* 서버가 내려준 실제 사유를 그대로 보여 준다(계정 공통 오류면 1건에서 바로 멈춘다). */
+        pbState.stopReason = r.data.stopReason || 'streak';
+        pbState.stopTitle = r.data.stopTitle || (pbState.stopReason !== 'streak' ? '자동 중지' : '연속 3건 실패');
         pbState.stopText = r.data.stopText || '연속 3건 실패로 자동 중지했습니다. 원인을 확인한 뒤 [명단 다시 불러오기]로 이어서 보내 주세요.';
         pbState.stopDetail = r.data.stopDetail || '';
         if (!pbState.stopDetail) {
