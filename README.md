@@ -2109,3 +2109,39 @@ lessonnara-renewal/
   2. 로컬 `work/ln-alimtalk/solapi.env` 의 키 두 줄은 2026-12-16 키 노출 대응 때 **주석 처리(폐기된 구 키)** 되어 있고, 셸 환경변수에도 없다.
   3. 따라서 `GET /quota/v1/me`·`/cash/v1/balance` 를 서명 호출할 수단이 없다(조회 스크립트 `work/ln-alimtalk/solapi-quota-20261218.py` 는 준비해 두었고, 키를 쓸 수 있게 되면 그대로 실행하면 된다 — 발송 POST 는 화이트리스트로 막아 두었다).
 - 제이 님이 바로 확인하는 방법: **솔라피 콘솔 › 발송 한도** 화면의 일일 한도 값, 또는 충전 후 `[명단 다시 불러오기]` → `[100명 발송 시작]` 을 눌렀을 때 v9 이 `QuotaExceeded` 면 **1건만 실패하고 바로 멈추며** 화면에 `솔라피 일일 발송량 초과` 안내가 뜬다(불필요한 3건 실패·기록이 생기지 않는다).
+
+## 57) 현행화 프로필 ‘마지막 저장’ 시각 · 저장 뒤에도 남는 완료 안내 (2026-12-18, v=20261218c)
+
+제이(@jei338) 님 비서 요청 2건 — ① 프로필 상단에 **마지막 저장 시각**을 보여 주고 ② 저장 후 **2.8초 토스트가 사라져도** 선생님이 저장이 됐는지 헷갈리지 않게 완료 안내를 화면에 남긴다. 프론트엔드만 바꿨고 DB·Edge Function은 건드리지 않았다.
+
+### 1. 변경 (`assets/js/match.js`, `assets/css/style.css`, `index.html` 캐시 버전)
+
+| 위치 | 변경 |
+|---|---|
+| `kstStamp(v)` | 서버 `timestamptz`(UTC)를 **한국 시간 `YYYY-MM-DD HH:MM`** 으로. `Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Seoul'})` parts 사용(24시 표기 → 00시 보정), 파싱 실패 시 원문 앞 16자 폴백 |
+| `profileBody(p)` › `내 프로필` 카드 헤드 | `p.profile_updated_at` 이 있을 때만 `<p class="pf-saved-at">마지막 저장: 2026-12-18 09:41</p>` 한 줄 (제목·전공·지역 줄 바로 아래) |
+| `pf.done` 상태 + `markSaved(res)` + `pfDoneHtml()` | 저장(`ln_profile_update` activate) 성공 시 `{ at: r.profile_updated_at || now, verified: r.verified === true }` 를 남기고, `renderProfile()` 재조회 렌더링 때 `#tk-root` 맨 위(개편 안내 아래)에 배너를 다시 그린다 — 토스트가 사라진 뒤에도 유지 |
+| 배너 문구 분기 | 미인증(`!p.verified`): **“업데이트가 완료되었습니다.” + “담당자 확인 후 인증 배지가 부여됩니다.”** / 인증 완료(`verified === true`): **“업데이트가 완료되었습니다.”** 만 |
+| 배너 하단 | `마지막 저장: YYYY-MM-DD HH:MM` (같은 KST 표기) |
+| 해제 | `휴식 전환`·`탈퇴 요청` 성공 시 `pf.done = null`(상태가 바뀌었으니 완료 안내를 남기지 않는다). 페이지를 다시 열면 초기화 |
+| CSS | `.pf-done`(세이지 민트 톤·✓ 아이콘·`role="status" aria-live="polite"`), `.pf-done p`, `.pf-done-at`, `.pf-saved-at`, 640px 이하 모바일 축소 |
+
+### 2. 검증 (실발송 0건 · 실DB 쓰기 0건)
+
+- **모의 `_test/profile-saved-20261218c.py` — 49/49 통과** (Playwright, Supabase RPC는 전부 모의 응답, 실제 저장·발송 없음)
+  - ① 저장 이력 있음: `마지막 저장: 2026-12-18 00:05` — 서버 값 `2026-12-17T15:05:00+00:00` 을 **KST로 변환**해 표기(UTC 표기 `2026-12-17 15:05` 가 아님)
+  - ② 미인증 선생님 저장 → 토스트 표시 → **3.2초 뒤 토스트 없음** 확인 후에도 `.pf-done` 노출: `업데이트가 완료되었습니다` + `담당자 확인 후 인증 배지가 부여됩니다` + `마지막 저장: 2026-12-18 09:41`, 재조회 뒤 `내 프로필` 카드의 저장 시각도 갱신
+  - ③ `verified: true` 선생님 → 배너에 `업데이트가 완료되었습니다` 만, `담당자 확인`·`인증 배지` 문구 없음
+  - ④ 저장 이력 없는 선생님 → `마지막 저장` 줄 미표시(저장 후에는 표시)
+  - ⑤ 저장 전에는 배너 없음, 페이지 재진입 시 배너 초기화
+  - PC 1440 · 모바일 390 모두 **가로 넘침 0px · 콘솔 오류 0건**. 스크린샷 `downloads/lessonnara-20261218c/` (`{pc,mobile}-01-before-save`·`-02-saved-banner`·`-02b-saved-banner-full`·`-03-verified-banner`·`-04-no-history`)
+- **라이브 읽기 전용** `_test/live-20261218c.py` 결과는 아래 4) 참조.
+- 이번 작업은 **프론트엔드 변경만** — Supabase 쓰기 0건, Edge Function·솔라피 호출 0건(모의·라이브 모두 차단/기록으로 확인).
+
+### 3. 배포
+
+- `index.html` 자산 쿼리 6곳 + `og:image` 외 `?v=20261218b` → **`?v=20261218c`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `d65f6ce` · `gh-pages` (동기화 커밋), `diverjenna0216/jenna-office` `lessonnara/` `main`·`gh-pages` 동기화.
+
+### 4. 라이브 확인
+
+- `https://lessonnara.com/`·`https://diverjenna0216.github.io/lessonnara/`·`https://diverjenna0216.github.io/jenna-office/lessonnara/` 세 주소에서 자산 7곳 `?v=20261218c`, `match.js`·`style.css` **로컬과 바이트 일치**, `match.js` 에 `pf-done`·`pf-saved-at`·`마지막 저장`·`담당자 확인 후 인증 배지가 부여됩니다` 포함, PC·모바일 가로 넘침 0·콘솔 오류 0.
