@@ -2200,3 +2200,64 @@ lessonnara-renewal/
 ### 5. 라이브 확인
 
 - **라이브(`_test/live-20261218d.py`) PC·모바일 모두 통과** — 세 주소 모두 자산 7곳 `?v=20261218d`(옛 `20261218c` 없음), `index.html`·`admin.js`·`style.css` **로컬과 SHA-256 바이트 일치**(`index.html` `79065d6edc79802e…`). `admin.js` 에 편집 모달 마커(`adm-at-back`·`adm-at-fields`·`adm-at-preview`·`openAlimtalkEdit`·`submitAlimtalkEdit`·`atRenderTemplate`·`templateContent`)와 편집 키 7개·`#{신청자명}`·`#{악기}`·`#{선생님연락처}`·고정 링크 키, 두 버튼 액션 유지 확인. `style.css` 에 `.adm-at-*`(기존 `.adm-modal`·`.pf-revamp` 유지). `#/profile-update?token=livecheck0000`(가짜 토큰)에서 개편 안내 1개 유지·가로 넘침 0, `#/admin` 로그인 화면 정상. 페이지 → Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건(RPC는 읽기 `ln_profile_get` 1회), 콘솔 오류 0(가짜 토큰의 예상 400 1건 제외).
+
+## 59) `#/admin` 3단계 ‘최종 확정’ — [매칭 확정 취소] (정산 전) · DB RPC `ln_admin_match_revert` (2026-12-18, v=20261218e)
+
+제이(@jei338) 님 비서 요청 — 매칭을 잘못 확정했을 때 되돌릴 방법이 없어, 3단계 ‘최종 확정’ 화면에 **[매칭 확정 취소]** 를 넣고 확정을 풀어 다시 선생님을 찾거나 재확정할 수 있게 했다. **정산 완료 건은 막고 [정산 완료 취소]를 먼저** 하도록 안내한다.
+
+### 1. 먼저 확인한 현행 (읽기 전용)
+
+| 항목 | 실제 |
+|---|---|
+| 매칭 확정 RPC | `ln_admin_select_teacher(p_lesson_no, p_teacher_no, p_candidate_id)` — `ln_match_confirm`/`ln_match_revert` 라는 이름의 RPC는 없음 |
+| 확정 시 바뀌는 값 | 후보 `selected=true`·`selected_at`·`deposit_status='입금확인'`·`deposit_confirmed_at`, 레슨 `bd_stage='방문상담 예정'`·`bd_etc`·`bd_selected_teacher` |
+| 정산 | `ln_admin_settle_done` → `fee_settled_at`·`bd_stage='완료'` / `ln_admin_settle_undo` → `첫수업/정산대기` |
+| 정산 완료 판정 | 후보 `fee_settled_at is not null` (화면은 `settled_at`) |
+| 단계 값(CHECK) | `신규문의`·`상담완료`·`선생님 응답대기`·`학부모 선택대기`·`예치금 대기`·`방문상담 예정`·`첫수업/정산대기`·`완료`·`취소` — **`선생님 추천중` 값은 없음** |
+| 일정 캘린더·매출 집계 | `ln_admin_schedule_list`·`ln_admin_sales_month` 모두 `c.selected` 인 후보만 읽음 |
+
+### 2. DB — `db/migrations/ln_match_revert_20261218.sql` (+ `_rollback.sql`)
+
+| 항목 | 내용 |
+|---|---|
+| 함수 | `public.ln_admin_match_revert(p_lesson_no int, p_candidate_id bigint default null, p_reason text default null) returns jsonb` — `security definer`, `ln_assert_admin()`, `authenticated`/`service_role` 실행 권한(anon 은 권한 없음) |
+| 되돌리는 값 | 후보 `selected=false`·`selected_at=null`·`deposit_status='none'`·`deposit_confirmed_at=null`, 레슨 `bd_stage='선생님 응답대기'`·`bd_etc=ln_stage_etc(…)`·`bd_selected_teacher=null` |
+| 남기는 값 | `response`·`responded_at`·`proceed`·`decline_reason`·`token`·`deposit_token`(응답 링크), 선생님이 입력한 일정(`report_at`·`consult_date`·`consult_time`·`first_lesson_date`), 정산 금액 — 지우지 않는다 |
+| 거부 | ① 정산 완료(`fee_settled_at` 있음) → `정산 완료된 건은 매칭 확정을 취소할 수 없습니다. [정산 완료 취소]를 먼저 눌러 주세요.` ② 확정 후보 없음 ③ 확정 상태가 아닌 후보 ④ 취소(`bd_stage='취소'`)된 레슨 ⑤ 비관리자(42501) |
+| 이력 | `ln_teacher_logs` 에 `매칭 확정 취소` + payload(이전 단계·일정 보유·사유) |
+| 응답 | `{ok, candidate_id, teacher_no, lesson_no, stage:'선생님 응답대기', previous_stage, deposit_status:'none', had_schedule, response_kept}` |
+
+### 3. 화면 (`assets/js/admin.js` · `assets/css/style.css` · `index.html`)
+
+| 위치 | 변경 |
+|---|---|
+| `matchStep3Html` 확정 완료 상태 | `msgEditHtml` 아래에 별도 상자 `revertHtml(sel)` — 안내·알림톡 버튼(검정 primary)과 구분되는 크림 톤 경고 상자 + ghost 버튼 |
+| 정산 전 | `[매칭 확정 취소]` → `window.confirm`(‘진행 단계가 선생님 추천중(응답대기)으로 돌아갑니다 / 양쪽 연락처 공개가 닫힙니다 / 후보·응답 기록은 남습니다’) |
+| 정산 완료 | 버튼 이름 `매칭 확정 취소 (정산 완료 취소 먼저)` + `data-settled="1"`, 아래 안내 `[정산 완료 취소]를 먼저 누른 뒤 …` — 누르면 확인창 없이 토스트 안내만, RPC 호출 0건 |
+| 실행 | `revertMatch()` → `ln_admin_match_revert` 호출 → `loadMatch` 재조회, 목록 행 `bd_stage`·상태 셀렉트 동기화, 일정 캘린더 캐시 비움, 토스트 `매칭 확정을 취소했습니다. 진행 단계가 ‘선생님 추천중(응답대기)’으로 돌아갔습니다 …` |
+| 오류 문구 | `rpcErrMsg()` — `HTTP 400 {"message":…}` 에서 사람이 읽는 문장만 토스트(HTTP 코드 노출 없음) |
+| CSS | `.adm-revert`·`.adm-revert-head`·`.adm-revert-acts`·`.adm-revert-btn`·`.adm-revert-hint`, 640px 이하 버튼 전체 폭 |
+| `index.html` | 자산 쿼리 7곳 `?v=20261218d` → **`?v=20261218e`** |
+
+### 4. 검증 (실발송 0건 · 우리 쪽 실DB 쓰기 0건)
+
+- **DB 트랜잭션 드라이런 T0~T13 통과** (`work/ln-db-20261218e/sql_dry.sql`, 임시 Edge Function `ln-db-20261218e` 로 실행 후 삭제): 확정 → 취소 → 원복(selected/selected_at/deposit_status/deposit_confirmed_at·레슨 단계·bd_selected_teacher), 응답 이력·토큰 보존, 선생님 일정 보존, 취소 전후 일정 캘린더·매출 집계 노출(1건 → 0건), 학부모 링크 `teacher_contact` 닫힘, **다른 선생님 재확정**(방문상담 예정 복귀), 정산 완료 거부(상태 불변 확인), 미확정 후보·확정 후보 없음·취소된 레슨·비관리자(42501) 거부 — 마지막 `rollback`, 잔류 행 0건 재조회 확인.
+- **UI 모의 `_test/match-revert-20261218e.py` — PC 1440 · 모바일 390 각 35/35 통과**: 상자 노출·문구·구분 배치, 확인창 [취소] 시 RPC 0건, [확인] 시 RPC 1건(`p_lesson_no`·`p_candidate_id`) → 상자 사라짐·배지 ‘응답대기’·토스트, 정산 완료 건은 확인창 없이 안내만(RPC 0건), 서버 거부 문장 정리, 가로 넘침 0px·콘솔 오류 0(예상 400 1건 제외)·외부 요청 0·테이블 쓰기 0.
+  - 스크린샷 `downloads/lessonnara-20261218e/` — `step3-confirmed-{pc,mobile}.png`(+`-element`), `step3-after-revert-*`, `step3-settled-*`, `step3-settled-toast-*`, `step3-server-error-*`, `report-{pc,mobile}.json`
+- **회귀**: 기존 확정·정산·알림톡 편집 모달 마커 유지(라이브 검사에 포함).
+
+### 5. 배포
+
+- DB `ln_admin_match_revert` 생성 완료(데이터 변경 0건). 임시 SQL 실행 함수 `ln-db-20261218e` 는 작업 후 **삭제**(남은 함수: `send-alimtalk`, `notify-new-entry`).
+- `index.html` 자산 쿼리 7곳 `?v=20261218d` → **`?v=20261218e`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `ea94fc8` · `gh-pages` `acd6c1b`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `cf8ad68` · `gh-pages` `2e39da1`.
+
+### 6. 라이브 확인
+
+- **라이브(`_test/live-20261218e.py`) PC·모바일 모두 통과** — 세 주소 모두 자산 7곳 `?v=20261218e`(옛 `20261218d` 없음), `index.html`·`admin.js`·`style.css` **로컬과 SHA-256 바이트 일치**(`index.html` `65f9d16728df1ed2…`). `admin.js` 에 `adm-revert`·`revertHtml`·`ln_admin_match_revert`·`match-revert`·`rpcErrMsg`·`선생님 추천중(응답대기)` 마커, 기존 `ln_admin_select_teacher`·`ln_admin_settle_done`·`ln_admin_settle_undo`·알림톡 편집 모달 유지, `style.css` 에 `.adm-revert*`(기존 `.adm-modal`·`.adm-at-*` 유지).
+- 라이브 DB 확인(읽기 전용) — anon 키로 `POST /rest/v1/rpc/ln_admin_match_revert` → **401 `permission denied for function ln_admin_match_revert`**(함수 없음 `PGRST202` 아님 = 배포됨, 비관리자 차단). `#/admin` 로그인 화면 정상, `#/profile-update` 개편 안내 유지, 페이지 → Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건, 콘솔 오류 0(가짜 토큰의 예상 400 1건 제외).
+
+### 7. 남은 확인
+
+- `선생님 추천중` 은 DB 단계 값에 없어 **`선생님 응답대기`(화면 표기 ‘응답대기’)로 되돌린다.** 화면 문구·토스트에는 ‘선생님 추천중(응답대기)’으로 함께 적었다. 새 단계 값을 정식으로 추가하려면 CHECK 제약·7단계 목록·필터·공개 화면 문구를 함께 손봐야 하므로 제이 님 결정이 필요하다.
+- 제이 님이 실제 레슨 1건에서 [매칭 확정 취소]를 눌러 보는 실사용 확인이 남아 있다(우리 쪽은 모의 세션 검증).
+- 확정 후 보낸 안내 문구·알림톡은 취소해도 되돌릴 수 없다(확인창에 명시).
