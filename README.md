@@ -1635,7 +1635,7 @@ lessonnara-renewal/
 - 백업: `db/backup-20261215/m_profile_review_before_20261215.csv`(적용 전 `m_profile_updated_at` 보유 48행의 회원번호·상태·시각, 개인 식별정보 없음 · 로컬 보관).
 
 ### 2) DB — `db/migrations/ln_match_search_20261215.sql` (적용 완료 / 되돌리기 `…_rollback.sql`)
-- `ln_admin_search_teachers(p_q, p_lesson_no)`: 이름(ilike)·연락처(숫자만 추출 like — 하이픈 무관, 뒤 4자리도 매칭) 검색. 비활성·휴식·미확인 포함, 탈퇴·탈퇴요청 제외, 최대 20명, 이미 그 레슨의 후보면 `candidate_id` 를 함께 돌려준다. 관리자 전용(security definer + `ln_assert_admin`).
+- `ln_admin_search_teachers(p_q, p_lesson_no)`: 이름(ilike)·연락처(숫자만 추출 like — 하이픈 무관, 뒤 4자리도 매칭) 검색. 비활성·휴식·미확인 포함, 탈퇴·탈퇴요청 제외, 최대 20명, 이미 그 레슨의 후보면 `candidate_id` 를 함께 돌려준다. 관리자 전용(security definer + `ln_assert_admin`). **2026-12-18g 확장** — `(p_q, p_lesson_no, p_area, p_subject)` 로 지역·과목 검색 추가, 최대 50명(§61 참고).
 - `ln_admin_add_candidate(p_lesson_no, p_teacher_no)`: `ln_match_candidates` 에 한 줄 추가(기본 토큰 자동 발급) — 기존 추천 후보와 완전히 같은 흐름([카톡 문구+링크]·[상세 보기]·[학부모 전달용 요약]·[매칭 확정]·일정·정산). 이미 후보면 새 줄을 만들지 않고 `already=true`. 진행 단계가 ‘신규문의’·‘상담완료’일 때만 ‘선생님 응답대기’로 올린다(`ln_admin_prepare_links` 와 동일). `ln_teacher_logs` 에 ‘관리자 직접 후보 추가’ 기록.
 - **데이터 변경 없음** — 함수 생성만(적용 직후 `ln_match_candidates` 행 수 변화 없음, 테스트 INSERT 0건).
 
@@ -2316,3 +2316,76 @@ lessonnara-renewal/
 - **실제 알림톡 발송은 모달에서 제이가 [발송]을 눌러야 한다** — 우리 쪽 검증은 dryRun 까지만(변수 편집 모달이 열리는 것까지) 확인했다.
 - 원스텝은 후보 등록을 함께 하므로, 잘못 누르면 후보가 1명 늘고 응답 링크가 발급된다(되돌리려면 후보 목록 [후보 제외]). 제이 님이 실사용에서 이 흐름을 한 번 확인해 주시면 좋다.
 - 후보 데이터에 ‘알림톡 보냄’ 플래그가 없어, 추천·후보 두 목록 모두 버튼 글자는 `알림톡 발송` 그대로다(재발송 여부는 모달이 판단). 필요하면 `ln_notify_log` 를 붙여 `알림톡 재발송` 표기를 따로 넣을 수 있다.
+
+## 61) `#/admin` 매칭 1단계 — 선생님 직접 검색 **지역·과목 확장** + 검색 행 **[알림톡 발송] 원스텝** (2026-12-18, v=20261218g)
+
+제이(@jei338) 님 비서 요청 — ① `선생님 직접 검색 추가` 를 이름·연락처뿐 아니라 **지역**·**과목**으로도 찾게 확장(AND 조합, 하나만 넣어도 검색), ② 검색 결과 각 행에 **[알림톡 발송]** 원스텝 버튼(추천 행 `alimtalkFromRecommend` 와 같은 흐름 — 필요하면 후보 등록·응답 링크 생성까지 한 번에). DB RPC 확장 + 화면 + 배포. **실발송 0건 · 실DB 쓰기 0건**(검증은 트랜잭션 롤백·모의 서버).
+
+### 1. 먼저 확인한 현행 (읽기 전용)
+
+| 항목 | 실제 |
+|---|---|
+| 지역 컬럼 | `m_introduction` = 레슨 가능 지역 글(`인천 연수구, 남동구`·`인천전지역가능`·`서울 서초구, 강남구…`), `m_sido_1~3`(값 끝 공백 `'서울  '`) · `m_sigungu_1~3`(2·3번째 지역이 실제로 채워진 행 1,900여 건) |
+| 과목 컬럼 | 정수 코드 — `m_subject_1/m_subject_kind_1`(대과목 1~5·세부 악기 1~24), `m_subject_2/m_subject_kind_2`, `m_instrument_name`(대부분 NULL), `m_extra_instruments text[]`(오카리나·칼림바·리코더·단소·우쿨렐레, 16행) |
+| 공식 과목 목록 | `api.js` `SUBJECT` 5(피아노·클래식악기·국악·실용음악·음악이론) + `KIND` 63종(대과목별 6·24·14·15·4). `피아노`(1:3)·`국악`(3:3)은 대과목 이름과 겹침 → 드롭다운에서 한 번만 |
+| 대상 상태 분포 | 비활성 1,419 · 미확인 741 · 활성 64 · 탈퇴요청 4 · 휴식 1(과목 없는 계정). **미확인 741명 전부 `m_lesson_yn=1`** — 비활성(1,419)만 `m_lesson_yn=0` |
+| `ln_admin_prepare_links` | `p_allow_inactive=true` 면 `m_lesson_yn<>1 AND m_status='비활성'` 허용 — 직접 검색에 나오는 비활성 선생님은 이 조건으로 통과. `휴식`(과목 보유 0명)은 허용 범위 밖 |
+| 기존 검색 RPC | `ln_admin_search_teachers(p_q text, p_lesson_no int)` — 이름·연락처만, 최대 20명, 정렬 `name_rank → 활성 우선 → 방문기록 순 → 이름` |
+
+### 2. DB — `db/migrations/ln_match_search_20261218.sql` (+ `_rollback.sql`)
+
+| 항목 | 내용 |
+|---|---|
+| 시그니처 | 기존 2인자 함수를 **drop 후** `ln_admin_search_teachers(p_q text default '', p_lesson_no int default null, p_area text default '', p_subject text default '')` 생성 — 기본값으로 기존 2인자 호출 그대로 호환, 같은 이름 2인자 함수가 남아 PostgREST 호출이 모호해지는 것 방지 |
+| 조건(모두 AND, 셋 다 비면 거부) | `p_q` 기존과 동일(이름 2글자 이상 부분일치 · 연락처 숫자 2자리 이상) / `p_area` 2글자 이상 — `m_sido_1~3·m_sigungu_1~3·m_introduction` 을 이은 문자열에 입력 낱말(공백·쉼표·· 구분)을 **모두** 포함. `서울특별시·경기도·수원시` 처럼 시·도 접미사가 붙으면 접미사를 뗀 형태로도 비교 / `p_subject` — 5개 대과목 + 63개 세부 악기 라벨을 코드에서 풀어(`m_subject_1/kind_1`·`subject_2/kind_2`·`m_instrument_name`·`m_extra_instruments`) 만든 문자열과 부분일치. 코드 형식도 허용(`'3'` 대과목, `'2:7'`=바이올린 정확일치) |
+| 대상 상태 | 비활성·휴식·미확인 포함, 탈퇴·탈퇴요청 제외(기존과 동일) |
+| 반환 | 최대 **50명**(기존 20명). 기존 정렬 유지. 이미 그 레슨의 후보면 `candidate_id`. 행에 `extra_instruments` 추가(과목 2·추가 악기로 찾힌 이유 표시용) |
+| 권한 | `ln_assert_admin()` · security definer · search_path 고정 · anon/authenticated revoke 후 authenticated·service_role 만 EXECUTE |
+| 되돌리기 | `ln_match_search_20261218_rollback.sql` — 4인자 drop 후 20261215 원래 2인자 함수 복원 |
+
+- **트랜잭션 드라이런 T0~T14 전부 통과** (`work/ln-db-20261218g/sql_dry.sql`, 임시 Edge Function `ln-db-20261218g` 실행 후 삭제 · 마지막 `rollback`):
+  - T0 4인자 함수 1개·anon 권한 없음 / T1 이름만(위치 2인자 호출) "손지현" 1건 / **T2 지역만 "인천" 50건(전체 271건 중 상한 50)** · 비활성 포함·탈퇴 0 / **T3 과목만 "바이올린" 50건(전체 345건)** / **T4 지역+과목 "인천+바이올린" 42건(전체 42건)** — AND·상한 확인 / T5 "인천 연수구" 두 낱말 50건(전체 85건) / T6 빈 값 거부 / T7 짧은 이름 거부 / T8 짧은 지역 거부 / T9 코드 2:7·1 기대값 일치 / T10 "서울특별시" = "서울" 50건(전체 1,438건) / T11 이름+지역·반환 필드 23종 / T12 가짜 후보 1행(트랜잭션 안)으로 `candidate_id` 연결 확인 / T13 비관리자 42501 / T14 상한 50.
+  - rollback 뒤 잔류 행 **0건**(`created_by='verify-20261218g'` 0, `ln_match_candidates` 15행 그대로, `t_member` 2,229명 그대로).
+- **운영 DB 적용 완료(함수 교체만, 데이터 변경 0건)** — `p_q text, p_lesson_no integer, p_area text, p_subject text` 1개, `anon_exec=false`, `authenticated=true`, `limit 50` 포함 확인. anon REST 호출 → **401 `42501 permission denied for function ln_admin_search_teachers`**. 임시 함수 `ln-db-20261218g` 삭제(남은 함수: `send-alimtalk`, `notify-new-entry`).
+
+### 3. 화면 (`assets/js/admin.js` · `assets/css/style.css` · `index.html`)
+
+| 위치 | 변경 |
+|---|---|
+| `tsSubjectOptionsHtml` | 과목 드롭다운 — `<optgroup label="대과목">` 5 + `<optgroup label="세부 악기">` 61(중복 `피아노`·`국악` 제외) + 첫 옵션 `과목 전체` = 67개 |
+| `teacherSearchBoxHtml` | 이름·연락처(`#adm-ts-q`) 옆에 **지역 입력(`#adm-ts-area`, placeholder "지역 예: 인천 연수구")** + **과목 선택(`#adm-ts-subject`)** 추가. 안내 문구 "이름·연락처, 지역, 과목 중 하나 이상으로 찾습니다" |
+| `runTeacherSearch` | 셋 다 비면 토스트로 차단 · 이름 2글자/연락처 2자리 미만 차단 · 지역 2글자 미만 차단(DB와 같은 문구) → RPC `{p_q, p_lesson_no, p_area, p_subject}`. **빈 입력이 저장된 이전 값으로 되돌아가던 버그 수정**(`el.value || ts.q` → 요소가 있으면 `el.value`) |
+| `matchState.ts` | `{ open, q, area, subject, rows, loading, error }` — 레슨이 바뀔 때만 초기화, `loadMatch` 뒤에도 검색어·지역·과목·결과 유지 |
+| `teacherSearchResultHtml` | 행 둘째 줄에 대과목/세부 악기 + `subject_2` + `추가 악기` + `instrument` 표시(과목·추가 악기로 찾힌 이유가 보인다). 액션: (비후보) `[후보 추가]` · (후보) `이미 후보` + **`[알림톡 발송]`(`match-ts-alimtalk`) 신규** + `[상세 보기]`. 결과 50명이면 "앞 50명만 보여 줍니다" 안내(`.adm-ts-more`) |
+| `alimtalkFromSearch` | 원스텝 — ① `candidate_id` 있으면 바로 `sendAlimtalk(id, btn)`(모달) ② 없으면 `ln_admin_prepare_links({p_lesson_no, p_teacher_nos:[tno], p_allow_inactive: true})` → `loadMatch`(검색 상자는 `matchState.ts` 로 유지) → 그 행 `candidate_id` 갱신·`#adm-ts-out` 재렌더(‘이미 후보’) → `sendAlimtalk(cd.id, btn)`. 실패는 `rpcErrMsg` → 토스트, 버튼 `disabled`+`후보 등록 중…` 복원 |
+| 이벤트 | `match-ts-alimtalk` 클릭 → `alimtalkFromSearch` · `Enter` 는 `adm-ts-q` 와 `adm-ts-area` 모두 검색 |
+| CSS | `.adm-ts-form .adm-ts-q`(flex 1.2) · `.adm-ts-area` · `.adm-ts-subject`(flex 0 1 168px) · `.adm-ts-more`; `max-width:640px` 에서 이름 100% · 지역/과목 절반씩 |
+| `index.html` | 자산 쿼리 7곳 `?v=20261218f` → **`?v=20261218g`** |
+
+### 4. 검증 (실발송 0건 · 실DB 쓰기 0건)
+
+- **UI 모의 `_test/search-area-subject-20261218g.py` — PC 1440 · 모바일 390 각 63/63 통과** (Supabase REST·RPC·`/functions/v1/send-alimtalk` 가로채 모의 응답)
+  - 폼: 입력 3종·과목 옵션 67개(대과목 5·세부 61·중복 제거)·optgroup 2개 / 빈 값·한 글자 이름·한 글자 지역 → 토스트+**RPC 0건**
+  - 검색: 지역만 "인천" → 4명(인자 `p_area='인천'·p_q=''·p_subject=''`) / 과목만 "바이올린" → 이도윤·박서연(**비활성 배지**·`추가 리코더` 표시) / 조합 "인천+바이올린" → 이도윤 1명(AND)
+  - 회귀: 결과 행 이름 클릭 상세 토글(이름 유지·`[상세 보기]↔[상세 접기]`) · `[후보 추가]`(`ln_admin_add_candidate`) · 추천 목록 `[알림톡 발송]` 3개 유지
+  - 원스텝: 기등록(김하늘) → **prepare_links 0건**·바로 모달 / 미등록(이도윤) → prepare_links 1건(`p_lesson_no=5101`·`p_teacher_nos=[3002]`·**`p_allow_inactive=true`**) → `match_state` 재조회 → 모달 · 검색 결과 4행·지역 입력 유지 · 그 행 ‘이미 후보’ / **비활성 미등록(박서연)** → 같은 흐름으로 모달 열림 / 서버 400 거부 → 토스트에 서버 메시지·모달 0·버튼 복원 / **dryRun 만 호출, 실제 발송 0건**, 솔라피 직접 호출 0건
+  - 공통: 문서·검색 상자·검색 폼·검색 행 가로 넘침 0px, 콘솔 오류 0(예상 400 1건 제외), 외부 요청 0, Supabase 테이블 쓰기 0, 쓰기 RPC = prepare_links·add_candidate 뿐
+  - 스크린샷 `downloads/lessonnara-20261218g/` — `search-form-{pc,mobile}.png`(+`-element`), `search-area-result-*`, `search-subject-result-*`, `search-combo-result-*`, `search-onestep-modal-{cand,new,inactive}-*`(+`-element`), `search-onestep-error-*`, `match-step1-final-*`, `report-search-20261218g-{pc,mobile}.json`
+- **회귀**: `_test/name-toggle-20261218f.py` PC·모바일 각 82/82 통과(스크린샷·리포트 재생성), `_test/match-revert-20261218e.py` PC 35/35 통과.
+
+### 5. 배포
+
+- DB: `ln_admin_search_teachers(text,int,text,text)` 교체(데이터 변경 0건). 임시 SQL 실행 함수 `ln-db-20261218g` 는 작업 후 **삭제**.
+- `index.html` 자산 쿼리 7곳 `?v=20261218f` → **`?v=20261218g`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `b32b328` · `gh-pages` `0741410`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `cdcbde4` · `gh-pages` `63aa9b7`.
+
+### 6. 라이브 확인
+
+- **라이브(`_test/live-20261218g.py`) PC·모바일 모두 통과** — 세 주소 모두 자산 7곳 `?v=20261218g`(옛 `20261218f` 없음), `index.html`·`admin.js`·`style.css` **로컬과 SHA-256 바이트 일치**(`index.html` `c40ccac1f199da32…`, 세 주소 동일). `admin.js` 에 `adm-ts-area`·`adm-ts-subject`·`tsSubjectOptionsHtml`·`p_area`·`p_subject`·`지역은 두 글자`·`match-ts-alimtalk`·`alimtalkFromSearch`·`p_allow_inactive: true`·`adm-ts-more` 마커, 기존 이름 클릭 토글·추천 원스텝·후보 `[알림톡 발송]`·`ln_admin_select_teacher`·`ln_admin_settle_done`·`ln_admin_match_revert` 유지, `style.css` 에 `.adm-ts-area`·`.adm-ts-subject`·`.adm-ts-more` 와 기존 `.adm-name-toggle`·`.adm-rec-acts`·`.adm-modal-back`·`.adm-at-modal`·`.adm-revert` 유지.
+- 라이브 DB(읽기 전용) — anon 키로 `POST /rest/v1/rpc/ln_admin_search_teachers {"p_area":"인천"}` → **401 `42501 permission denied for function ln_admin_search_teachers`**(함수 없음 `PGRST202` 아님 = 4인자 함수 배포됨, 비관리자 차단). `#/admin` 로그인 화면 정상, `#/profile-update` 개편 안내 유지, 페이지 → Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건, 콘솔 오류 0(가짜 토큰의 예상 400 1건 제외). 스크린샷 `live-*-home-{pc,mobile}.png`, `live-admin-login-*`, `live-report-{pc,mobile}.json`.
+
+### 7. 남은 확인
+
+- **실제 알림톡 발송은 모달에서 제이가 [발송]을 눌러야 한다** — 우리 쪽 확인은 dryRun(모달 열림)까지. 원스텝은 미등록 선생님이면 후보 등록·응답 링크 생성까지 함께 하므로, 잘못 누르면 후보가 1명 늘고 링크가 발급된다(되돌리려면 후보 목록 [후보 제외]).
+- 지역 검색은 부분일치라 넓게 잡힌다(예: "인천" 271명 → 상한 50명, 목록의 ‘앞 50명만’ 안내로 좁히도록 유도). 시·도 접미사(특별시·광역시·도·시)만 떼어 비교하고 구·군 접미사는 떼지 않는다("강남"은 "강남구"에 부분일치로 걸린다).
+- `휴식` 상태이면서 과목이 있는 선생님은 현재 0명이지만, 생기면 `ln_admin_prepare_links` 허용 범위(`비활성`만) 밖이라 원스텝에서 서버 거부 메시지가 뜬다. 필요하면 그때 `ln_admin_prepare_links` 조건을 넓혀야 한다.
+- 제이 님이 실제 레슨 1건에서 지역·과목으로 검색 → `[알림톡 발송]` 모달 열림까지 한 번 써 보시면 좋다.
