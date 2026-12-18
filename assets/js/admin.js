@@ -3165,10 +3165,11 @@ window.LNAdmin = (function () {
   /* ---------- 카카오 알림톡 발송 (2026-12-15 · 솔라피 연동) --------------
      실제 발송은 서버(Supabase Edge Function send-alimtalk)가 합니다.
      - 이 파일에는 API Key/Secret 이 없습니다(모두 Supabase Secret 에 있다).
-     - 누르면 ①서버 미리보기(dryRun) → ②확인창(선생님 이름·연락처 끝자리·레슨번호·보낼 내용)
-       → ③발송 순서로 진행합니다.
-     - 템플릿이 아직 검수 중(INSPECTING)이면 서버가 발송을 거부하므로, 미리보기에서
-       그 사실을 먼저 알려 주고 실제 발송 호출은 하지 않습니다. */
+     - 2026-12-18(v=20261218d) 제이(@jei338) 님 요청: window.confirm 대신 전용 편집 모달을 띄웁니다.
+       ① dryRun 으로 기본 변수·템플릿 원문(templateContent)을 받아 ② 모달에서 변수 값을 고치면
+       하단 최종 발송 본문이 실시간으로 바뀌고 ③ [발송] 때 수정된 variables 를 그대로 보냅니다.
+     - 템플릿이 아직 검수 중(INSPECTING)이면 서버가 발송을 거부하므로, 모달에서
+       그 사실을 먼저 알려 주고 발송 버튼을 막습니다. */
   const ALIMTALK_FN = API.BASE + '/functions/v1/send-alimtalk';
   function phoneTail(phone) {
     const d = String(phone == null ? '' : phone).replace(/[^0-9]/g, '');
@@ -3197,6 +3198,331 @@ window.LNAdmin = (function () {
     if (p && p.status === 404) return '알림톡 서버(함수)가 아직 배포되지 않았습니다. 관리자에게 알려 주세요.';
     return '알림톡 서버 응답을 읽지 못했습니다. (HTTP ' + ((p && p.status) || 0) + ')';
   }
+
+  /* ---------- 수동 알림톡 발송 전 변수 편집 모달 (2026-12-18 제이(@jei338) 님 요청) ----------
+     대상: ① 선생님용 ‘레슨매칭 배정 안내’(match, 매칭 1단계 [알림톡 발송])
+          ② 신청자용 ‘선생님 배정 안내’(parent_assigned, 3단계 [배정 안내 알림톡])
+     - 고정 문구는 그대로 두고 변수 값만 편집 · 입력할 때마다 최종 발송 본문 미리보기 실시간 갱신.
+     - 시스템 링크(match 의 #{상세링크}·#{응답링크})는 읽기 전용 고정 — 서버도 덮어쓰기를 무시한다.
+     - [발송]은 수정된 variables 를 그대로 send-alimtalk 에 넘긴다. 빈 항목은 발송 불가 · 발송 중 중복 클릭/닫기 차단. */
+  const AT_VARS = {
+    match: [
+      { key: '#{선생님이름}', label: '선생님 이름', hint: '받는 선생님 성함' },
+      { key: '#{레슨번호}', label: '레슨번호', hint: '예: #3199' },
+      { key: '#{과목}', label: '과목', hint: '예: 피아노 (초등학교 저학년 · 기초)' },
+      { key: '#{지역}', label: '지역', hint: '예: 인천 연수구' },
+      { key: '#{희망일정}', label: '희망 요일·시간', hint: '예: 수 오후 4시 ~ 오후 6시' },
+      { key: '#{레슨비}', label: '레슨시간·예상 레슨비', hint: '예: 주 1회 50분 14만원~ (월 4회 기준)' },
+      { key: '#{시작예정}', label: '시작 예정', hint: '예: 12월 22일 첫 수업 / 상담 후 결정' },
+    ],
+    parent_assigned: [
+      { key: '#{신청자명}', label: '신청자명', hint: '학부모님 성함' },
+      { key: '#{악기}', label: '악기', hint: '예: 피아노' },
+      { key: '#{선생님이름}', label: '선생님 이름', hint: '배정 선생님 성함' },
+      { key: '#{선생님연락처}', label: '선생님 연락처', hint: '예: 010-1234-5678' },
+    ],
+  };
+  const AT_LOCKED = {
+    match: [
+      { key: '#{상세링크}', label: '상세링크' },
+      { key: '#{응답링크}', label: '응답링크' },
+    ],
+    parent_assigned: [],
+    profile_update: [],
+  };
+  const atState = {
+    open: false, loading: false, sending: false, templateKey: '', params: null, meta: null,
+    data: null, defaults: {}, values: {}, error: '', keybound: false,
+  };
+
+  /* 템플릿 본문의 #{변수} 를 값으로 치환 — 함수 replacer 로 $ 패턴 해석을 피한다 */
+  function atRenderTemplate(text, vars) {
+    return String(text || '').replace(/#\{([^}]+)\}/g, function (_m, name) {
+      var k = '#{' + name + '}';
+      return Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k] == null ? '' : vars[k]) : '';
+    });
+  }
+  /* 실시간 미리보기용 템플릿 원문 — 새 서버는 templateContent 를 준다.
+     혹시 없으면(구버전) 기본 변수 값으로 치환된 preview 에서 자리표시자를 되살린다. */
+  function atTemplateOf(d) {
+    if (d && typeof d.templateContent === 'string' && d.templateContent) return d.templateContent;
+    var preview = String((d && d.preview) || '');
+    var vars = (d && d.variables) || {};
+    Object.keys(vars).forEach(function (k) {
+      var v = String(vars[k] == null ? '' : vars[k]);
+      if (v) preview = preview.split(v).join(k);
+    });
+    return preview;
+  }
+  function atFieldList(key) { return AT_VARS[key] || []; }
+  function atEffectiveVars() {
+    var out = {};
+    var d = (atState.data && atState.data.variables) || {};
+    Object.keys(d).forEach(function (k) { out[k] = String(d[k] == null ? '' : d[k]); });
+    atFieldList(atState.templateKey).forEach(function (f) {
+      out[f.key] = String(atState.values[f.key] == null ? '' : atState.values[f.key]).trim();
+    });
+    return out;
+  }
+  function atEmptyFields() {
+    return atFieldList(atState.templateKey).filter(function (f) {
+      return !String(atState.values[f.key] == null ? '' : atState.values[f.key]).trim();
+    });
+  }
+  function atChangedCount() {
+    var n = 0;
+    atFieldList(atState.templateKey).forEach(function (f) {
+      var cur = String(atState.values[f.key] == null ? '' : atState.values[f.key]).trim();
+      var def = String(atState.defaults[f.key] == null ? '' : atState.defaults[f.key]);
+      if (cur !== def) n++;
+    });
+    return n;
+  }
+  function atFieldHtml(f, i) {
+    var v = atState.values[f.key] == null ? '' : String(atState.values[f.key]);
+    return '<label class="adm-at-field">' +
+      '<span class="adm-at-label">' + esc(f.label) + ' <span class="adm-at-key">' + esc(f.key) + '</span></span>' +
+      '<input class="input adm-at-input' + (String(v).trim() ? '' : ' is-empty') + '" type="text" id="adm-at-f' + i + '" data-at-key="' + esc(f.key) + '" value="' + esc(v) + '" maxlength="200" autocomplete="off" placeholder="' + esc(f.hint || '') + '" />' +
+      '</label>';
+  }
+  function atFootHtml() {
+    var d = atState.data;
+    if (atState.loading) {
+      return '<div class="adm-pb-prog" id="adm-at-status">불러오는 중…</div>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="at-close">닫기</button>';
+    }
+    if (!d) {
+      return '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="at-close">닫기</button>';
+    }
+    if (atState.sending) {
+      return '<div class="adm-pb-prog" id="adm-at-status">발송 중…</div>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="at-send" disabled>발송 중…</button>';
+    }
+    return '<div class="adm-pb-prog" id="adm-at-status"></div>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="at-close">취소</button>' +
+      '<button class="btn btn-primary btn-sm" type="button" data-admin-action="at-send">발송</button>';
+  }
+  /* 실시간 미리보기 + 발송 버튼 상태(빈 항목·검수 중) 갱신 */
+  function atPaintLive() {
+    var d = atState.data;
+    if (!d) return;
+    var pre = document.getElementById('adm-at-preview');
+    if (pre) pre.textContent = atRenderTemplate(atTemplateOf(d), atEffectiveVars());
+    if (atState.sending) return;
+    var status = document.getElementById('adm-at-status');
+    var empties = atEmptyFields();
+    if (status) {
+      if (d.willBlock) {
+        status.textContent = '템플릿이 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 지금은 발송할 수 없습니다.';
+      } else if (empties.length) {
+        status.textContent = '빈 항목을 채워 주세요: ' + empties.map(function (f) { return f.label; }).join(', ');
+      } else {
+        var ch = atChangedCount();
+        status.textContent = ch ? '변경된 변수 ' + ch + '개 — 수정한 값으로 발송됩니다.' : '기본값 그대로 발송됩니다.';
+      }
+    }
+    var btn = document.querySelector('[data-admin-action="at-send"]');
+    if (btn) btn.disabled = !!d.willBlock || empties.length > 0;
+  }
+  function atPaintFoot() {
+    var foot = document.getElementById('adm-at-foot');
+    if (!foot) return;
+    foot.innerHTML = atFootHtml();
+    atPaintLive();
+  }
+  function atPaintBody() {
+    var body = document.getElementById('adm-at-body');
+    var foot = document.getElementById('adm-at-foot');
+    if (!body || !foot) return;
+    if (atState.loading) {
+      body.innerHTML = '<div class="list-loading">알림톡 내용을 불러오는 중…</div>';
+      foot.innerHTML = atFootHtml();
+      return;
+    }
+    var d = atState.data;
+    if (!d) {
+      body.innerHTML = '<div class="adm-empty">' + esc(atState.error || '알림톡 내용을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.') + '</div>';
+      foot.innerHTML = atFootHtml();
+      return;
+    }
+    var key = atState.templateKey;
+    var meta = atState.meta || {};
+    var fields = atFieldList(key);
+    var vars = d.variables || {};
+    var lessonTag = '<span class="adm-pb-chip">레슨 <b>#' + esc(meta.lessonNo || d.lessonNo || '-') + '</b></span>';
+    var whoChip = key === 'parent_assigned'
+      ? '<span class="adm-pb-chip">받는 분 <b>' + esc((d.applicant || '신청자') + '님 (학부모)') + '</b> · ' + esc(d.toMasked || '연락처 확인 필요') + '</span>' +
+        '<span class="adm-pb-chip">배정 선생님 <b>' + esc((d.teacher || meta.teacher || '선생님') + ' 선생님') + '</b></span>' + lessonTag
+      : '<span class="adm-pb-chip">받는 분 <b>' + esc((d.teacher || meta.teacher || '선생님') + ' 선생님') + '</b> · ' + esc(d.toMasked || '연락처 확인 필요') + '</span>' + lessonTag;
+    /* 고정 시스템 링크 — 서버가 알려 준 lockedVariables(없으면 프론트 기본 목록) */
+    var lockedKeys = (Array.isArray(d.lockedVariables) && d.lockedVariables.length ? d.lockedVariables : (AT_LOCKED[key] || []).map(function (x) { return x.key; }));
+    var lockHtml = '';
+    if (lockedKeys.length) {
+      lockHtml = '<div class="adm-at-locked" id="adm-at-locked">' +
+        '<div class="adm-at-locked-h">🔒 시스템 링크 · 수정 불가 (항상 자동 값 유지)</div>' +
+        lockedKeys.map(function (lk) {
+          var hit = (AT_LOCKED[key] || []).filter(function (x) { return x.key === lk; })[0];
+          return '<div class="adm-at-lock" data-lock-key="' + esc(lk) + '"><span>' + esc(hit ? hit.label : lk) + '</span><code>' + esc(vars[lk] || '') + '</code></div>';
+        }).join('') + '</div>';
+    }
+    body.innerHTML =
+      (atState.error ? '<div class="adm-pb-alert" id="adm-at-error" role="alert"><div class="adm-pb-alert-h">⛔ 발송하지 못했습니다</div><p class="adm-pb-alert-t">' + esc(atState.error) + '</p></div>' : '') +
+      (d.willBlock ? '<div class="adm-pb-alert warn" id="adm-at-block" role="alert"><div class="adm-pb-alert-h">⚠ 템플릿이 ‘' + esc(d.templateStatusText || '검수 중') + '’ 상태입니다</div><p class="adm-pb-alert-t">지금은 실제 발송을 하지 않습니다. 검수 완료 후 보낼 수 있습니다.</p></div>' : '') +
+      '<div class="adm-at-meta">' + whoChip +
+        '<span class="adm-pb-chip ' + (d.willBlock ? 'warn' : 'ok') + '">템플릿 ' + esc(d.templateStatusText || d.templateStatus || '확인 불가') + '</span>' +
+      '</div>' +
+      (key === 'parent_assigned' && d.alreadySent ? '<p class="adm-pb-note">※ 이 레슨으로 이미 배정 안내를 보낸 기록이 있습니다. 내용을 확인하고 다시 보낼 수 있습니다.</p>' : '') +
+      '<p class="adm-pb-note">고정 문구는 그대로 두고 <b>아래 변수 값만</b> 고쳐서 보낼 수 있습니다. 고친 값은 <b>최종 발송 본문</b>과 실제 발송에 그대로 반영됩니다.</p>' +
+      '<div class="adm-at-h"><b>변수 값 편집</b><span>' + fields.length + '개 항목 · 입력하면 아래 본문이 바로 바뀝니다</span></div>' +
+      '<div class="adm-at-fields" id="adm-at-fields">' + fields.map(atFieldHtml).join('') + '</div>' +
+      lockHtml +
+      '<div class="adm-at-h"><b>최종 발송 본문 미리보기</b><span>수정한 값이 반영된 실제 발송 본문</span></div>' +
+      '<pre class="adm-pb-sample adm-at-preview" id="adm-at-preview" aria-live="polite"></pre>' +
+      '<p class="adm-pb-var">' + (lockedKeys.length ? '※ 상세링크·응답링크는 시스템 링크라 수정할 수 없고, 서버가 계산한 값으로 고정됩니다.' : '※ 입력한 값은 알림톡 변수에 그대로 들어가 발송됩니다.') + '</p>';
+    foot.innerHTML = atFootHtml();
+    atPaintLive();
+  }
+  function atModalHtml() {
+    var key = atState.templateKey;
+    var title = key === 'parent_assigned' ? '배정 안내 알림톡' : '레슨매칭 배정 안내 알림톡';
+    return '<div class="adm-modal-back" id="adm-at-back" data-admin-action="at-backdrop" role="dialog" aria-modal="true" aria-label="' + esc(title) + ' 발송 전 확인">' +
+      '<div class="adm-modal adm-at-modal" role="document">' +
+        '<div class="adm-modal-head">' +
+          '<div><b>' + esc(title) + '</b>' +
+            '<span class="adm-modal-sub">고정 문구는 그대로, 변수 값만 고쳐서 보낼 수 있습니다</span></div>' +
+          '<button class="adm-modal-x" type="button" data-admin-action="at-close" aria-label="닫기">✕</button>' +
+        '</div>' +
+        '<div class="adm-modal-body" id="adm-at-body"></div>' +
+        '<div class="adm-modal-foot" id="adm-at-foot"></div>' +
+      '</div></div>';
+  }
+  function atBindInputs() {
+    var body = document.getElementById('adm-at-body');
+    if (!body || body.__atBound) return;
+    body.__atBound = true;
+    body.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      var k = t.getAttribute('data-at-key');
+      if (!k) return;
+      atState.values[k] = t.value;
+      if (t.classList) t.classList.toggle('is-empty', !String(t.value || '').trim());
+      atPaintLive();
+    });
+  }
+  function closeAlimtalkEdit(force) {
+    if (atState.sending && force !== true) return;
+    var back = document.getElementById('adm-at-back');
+    if (back) back.remove();
+    document.body.classList.remove('adm-modal-open');
+    atState.open = false;
+    atState.loading = false;
+    atState.sending = false;
+    atState.data = null;
+    atState.error = '';
+  }
+  async function openAlimtalkEdit(templateKey, params, meta) {
+    if (atState.open) return;
+    atState.open = true;
+    atState.loading = true;
+    atState.sending = false;
+    atState.templateKey = templateKey;
+    atState.params = params;
+    atState.meta = meta || {};
+    atState.data = null;
+    atState.defaults = {};
+    atState.values = {};
+    atState.error = '';
+    var old = document.getElementById('adm-at-back');
+    if (old) old.remove();
+    var holder = document.createElement('div');
+    holder.innerHTML = atModalHtml();
+    document.body.appendChild(holder.firstElementChild);
+    document.body.classList.add('adm-modal-open');
+    atBindInputs();
+    atPaintBody();
+    if (!atState.keybound) {
+      atState.keybound = true;
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && atState.open) closeAlimtalkEdit();
+      });
+    }
+    try {
+      var payload = Object.assign({}, params, { templateKey: templateKey, dryRun: true });
+      var p = await callAlimtalk(payload);
+      if (!atState.open) return;
+      if (p.status === 401) { sessionExpired(); closeAlimtalkEdit(true); return; }
+      if (!p.ok || !p.data || p.data.ok !== true) {
+        atState.loading = false;
+        atState.error = alimtalkError(p);
+        atPaintBody();
+        return;
+      }
+      var d = p.data;
+      var vars = d.variables || {};
+      atState.data = d;
+      atState.loading = false;
+      atFieldList(templateKey).forEach(function (f) {
+        var v = vars[f.key] == null ? '' : String(vars[f.key]);
+        atState.defaults[f.key] = v;
+        atState.values[f.key] = v;
+      });
+      atPaintBody();
+    } catch (err) {
+      if (!atState.open) return;
+      atState.loading = false;
+      atState.error = '알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || '');
+      atPaintBody();
+    }
+  }
+  async function submitAlimtalkEdit(btn) {
+    if (atState.sending || atState.loading || !atState.data) return;
+    var d = atState.data;
+    if (d.willBlock) {
+      toastAdmin('템플릿이 아직 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 발송하지 않았습니다. 검수 완료 후 보낼 수 있습니다.');
+      return;
+    }
+    var fields = atFieldList(atState.templateKey);
+    var variables = {};
+    for (var i = 0; i < fields.length; i++) {
+      var k = fields[i].key;
+      var v = String(atState.values[k] == null ? '' : atState.values[k]).trim();
+      if (!v) { toastAdmin('빈 항목이 있습니다 — ' + fields[i].label + ' 값을 채워 주세요.'); return; }
+      variables[k] = v;
+    }
+    atState.sending = true;
+    atState.error = '';
+    if (btn) { btn.disabled = true; btn.textContent = '발송 중…'; }
+    atPaintFoot();
+    try {
+      var payload = Object.assign({}, atState.params, { templateKey: atState.templateKey, variables: variables });
+      var r = await callAlimtalk(payload);
+      if (!atState.open) return;
+      if (r.status === 401) { sessionExpired(); closeAlimtalkEdit(true); return; }
+      if (r.ok && r.data && r.data.ok === true) {
+        var lessonNo = Number(atState.params && atState.params.lesson_no);
+        var msg = atState.templateKey === 'parent_assigned'
+          ? '배정 안내 알림톡을 보냈습니다 — ' + (r.data.applicant || '신청자') + '님(' + (r.data.toMasked || '') + ') · ' + (r.data.teacher || '선생님') + ' 선생님'
+          : '알림톡을 보냈습니다 — ' + (r.data.teacher || '선생님') + ' 선생님(' + (r.data.toMasked || '') + ') · 레슨 #' + lessonNo;
+        atState.sending = false;
+        closeAlimtalkEdit(true);
+        toastAdmin(msg);
+        return;
+      }
+      atState.sending = false;
+      atState.error = r.status === 409
+        ? '발송되지 않았습니다 — ' + alimtalkError(r)
+        : '알림톡 발송 실패 — ' + alimtalkError(r);
+      atPaintBody();
+    } catch (err) {
+      if (!atState.open) return;
+      atState.sending = false;
+      atState.error = '알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || '');
+      atPaintBody();
+    }
+  }
+
+  /* 매칭 1단계 후보 행 [알림톡 발송] — 선생님용 ‘레슨매칭 배정 안내’ 편집 모달 열기 */
   async function sendAlimtalk(id, btn) {
     const c = candById(id);
     if (!c || !matchState.st) return;
@@ -3207,43 +3533,9 @@ window.LNAdmin = (function () {
     const lessonNo = Number(matchState.lesson);
     if (btn) btn.disabled = true;
     try {
-      /* ① 미리보기 */
-      const p = await callAlimtalk({ lesson_no: lessonNo, candidate_id: Number(id), dryRun: true });
-      if (p.status === 401) { sessionExpired(); return; }
-      if (!p.ok || !p.data || p.data.ok !== true) { toastAdmin(alimtalkError(p)); return; }
-      const d = p.data;
-      const who = (c.name || c.masked || '선생님') + ' 선생님 · ' + phoneTail(c.phone || c.apply_phone);
-      const msg = [
-        '[알림톡 발송]',
-        '받는 분: ' + who,
-        '레슨: #' + (lessonNo || '-'),
-        '',
-        '── 보낼 내용 ──',
-        String(d.preview || ''),
-        '',
-        d.willBlock
-          ? '※ 템플릿이 ' + (d.templateStatusText || '검수 중') + ' 상태입니다. 지금은 실제 발송을 하지 않습니다.'
-          : '위 내용으로 선생님께 알림톡을 보낼까요?',
-      ].join('\n');
-      if (!window.confirm(msg)) return;
-      if (d.willBlock) {
-        toastAdmin('템플릿이 아직 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 발송하지 않았습니다. 검수 완료 후 보낼 수 있습니다.');
-        return;
-      }
-      /* ② 실제 발송 */
-      const r = await callAlimtalk({ lesson_no: lessonNo, candidate_id: Number(id) });
-      if (r.status === 401) { sessionExpired(); return; }
-      if (r.ok && r.data && r.data.ok === true) {
-        toastAdmin('알림톡을 보냈습니다 — ' + (r.data.teacher || c.name || '선생님') + ' 선생님(' + (r.data.toMasked || phoneTail(c.phone)) + ') · 레슨 #' + lessonNo);
-        return;
-      }
-      if (r.status === 409) {
-        toastAdmin('발송되지 않았습니다 — ' + alimtalkError(r));
-        return;
-      }
-      toastAdmin('알림톡 발송 실패 — ' + alimtalkError(r));
-    } catch (err) {
-      toastAdmin('알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || ''));
+      await openAlimtalkEdit('match', { lesson_no: lessonNo, candidate_id: Number(id) }, {
+        teacher: c.name || c.masked || '선생님', phone: c.phone || c.apply_phone, lessonNo: lessonNo,
+      });
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -3296,9 +3588,9 @@ window.LNAdmin = (function () {
 
   /* ---------- 카카오 알림톡 (템플릿 3 · 선생님 배정 안내 → 학부모) ----------
      2026-12-17 제이(@jei338) 님 요청. 매칭 확정된 선생님을 학부모(신청자)에게 알린다.
-     학부모 안내 문구 영역의 [배정 안내 알림톡] — dryRun 미리보기 확인창을 거친 뒤
-     1건씩 수동 발송(일괄 발송 없음). 수신자는 학부모 번호, #{신청자명}·#{선생님이름} 은
-     실명 그대로(서버도 마스킹하지 않는다 — profile_update 와 다름). */
+     2026-12-18(v=20261218d): dryRun 확인창(window.confirm) → 전용 변수 편집 모달로 교체.
+     #{신청자명}·#{악기}·#{선생님이름}·#{선생님연락처} 4개 변수를 고치고 실시간 미리보기 후 발송.
+     수신자는 학부모 번호, 실명 그대로(서버도 마스킹하지 않는다 — profile_update 와 다름). */
   async function sendParentAlimtalk(id, btn) {
     const c = candById(id);
     if (!c || !matchState.st) return;
@@ -3306,45 +3598,9 @@ window.LNAdmin = (function () {
     if (!lessonNo) { toastAdmin('레슨 신청을 먼저 열어 주세요.'); return; }
     if (btn) btn.disabled = true;
     try {
-      /* ① 미리보기 — 발송 없음 */
-      const p = await callAlimtalk({ templateKey: 'parent_assigned', lesson_no: lessonNo, candidate_id: Number(id), dryRun: true });
-      if (p.status === 401) { sessionExpired(); return; }
-      if (!p.ok || !p.data || p.data.ok !== true) { toastAdmin(alimtalkError(p)); return; }
-      const d = p.data;
-      const msg = [
-        '[배정 안내 알림톡]',
-        '받는 분: ' + (d.applicant || '신청자') + '님 (학부모) · ' + (d.toMasked || '연락처 확인 필요'),
-        '배정 선생님: ' + (d.teacher || c.name || '선생님') + ' 선생님',
-        '레슨: #' + (lessonNo || '-'),
-        '',
-        '── 보낼 내용 ──',
-        String(d.preview || ''),
-        '',
-        d.willBlock
-          ? '※ 템플릿이 ' + (d.templateStatusText || '검수 중') + ' 상태입니다. 지금은 실제 발송을 하지 않습니다.'
-          : (d.alreadySent
-            ? '※ 이 레슨으로 이미 배정 안내를 보낸 기록이 있습니다. 다시 보낼까요?'
-            : '위 내용으로 학부모님께 알림톡을 보낼까요?'),
-      ].join('\n');
-      if (!window.confirm(msg)) return;
-      if (d.willBlock) {
-        toastAdmin('템플릿이 아직 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 발송하지 않았습니다. 검수 완료 후 보낼 수 있습니다.');
-        return;
-      }
-      /* ② 실제 발송 */
-      const r = await callAlimtalk({ templateKey: 'parent_assigned', lesson_no: lessonNo, candidate_id: Number(id) });
-      if (r.status === 401) { sessionExpired(); return; }
-      if (r.ok && r.data && r.data.ok === true) {
-        toastAdmin('배정 안내 알림톡을 보냈습니다 — ' + (r.data.applicant || '신청자') + '님(' + (r.data.toMasked || '') + ') · ' + (r.data.teacher || c.name || '선생님') + ' 선생님');
-        return;
-      }
-      if (r.status === 409) {
-        toastAdmin('발송되지 않았습니다 — ' + alimtalkError(r));
-        return;
-      }
-      toastAdmin('알림톡 발송 실패 — ' + alimtalkError(r));
-    } catch (err) {
-      toastAdmin('알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || ''));
+      await openAlimtalkEdit('parent_assigned', { lesson_no: lessonNo, candidate_id: Number(id) }, {
+        teacher: c.name || c.masked || '선생님', lessonNo: lessonNo,
+      });
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -5883,6 +6139,12 @@ window.LNAdmin = (function () {
       }
       case 'match-alimtalk': sendAlimtalk(el.dataset.id, el); break;
       case 'match-parent-alimtalk': sendParentAlimtalk(el.dataset.id, el); break;
+      /* 수동 알림톡 변수 편집 모달 (2026-12-18) */
+      case 'at-close': closeAlimtalkEdit(); break;
+      case 'at-send': submitAlimtalkEdit(el); break;
+      case 'at-backdrop':
+        if (e.target === el) closeAlimtalkEdit();
+        break;
       case 'prof-alimtalk': sendProfileAlimtalk(el.dataset.id, el); break;
       /* 일괄 알림톡 (최근순 100명) — 2026-12-17 */
       case 'profile-batch': openProfileBatch(); break;

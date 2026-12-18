@@ -1496,6 +1496,36 @@ body.adm-modal-open .toast-root{bottom:calc(104px + env(safe-area-inset-bottom))
   .adm-pb-alert{padding:11px 12px}
   .adm-pb-why{max-width:150px}
 }
+
+/* =========================================================
+   2026-12-18 · 수동 알림톡 발송 전 변수 편집 모달 (match · parent_assigned)
+   — 받는 분 요약 · 변수 입력 · 고정 링크 · 실시간 최종 본문 미리보기
+   ========================================================= */
+.adm-at-modal{width:min(720px,100%)}
+.adm-at-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.adm-at-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:14px 0 6px}
+.adm-at-h b{font-size:12.5px;font-weight:800;color:var(--ink,#24201e)}
+.adm-at-h span{font-size:11.5px;color:var(--muted,#8a837a)}
+.adm-at-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.adm-at-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.adm-at-field .adm-at-label{font-size:11.5px;font-weight:800;color:var(--muted,#8a837a);letter-spacing:.01em}
+.adm-at-field .adm-at-key{font-size:10px;font-weight:700;color:var(--muted,#8a837a);opacity:.72}
+.adm-at-input{width:100%;height:40px;padding:0 12px;border:1px solid var(--line-2,#dfd9cf);border-radius:10px;background:#fff;font-size:13px;font-weight:600;color:var(--ink,#24201e);font-family:inherit}
+.adm-at-input:focus{border-color:var(--violet-700,#3a342e);box-shadow:0 0 0 3px rgba(58,52,46,.1)}
+.adm-at-input.is-empty{border-color:#e3a9a4;background:#fdf6f5}
+.adm-at-locked{margin-top:12px;padding:11px 13px;border-radius:12px;background:var(--violet-50,#f7f4ef);border:1px dashed var(--line-2,#dfd9cf)}
+.adm-at-locked-h{font-size:11.5px;font-weight:800;color:var(--violet-700,#3a342e);margin-bottom:6px}
+.adm-at-lock{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:11px;line-height:1.55}
+.adm-at-lock>span{flex:0 0 58px;font-weight:800;color:var(--muted,#8a837a)}
+.adm-at-lock code{flex:1 1 auto;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink-2,#4a443e);word-break:break-all;white-space:normal}
+.adm-at-preview{max-height:260px;min-height:80px}
+@media (max-width:640px){
+  .adm-at-modal{width:100%}
+  .adm-at-fields{grid-template-columns:1fr}
+  .adm-at-lock{flex-direction:column;gap:2px}
+  .adm-at-lock>span{flex:none}
+  .adm-at-h span{display:none}
+}
 /* 글 수정(편집) 폼 */
 .adm-detail.adm-editing .adm-fields,.adm-detail.adm-editing .adm-block{display:none}
 .adm-edit{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
