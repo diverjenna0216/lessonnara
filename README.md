@@ -2064,3 +2064,48 @@ lessonnara-renewal/
 - **라이브(`_test/live-20261218a.py`, 읽기 전용)**: PC·모바일 모두 통과 — 세 주소 자산 `?v=20261218a` 7곳, 배포본 `admin.js`·`match.js`·`style.css` **로컬과 바이트 일치**, `admin.js` 에 `adm-pb-alert`·`stopReason`·`stopText`·`솔라피 충전 잔액 부족`·`adm-pb-why`, `style.css` 에 `.adm-pb-alert`·`.adm-pb-why`, `#/profile-update?token=<가짜>` 안내 노출(서버 400 예상), `#/admin` 로그인 화면 정상, 가로 넘침 0, 콘솔 오류 0, 페이지 → Edge Function/솔라피 호출 0건, Supabase 테이블 쓰기 0건(읽기 RPC `ln_profile_get` 1회).
 - **DB**: 우리 쪽 쓰기 0건. `t_member` **2,229행** 변화 없음. `ln_notify_log` 는 **제이 님의 실제 발송으로만** 늘었다 — 2026-12-18(KST) 40행: `sent` 31 · `failed` 9(모두 08:43 `[NotEnoughBalance]`). 09:04:26~09:04:43 에 `p:102751`→`p:102750`→`p:102749`… 순으로 14건이 새로 `sent` 되어 **충전 후 이어 보내기가 v8 로 정상 동작**함을 확인했다.
 - 배포(코드): `diverjenna0216/lessonnara` `main` `5960664` · `gh-pages` `6032e57`, `diverjenna0216/jenna-office` `lessonnara/` `main` `019ba3f` · `gh-pages` `1b5c95f`. 이 기록 커밋은 그 위에 `main`·`gh-pages` 두 저장소 모두에 이어서 올렸다.
+
+## 56-1) 계정 공통 오류 확장 — 일일 발송량 초과·인증 오류도 1건 즉시 중지 (2026-12-18, v=20261218b · `send-alimtalk` v9)
+
+배포 직후 운영에서 **두 번째 계정 공통 오류**가 확인돼 같은 원칙으로 넓혔다. 제이 님 요청 원문이 “잔액 부족(`NotEnoughBalance`) **같은 계정 오류**일 때는 1건에서 바로 중지”였으므로, `QuotaExceeded`(일일 발송량 초과)도 같은 처리로 본다.
+
+### 1. 실운영 근거 (읽기 전용 조회)
+
+| 시각(KST) | 내용 |
+|---|---|
+| 08:42:26~08:42:43 | `p:102270` … **17건 `sent`** (첫 100명 배치 시작) |
+| 08:43:37~08:43:43 | `p:102751`·`p:102750`·`p:102749` **`[NotEnoughBalance]` 실패 9행**(3회 시도×3명) → 연속 3건 자동 중지 |
+| 09:02 | `send-alimtalk` v8 배포(잔액 부족 1건 즉시 중지) — 진행 중이던 배치에 영향 없음 |
+| 09:04:26~09:05:08 | 제이 님이 충전 후 재개 → **`p:102751`부터 33건 `sent`** (v8 로 정상 발송, 누적 `sent` 50건) |
+| 09:05:09~09:05:13 | `p:102740`·`p:100683`·`p:101226` **`[QuotaExceeded] 일일 발송량을 초과하여 발송이 불가능합니다.`** 3행 → (당시 v8 은 잔액만 즉시 중지라) 연속 3건 규칙으로 중지 |
+
+- `ln_notify_log` 총 300행 · 2026-12-18(KST) 63행. 우리 쪽 쓰기는 0건(조회만), `t_member` 2,229행 변화 없음.
+
+### 2. 변경
+
+- `send-alimtalk` v9 — 실패 사유를 세 갈래 계정 공통 오류로 분류해 **1건에서 즉시 중지**하고, 종류별 안내를 내려 준다.
+  | stopReason | 판별 | stopTitle / stopText |
+  |---|---|---|
+  | `balance` | `NotEnoughBalance`·`NotEnoughCash`·`InsufficientBalance`·`NoBalance` · 상태코드 `1030`·`2025`·`2230` · 문구 ‘잔액’ · HTTP 402 | `솔라피 충전 잔액 부족` / “충전 후 [명단 다시 불러오기]로 이어서 보내 주세요.” |
+  | `quota` | `QuotaExceeded`·`ExceededDailyQuota`·`DailyLimit` · 문구 ‘일일 발송량’·‘발송 한도’ | `솔라피 일일 발송량 초과` / “오늘 보낼 수 있는 양(일일 발송량)을 넘었습니다. 한도가 풀린 뒤(다음 날) [명단 다시 불러오기]로 이어서 보내 주세요.” |
+  | `auth` | `InvalidApiKey`·`InvalidApiSecret`·`AuthenticationFailed`·`Unauthorized`·`PermissionDenied`·`Forbidden` · HTTP 401 | `솔라피 인증 오류` / “솔라피 키·권한을 확인한 뒤 [명단 다시 불러오기]로 이어서 보내 주세요.” |
+  | `streak` | 그 밖의 실패(카톡 미가입·결번 등 수신자 문제) | 기존대로 **연속 3건** 실패 시 중지 |
+- 결과 행에 `halt: "balance"|"quota"|"auth"` 를 함께 내려 주고(`balance` 불리언은 하위 호환 유지), `stopDetail` 에 원문 `[코드] 메시지` 를 담는다.
+- 화면: 안내 박스 색을 `streak`(붉은색) / 계정 공통 오류(주황 경고)로 구분하고, 미리보기 안내 문구에 “잔액이 부족하거나 일일 발송량을 넘으면 1건에서 바로 멈추고 사유를 이 화면에 보여 드립니다.” 를 반영.
+
+### 3. 검증 (실발송 0건 · 우리 쪽 실DB 쓰기 0건)
+
+- **함수 모의 `_test/send-alimtalk-batch-20261218a.mjs` 155/155 통과** — 기존 138검사 + 일일 한도(`QuotaExceeded` HTTP 400 · 문구만 알려 주는 4000), 인증 오류(`InvalidApiKey` 401), 수신자 오류 3연속은 `streak` 유지·`halt` 없음, 앞 1건 성공 후 한도 실패 시 2번째에서 중지(솔라피 호출 2회뿐).
+- **회귀**: `send-alimtalk-20261217b.mjs` 104/104 · `send-alimtalk-20261217c.mjs` 57/57 · `notify-alimtalk-20261217c.mjs` 80/80.
+- **화면 모의 `_test/batch-ui-20261218a.py`** PC·모바일 통과 — 일일 한도 모의에서 `1/100` 즉시 중지·발송 호출 1회, `#adm-pb-alert` 제목 `솔라피 일일 발송량 초과`·‘한도가 풀린 뒤(다음 날)’ 안내·원문 `QuotaExceeded`·경고(warn) 톤, 가로 넘침 0, 콘솔 오류 0. 스크린샷 `admin-batch-quota-stop-{pc,mobile}.png`.
+- **배포 후 실측**: `send-alimtalk` **v9 ACTIVE**(`ezbr_sha256` `800b16d5b100`) · `notify-new-entry v25`. 무인증·anon 키 POST(preview·send) **401**, OPTIONS 204.
+- **라이브(`_test/live-20261218b.py`)**: PC·모바일 모두 통과 — 세 주소 자산 `?v=20261218b` 7곳, 배포본 `admin.js`·`match.js`·`style.css` 로컬과 바이트 일치, `admin.js` 에 `adm-pb-alert`·`stopReason`·`stopTitle`·`stopDetail`·`adm-pb-why`, `style.css` 에 `.adm-pb-alert`·`.adm-pb-why`, `#/admin` 로그인 화면 정상, 가로 넘침 0·콘솔 오류 0, 페이지 → Edge Function/솔라피 호출 0건, Supabase 쓰기 0건.
+- 배포(코드): `diverjenna0216/lessonnara` `main` `f3ea475` · `gh-pages` `7a2c33f`, `diverjenna0216/jenna-office` `lessonnara/` `main` `404e7f1` · `gh-pages` `a6a5443`.
+
+### 4. 남은 확인 — 솔라피 일일 한도 상향(50 → 500) 반영 여부
+
+- 제이 님이 콘솔에서 한도 상향을 요청한 뒤 “늘었는지 확인 가능한가”를 물었으나, **우리 쪽에서 직접 조회하지 못했다.** 이유:
+  1. 솔라피 키·시크릿은 **Supabase Secret 에만** 있고, Management API `GET /projects/{ref}/secrets` 는 값을 **64자 다이제스트로 마스킹**해 돌려준다(실값 없음).
+  2. 로컬 `work/ln-alimtalk/solapi.env` 의 키 두 줄은 2026-12-16 키 노출 대응 때 **주석 처리(폐기된 구 키)** 되어 있고, 셸 환경변수에도 없다.
+  3. 따라서 `GET /quota/v1/me`·`/cash/v1/balance` 를 서명 호출할 수단이 없다(조회 스크립트 `work/ln-alimtalk/solapi-quota-20261218.py` 는 준비해 두었고, 키를 쓸 수 있게 되면 그대로 실행하면 된다 — 발송 POST 는 화이트리스트로 막아 두었다).
+- 제이 님이 바로 확인하는 방법: **솔라피 콘솔 › 발송 한도** 화면의 일일 한도 값, 또는 충전 후 `[명단 다시 불러오기]` → `[100명 발송 시작]` 을 눌렀을 때 v9 이 `QuotaExceeded` 면 **1건만 실패하고 바로 멈추며** 화면에 `솔라피 일일 발송량 초과` 안내가 뜬다(불필요한 3건 실패·기록이 생기지 않는다).
