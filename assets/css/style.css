@@ -1415,12 +1415,36 @@ textarea.input.reg-intro{min-height:200px;line-height:1.8;font-size:14px;border-
 .adm-manage-row p{margin:2px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
 .adm-danger{color:#b42318;border-color:#e3d6c8}
 .btn-primary.adm-danger{background:#b42318;border-color:#b42318;color:#fff}
+/* 2026-12-19c — 호버·터치 때 뒤쪽 .btn-primary:hover(차콜) 규칙에 덮이지 않고 빨간색 유지 */
+.btn-primary.adm-danger:hover,.btn-primary.adm-danger:focus-visible{background:#912018;border-color:#912018;color:#fff;box-shadow:none}
 .adm-confirm{margin:12px 0 0;padding:14px 16px;border:1px solid #e8ded2;background:#fff6f6;border-radius:12px}
 .adm-confirm b{font-size:13.5px;color:#b42318}
 .adm-confirm p{margin:4px 0 10px;font-size:12.5px;color:#7a5a4a;line-height:1.6}
 .adm-confirm-actions{display:flex;gap:8px;flex-wrap:wrap}
 .adm-confirm-list{margin:2px 0 8px;padding-left:18px;font-size:12.5px;color:#7a5a4a;line-height:1.7}
 .adm-confirm-list li{list-style:disc}
+/* 2026-12-19c — 선생님 목록 행 [삭제] 버튼 · 탈퇴요청 일괄 삭제 · 확인 모달 */
+.adm-row-teacher .adm-trowdel{height:30px;min-height:30px;padding:0 10px;font-size:11.5px;border-radius:9px}
+.adm-activebar .adm-wd-batch{white-space:nowrap;font-weight:800}
+.adm-tdel-modal{width:min(540px,100%)}
+.adm-tdel-lead{margin:0 0 8px;font-size:14px;font-weight:800;letter-spacing:-.01em;color:var(--ink,#24201e);line-height:1.5}
+.adm-tdel-note{margin:0 0 10px;font-size:12.5px;line-height:1.65;color:#7a5a4a}
+.adm-tdel-note b{color:#b42318;font-weight:800}
+.adm-tdel-names{margin:0 0 10px;padding:10px 12px;border:1px solid var(--line,#eae6df);border-radius:12px;background:#fbf9f5;font-size:12.5px;line-height:1.7;color:var(--ink-2,#4a443e);word-break:keep-all;overflow-wrap:anywhere}
+.adm-tdel-prog{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--muted,#8a837a);line-height:1.5}
+.adm-tdel-prog:empty{display:none}
+.adm-tdel-result{padding:13px 14px;border:1px solid #e8ded2;border-radius:12px;background:#fff6f6;font-size:12.5px;line-height:1.65;color:#7a5a4a}
+.adm-tdel-result>b{display:block;font-size:13.5px;font-weight:800;color:#b42318;letter-spacing:-.01em}
+.adm-tdel-result ul{margin:6px 0 0;padding-left:18px}
+.adm-tdel-result li{list-style:disc;word-break:break-word}
+.adm-tdel-result.ok{border-color:#d7e2cf;background:#f4f8f1;color:#42533a}
+.adm-tdel-result.ok>b{color:#42533a}
+@media (max-width:860px){
+  .adm-row-teacher .adm-trowdel{height:38px;min-height:38px;padding:0 14px;font-size:12.5px}
+  .adm-activebar .adm-wd-batch{flex:1 1 100%;justify-content:center;min-height:40px;white-space:normal;line-height:1.25}
+  .adm-tdel-modal{width:100%}
+  .adm-tdel-lead{font-size:13.5px}
+}
 
 /* =========================================================
    2026-12-17 · 일괄 알림톡(최근순 100명) 발송 확인 창(모달)
