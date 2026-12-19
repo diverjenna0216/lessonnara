@@ -1909,6 +1909,8 @@ window.LNAdmin = (function () {
             (queued
               ? '<button class="btn btn-primary adm-approve" type="button" data-admin-action="verify-approve" data-id="' + r.m_user_no + '" aria-label="' + esc(dash(r.m_name)) + ' 선생님 인증 승인">✓ 인증 승인</button>'
               : (r.m_verified === true ? '<span class="adm-st adm-done">✓ 인증</span>' : '<span class="adm-dim">-</span>')) +
+            '<button class="adm-rowdel adm-danger adm-trowdel" type="button" data-admin-action="teacher-delete-row" data-id="' + esc(r.m_user_no) + '"' +
+              ' aria-label="' + esc(dash(r.m_name)) + ' 선생님 #' + esc(r.m_user_no) + ' 삭제" title="상세에 들어가지 않고 바로 삭제">삭제</button>' +
           '</span>' +
         '</div>';
       }).join('');
@@ -1951,9 +1953,13 @@ window.LNAdmin = (function () {
     const s = state.teacher;
     let html = '';
     if (s.status === '탈퇴요청') {
+      const wdTargets = withdrawBatchTargets();
       html += '<span class="adm-activebar-chip">탈퇴요청 선생님만 보는 중</span>' +
         '<span class="adm-dim">활동 상태가 ‘탈퇴요청’인 선생님 ' + num(s.total) + '명 · 전체 ' + num((s.all || []).length) + '명 중</span>' +
-        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearstatus">전체 보기</button>';
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearstatus">전체 보기</button>' +
+        (wdTargets.length
+          ? '<button class="btn btn-ghost btn-sm adm-danger adm-wd-batch" type="button" data-admin-action="teacher-withdraw-batch" title="매칭 이력이 없는 탈퇴요청 선생님만 한 번에 삭제합니다 (매칭 이력이 있는 선생님은 자동으로 건너뜀)">이력 없는 탈퇴요청 일괄 삭제 (' + num(wdTargets.length) + '명)</button>'
+          : '');
     }
     if (s.verified === 'queue') {
       html += '<span class="adm-activebar-chip">전공 인증 ‘검토 대기’만 보는 중</span>' +
@@ -2597,14 +2603,7 @@ window.LNAdmin = (function () {
     try {
       const r = await apiRpc('ln_admin_delete_teacher', { p_teacher_no: Number(id), p_purge_history: purge === true });
       if (r && r.ok) {
-        const box = document.getElementById('adm-teacher-detail');
-        if (box) box.innerHTML = '';
-        dropDetailHistory();
-        const s = state.teacher;
-        s.all = (s.all || []).filter((x) => Number(x.m_user_no) !== Number(id));
-        applyTeacherFilters();
-        paintCounts();
-        toastAdmin('선생님' + (r.name ? ' ‘' + r.name + '’' : '') + '을(를) 삭제했습니다.');
+        applyTeacherRemoved(id, r);
         return;
       }
       if (r && r.needs_confirm) {
@@ -2640,6 +2639,230 @@ window.LNAdmin = (function () {
       if (btn) { btn.disabled = false; btn.textContent = '삭제 확정'; }
     }
   }
+
+  /* 2026-12-19 제이(@jei338) 요청 — 선생님 목록 행 [삭제] · 탈퇴요청 일괄 삭제 (모달 확인)
+     상세로 들어가지 않고 목록 행에서 바로 지운다. 1차 확인에서 p_purge_history=false 로 부르고,
+     RPC가 needs_confirm(매칭 이력 있음)을 돌려주면 모달 안에서 건수를 보여 주며 [이력까지 삭제]를 한 번 더 확인한다.
+     일괄 삭제는 이력이 없는 탈퇴요청 선생님만 지우고, 이력이 있는 선생님은 자동으로 건너뛴다. */
+  const tdelState = { open: false, busy: false };
+
+  function applyTeacherRemoved(id, r) {
+    const no = Number(id);
+    const s = state.teacher;
+    s.all = (s.all || []).filter((x) => Number(x.m_user_no) !== no);
+    const det = document.getElementById('adm-teacher-detail');
+    const wasOpen = Number(s.open) === no;
+    const shows = wasOpen || !!(det && det.textContent && det.textContent.indexOf('선생님 #' + no) >= 0);
+    if (shows) { clearDetailBox('teacher'); dropDetailHistory(); }
+    applyTeacherFilters();
+    paintCounts();
+    toastAdmin('선생님' + (r && r.name ? ' ‘' + r.name + '’' : '') + '을(를) 삭제했습니다.');
+  }
+
+  function openTeacherDeleteModal(title, sub) {
+    let back = document.getElementById('adm-tdel-back');
+    if (!back) {
+      const holder = document.createElement('div');
+      holder.innerHTML = '<div class="adm-modal-back" id="adm-tdel-back" data-admin-action="tdel-backdrop" role="dialog" aria-modal="true" aria-label="선생님 삭제 확인">' +
+        '<div class="adm-modal adm-tdel-modal" role="document">' +
+          '<div class="adm-modal-head">' +
+            '<div><b id="adm-tdel-title"></b><span class="adm-modal-sub" id="adm-tdel-sub"></span></div>' +
+            '<button class="adm-modal-x" type="button" data-admin-action="tdel-close" aria-label="닫기">✕</button>' +
+          '</div>' +
+          '<div class="adm-modal-body" id="adm-tdel-body"></div>' +
+          '<div class="adm-modal-foot" id="adm-tdel-foot"></div>' +
+        '</div></div>';
+      document.body.appendChild(holder.firstElementChild);
+      back = document.getElementById('adm-tdel-back');
+    } else if (back.parentNode) {
+      back.parentNode.appendChild(back);
+    }
+    back.hidden = false;
+    back.setAttribute('aria-label', title || '선생님 삭제 확인');
+    const tEl = document.getElementById('adm-tdel-title');
+    if (tEl) tEl.textContent = title || '';
+    const sEl = document.getElementById('adm-tdel-sub');
+    if (sEl) sEl.textContent = sub || '';
+    document.body.classList.add('adm-modal-open');
+    tdelState.open = true;
+    tdelState.busy = false;
+  }
+
+  function closeTeacherDeleteModal(force) {
+    if (tdelState.busy && force !== true) return;
+    const back = document.getElementById('adm-tdel-back');
+    if (back) back.remove();
+    document.body.classList.remove('adm-modal-open');
+    tdelState.open = false;
+    tdelState.busy = false;
+  }
+
+  function tdelSetBody(html, footHtml) {
+    const body = document.getElementById('adm-tdel-body');
+    const foot = document.getElementById('adm-tdel-foot');
+    if (body) body.innerHTML = html;
+    if (foot) foot.innerHTML = footHtml;
+  }
+
+  function tdelWho(r) {
+    const phone = phoneOf(r, ['m_cell_1', 'm_cell_2', 'm_cell_3']);
+    return '‘' + (r.m_name || '이름 없음') + '’ 선생님 · 회원번호 ' + r.m_user_no + (phone ? ' · ' + phone : '');
+  }
+
+  function askDeleteTeacherRow(id, btn) {
+    const row = (state.teacher.all || []).find((x) => Number(x.m_user_no) === Number(id));
+    const name = row ? (row.m_name || '') : '';
+    openTeacherDeleteModal('선생님 삭제 확인', row ? tdelWho(row) : '회원번호 ' + id);
+    tdelSetBody(
+      '<p class="adm-tdel-lead">' + (name ? '‘' + esc(name) + '’ ' : '') + '선생님을 삭제할까요?</p>' +
+      '<p class="adm-tdel-note">매칭 이력이 있으면 <b>이력까지 삭제할지 한 번 더 확인</b>합니다. 삭제한 계정은 되돌릴 수 없고, 잠시 감추려면 상세의 [숨김 처리]를 사용하세요. 남긴 레슨 신청 글·게시글·댓글 본문은 회원 기록이라 그대로 두고 연결만 끊습니다.</p>',
+      '<button class="btn btn-primary btn-sm adm-danger" type="button" data-admin-action="tdel-row-ok" data-id="' + esc(id) + '" data-purge="false">삭제 확정</button>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="tdel-close">취소</button>'
+    );
+    if (btn) btn.blur();
+  }
+
+  function tdelSecondConfirmHtml(id, r) {
+    const lines = [
+      ['매칭 후보·응답 이력', r.match_candidates],
+      ['현행화 토큰', r.tokens],
+      ['변경 기록', r.logs],
+    ].filter((x) => Number(x[1]) > 0);
+    const keep = [
+      ['레슨 신청 글', r.lesson_posts],
+      ['게시글', r.normal_posts],
+      ['댓글', r.comments],
+    ].filter((x) => Number(x[1]) > 0).map((x) => x[0] + ' ' + num(x[1]) + '건');
+    const nm = r.name || '';
+    return '<p class="adm-tdel-lead">매칭 이력이 있는 선생님입니다. 이력까지 함께 삭제할까요?</p>' +
+      (nm ? '<p class="adm-tdel-note"><b>‘' + esc(nm) + '’</b> 선생님의 이력입니다.</p>' : '') +
+      '<ul class="adm-confirm-list">' + lines.map((x) => '<li>' + esc(x[0]) + ' ' + num(x[1]) + '건</li>').join('') + '</ul>' +
+      '<p class="adm-tdel-note">삭제 후에는 이력이 사라지고 되돌릴 수 없습니다.' +
+        (keep.length ? ' (' + esc(keep.join(' · ')) + '은(는) 회원 기록이라 그대로 남습니다)' : '') + '</p>';
+  }
+
+  async function tdelRowOk(id, purge, btn) {
+    if (tdelState.busy) return;
+    tdelState.busy = true;
+    const foot = document.getElementById('adm-tdel-foot');
+    if (foot) foot.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    if (btn) btn.textContent = purge ? '삭제 중…' : '확인 중…';
+    try {
+      const r = await apiRpc('ln_admin_delete_teacher', { p_teacher_no: Number(id), p_purge_history: purge === true });
+      if (r && r.ok) {
+        tdelState.busy = false;
+        closeTeacherDeleteModal(true);
+        applyTeacherRemoved(id, r);
+        return;
+      }
+      if (r && r.needs_confirm) {
+        tdelState.busy = false;
+        tdelSetBody(tdelSecondConfirmHtml(id, r),
+          '<button class="btn btn-primary btn-sm adm-danger" type="button" data-admin-action="tdel-row-ok" data-id="' + esc(id) + '" data-purge="true">이력까지 삭제</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="tdel-close">취소</button>');
+        const body = document.getElementById('adm-tdel-body');
+        if (body) body.scrollTop = 0;
+        return;
+      }
+      throw new Error((r && (r.message || r.hint)) || '삭제하지 못했습니다.');
+    } catch (err) {
+      tdelState.busy = false;
+      if (foot) foot.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      if (btn) btn.textContent = purge ? '이력까지 삭제' : '삭제 확정';
+      toastAdmin((err && err.message) || '삭제하지 못했습니다.');
+    }
+  }
+
+  function withdrawBatchTargets() {
+    return (state.teacher.all || []).filter((x) => String(x.m_status || '') === '탈퇴요청' && teacherMatches(x));
+  }
+
+  function askBatchDeleteWithdraw() {
+    const targets = withdrawBatchTargets();
+    if (!targets.length) { toastAdmin('삭제할 탈퇴요청 선생님이 없습니다.'); return; }
+    openTeacherDeleteModal('탈퇴요청 일괄 삭제', '이력 없는 탈퇴요청 선생님 ' + num(targets.length) + '명');
+    const names = targets.map((x) => (x.m_name || '이름 없음') + ' (#' + x.m_user_no + ')');
+    const shown = names.slice(0, 40).join(', ') + (names.length > 40 ? ' 외 ' + num(names.length - 40) + '명' : '');
+    tdelSetBody(
+      '<p class="adm-tdel-lead">탈퇴요청 선생님 ' + num(targets.length) + '명을 일괄 삭제할까요?</p>' +
+      '<p class="adm-tdel-note">매칭 이력이 없는 선생님만 삭제되고, <b>매칭 이력이 있는 선생님은 자동으로 건너뜁니다</b>. 삭제한 계정은 되돌릴 수 없습니다. 건너뛴 선생님은 목록에서 개별 [삭제] 버튼으로 이력 확인 후 처리해 주세요.</p>' +
+      '<div class="adm-tdel-names"><b>대상 ' + num(targets.length) + '명</b> · ' + esc(shown) + '</div>' +
+      '<p class="adm-tdel-prog" id="adm-tdel-prog" aria-live="polite"></p>',
+      '<button class="btn btn-primary btn-sm adm-danger" type="button" data-admin-action="tdel-batch-ok">일괄 삭제 실행</button>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="tdel-close">취소</button>'
+    );
+  }
+
+  function tdelBatchResultHtml(deleted, skipped, failed) {
+    let head = '총 ' + num(deleted.length) + '명 삭제 완료';
+    if (skipped.length) head += ' · 매칭 이력으로 ' + num(skipped.length) + '명 건너뜀(' + skipped.map((x) => x.name || ('#' + x.no)).join(', ') + ')';
+    if (failed.length) head += ' · ' + num(failed.length) + '명 실패';
+    let html = '<div class="adm-tdel-result' + (skipped.length || failed.length ? '' : ' ok') + '" id="adm-tdel-result" role="status">' +
+      '<b id="adm-tdel-result-head">' + esc(head) + '</b>';
+    if (deleted.length) {
+      html += '<ul><li>삭제 완료: ' + esc(deleted.map((x) => x.name + ' (#' + x.no + ')').join(', ')) + '</li></ul>';
+    }
+    if (skipped.length) {
+      html += '<p class="adm-tdel-note" style="margin:6px 0 0">건너뛴 선생님은 개별 [삭제] 버튼으로 이력 확인 후 처리해 주세요' +
+        (skipped.some((x) => x.cand) ? ' — 매칭 후보·응답 이력: ' + esc(skipped.map((x) => (x.name || ('#' + x.no)) + ' ' + num(x.cand) + '건').join(', ')) : '') + '</p>';
+    }
+    if (failed.length) {
+      html += '<ul><li>실패: ' + esc(failed.map((x) => (x.name || ('#' + x.no)) + ' — ' + x.msg).join(', ')) + '</li></ul>';
+    }
+    return html + '</div>';
+  }
+
+  async function tdelBatchOk(btn) {
+    if (tdelState.busy) return;
+    const targets = withdrawBatchTargets();
+    if (!targets.length) { closeTeacherDeleteModal(true); toastAdmin('삭제할 탈퇴요청 선생님이 없습니다.'); return; }
+    tdelState.busy = true;
+    const foot = document.getElementById('adm-tdel-foot');
+    if (foot) foot.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    if (btn) btn.textContent = '삭제 중…';
+    const deleted = [], skipped = [], failed = [];
+    const total = targets.length;
+    const prog = document.getElementById('adm-tdel-prog');
+    for (let i = 0; i < total; i++) {
+      const t = targets[i];
+      const no = Number(t.m_user_no);
+      const nm = t.m_name || '';
+      if (prog) prog.textContent = '삭제 확인 중… ' + (i + 1) + ' / ' + total + ' · ' + nm + ' (#' + no + ')';
+      try {
+        const r = await apiRpc('ln_admin_delete_teacher', { p_teacher_no: no, p_purge_history: false });
+        if (r && r.ok) deleted.push({ no: no, name: r.name || nm });
+        else if (r && r.needs_confirm) skipped.push({ no: no, name: r.name || nm, cand: Number(r.match_candidates) || 0 });
+        else failed.push({ no: no, name: nm, msg: (r && (r.message || r.hint)) || '삭제하지 못했습니다.' });
+      } catch (err) {
+        failed.push({ no: no, name: nm, msg: (err && err.message) || '삭제하지 못했습니다.' });
+      }
+    }
+    tdelState.busy = false;
+    const delIds = new Set(deleted.map((x) => x.no));
+    if (delIds.size) {
+      const s = state.teacher;
+      const det = document.getElementById('adm-teacher-detail');
+      const detId = s.open != null ? Number(s.open) : null;
+      const shows = (detId != null && delIds.has(detId)) ||
+        [...delIds].some((no) => !!(det && det.textContent && det.textContent.indexOf('선생님 #' + no) >= 0));
+      s.all = (s.all || []).filter((x) => !delIds.has(Number(x.m_user_no)));
+      if (shows) { clearDetailBox('teacher'); dropDetailHistory(); }
+    }
+    applyTeacherFilters();
+    paintCounts();
+    const resultHtml = tdelBatchResultHtml(deleted, skipped, failed);
+    tdelSetBody(resultHtml, '<button class="btn btn-primary btn-sm" type="button" data-admin-action="tdel-close">닫기</button>');
+    const resultBox = document.getElementById('adm-tdel-result');
+    if (resultBox) resultBox.scrollIntoView({ block: 'nearest' });
+    let msg = '총 ' + num(deleted.length) + '명 삭제 완료';
+    if (skipped.length) msg += ' · 매칭 이력으로 ' + num(skipped.length) + '명 건너뜀';
+    if (failed.length) msg += ' · ' + num(failed.length) + '명 실패';
+    toastAdmin(msg);
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && tdelState.open) closeTeacherDeleteModal();
+  });
 
   async function toggleVerify(id, next, btn) {
     const on = next === 'true';
@@ -6457,6 +6680,15 @@ window.LNAdmin = (function () {
         if (box) box.innerHTML = '';
         break;
       }
+      /* 2026-12-19 — 선생님 목록 행 [삭제] · 탈퇴요청 일괄 삭제 (모달) */
+      case 'teacher-delete-row': askDeleteTeacherRow(el.dataset.id, el); break;
+      case 'teacher-withdraw-batch': askBatchDeleteWithdraw(); break;
+      case 'tdel-row-ok': tdelRowOk(el.dataset.id, el.dataset.purge === 'true', el); break;
+      case 'tdel-batch-ok': tdelBatchOk(el); break;
+      case 'tdel-close': closeTeacherDeleteModal(); break;
+      case 'tdel-backdrop':
+        if (e.target === el) closeTeacherDeleteModal();
+        break;
       case 'member-open': openMember(el.dataset.id); break;
       case 'detail-close': {
         const kind = DETAIL_FOR_TAB[el.dataset.tab] || 'lesson';
