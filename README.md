@@ -2494,3 +2494,56 @@ lessonnara-renewal/
 
 - 관리자 실계정 비밀번호는 공유되지 않아 UI 검증은 **모의 세션·모의 데이터(가상 레슨 5101·가상 선생님 3명+직접지원 1명)** 로 했다. 제이 님이 실계정 `#/admin` → `2 학부모 전달`에서 후보를 체크하고 `[학부모 통합요약 복사]`를 눌러, 카톡에 붙여넣었을 때 줄 간격과 `주1회 50분 월4회 기준 14만원~ 진행 예정 / 무료 방문상담 진행 가능` 표기가 의도대로 나오는지 한 번 확인해 주시면 좋다.
 - 레슨비 금액은 기존 요금표(`data.js` `window.LN.fees`, 예 `14만원~`)를 그대로 쓰므로 `~`(부터)가 붙는다. 제이 예시의 `15만원`처럼 `~` 없는 표기를 원하면 `feePlanText`에서 `~`를 떼면 된다(현재는 요금표와 동일하게 유지).
+
+## 64) `#/admin` **‘탈퇴요청’ 바로가기 메뉴·요약 카드** + 선생님 관리 필터 칸 순서 변경 (2026-12-19, v=20261219b)
+
+제이(@jei338) 님 개인 비서 요청 — ① 관리자 메뉴에 **`탈퇴요청 (N)`** 탭과 상단 요약 카드 `탈퇴요청`을 추가하고, 누르면 `선생님 관리` 탭에서 활동 상태 **`탈퇴요청`** 만 걸린 목록(나머지 필터 초기화, 상단 안내바 + `전체 보기`)을 바로 연다. ② `선생님 관리` 필터 바(`.adm-fgrid`) 순서를 **시·도 → 구·군 → 동·지역명 → 과목 → 세부 악기 → 전공 인증 → 활동 구분 → 성별 → 현행화 여부 → 경력 → 학력·구분 → 레슨 대상**으로 재배치. **프론트엔드만 수정 — DB·Edge Function 변경 0건, 실DB 쓰기 0건·실발송 0건.**
+
+### 1. 화면 (`assets/js/admin.js` · `assets/css/style.css` · `index.html`)
+
+| 위치 | 변경 |
+|---|---|
+| `.adm-tabs` (`dashboardHtml`) | `선생님 관리` 바로 옆에 `탈퇴요청 (N)` 바로가기 탭(`#adm-tab-withdraw`, `data-admin-action="tab-withdraw"`, `#adm-tab-withdraw-n` 건수) 추가 |
+| `.adm-summary` | 클릭 가능한 `탈퇴요청` 카드 추가 — `summaryCard('탈퇴요청', 'withdraw', '탈퇴 처리 대기 선생님', null, 'tab-withdraw', '탈퇴요청만 보기 →')`. 카드 7→8장, `style.css` `.adm-summary` 데스크톱 8칸(`repeat(8,…)`), 태블릿(861~1180) 4칸, 모바일 2칸 |
+| `paintCounts()` · `paintWithdrawCount(v)` (신규) | `t_member?m_status=eq.탈퇴요청&limit=1` 건수를 조회해 요약 카드 숫자·탭 글자 `탈퇴요청 (N)`·aria-label을 함께 갱신(0건이면 `탈퇴요청 (0)`) |
+| `syncWithdrawTab()` (신규) | `state.tab === 'teachers' && state.teacher.status === '탈퇴요청'` 이면 `탈퇴요청` 탭만 `.active`·`aria-selected=true`(탭 줄 가로 스크롤 정렬 포함), 아니면 `선생님 관리` 탭 활성. `switchTab()`·`paintTeacherActiveBar()`에서 호출해 드롭다운으로 직접 골라도 활성이 따라온다 |
+| 클릭 동작 `tab-withdraw` | 기존 `tab-verify-queue`·`tab-profile-done` 방식 그대로 — `blankTeacher(keep)`로 필터 초기화 후 `state.teacher.status = '탈퇴요청'`, `switchTab('teachers')`, 안내바로 스크롤 |
+| `#adm-teacher-activebar` | `탈퇴요청 선생님만 보는 중 · 활동 상태가 ‘탈퇴요청’인 선생님 N명 · 전체 M명 중` + `[전체 보기]`(`data-admin-action="adm-teacher-clearstatus"` → 활동 상태 필터만 해제하고 탭 활성 복귀) |
+| `loadTeachers()` | 활성(`m_lesson_yn=1`)·비활성(과목·구분 있음)에 더해 **`m_status=eq.탈퇴요청`** 행을 한 번 더 받아 `m_user_no` 기준 중복 제거 후 합침 — 비활성·과목 없음이라 기존 두 조회에서 빠지던 탈퇴요청 선생님도 메뉴 건수와 같은 기준으로 목록에 나온다 |
+| `.adm-fgrid` (`teachersPanel`) | 12칸 순서 재배치 — 시·도(`adm-t-sido`) → 구·군(`adm-t-sigungu`) → 동·지역명(`adm-t-dong`) → 과목(`adm-t-subject`) → 세부 악기(`adm-t-kind`) → 전공 인증(`adm-t-verified`) → 활동 구분(`adm-t-statusf`) → 성별(`adm-t-sex`) → 현행화 여부(`adm-t-prof`) → 경력(`adm-t-career`) → 학력·구분(`adm-t-edu`) → 레슨 대상(`adm-t-target`). ID·옵션·연동 로직은 그대로 |
+| `style.css` | `.adm-tab-withdraw`(inline-flex·gap), `.adm-tab-n`(건수 숫자) 추가, `.adm-summary` 8칸 |
+| `index.html` | 자산 쿼리 7곳 `?v=20261219a` → **`?v=20261219b`** (`og-image.png?v=20261216c` 유지) |
+
+### 2. 검증 (실DB 쓰기 0건 · 실발송 0건)
+
+- **UI 모의 Playwright `_test/withdraw-tab-20261219b.py` — PC(1440×1000)·모바일(390×844) 합계 108/108 통과** (Supabase REST·RPC 모의 응답, 픽스처: 활성 3·비활성 1·휴식 1·탈퇴요청 3(활성 유지 1, 비활성 1, 비활성·과목 없음 1))
+  - 메뉴 `탈퇴요청 (3)`·aria-label 3명, 요약 카드 `탈퇴요청` 숫자 3·라벨·힌트·`탈퇴요청만 보기 →`, 카드 8장(PC 한 줄 8·모바일 한 줄 2)·글자 잘림 0·가로 넘침 0, 메뉴 순서 `레슨 신청 관리 → 선생님 관리 → 탈퇴요청`
+  - 필터 12칸 라벨·ID DOM 순서가 위 순서와 정확히 일치, 전체 7명(탈퇴요청 3 포함) 표시
+  - 회귀: `시·도=인천` → 구·군 활성(연수구·남동구·서구)·5명 → `구·군=연수구` 3명 → `과목=피아노` → 세부 악기 옵션이 피아노 코드(`1:*`)로 바뀌고 2명 → `1:3` 유지 → `필터 초기화` 7명·전부 비움
+  - 서울+강남 필터가 걸린 상태에서 `탈퇴요청` 클릭 → 활동 구분 `탈퇴요청` 자동 선택, 나머지 11개 필터 초기화, 탈퇴요청 선생님만 3명(최지우·정하은·한지우 — 과목 없는 정하은 포함), 전 행 탈퇴요청 배지
+  - 탭 활성: `탈퇴요청` `.active`·`aria-selected=true`, `선생님 관리` 비활성, 활성 탭이 모바일 탭 줄 안에 보이게 스크롤됨 / 안내바 문구·3명·`전체 보기`
+  - 이름 클릭 → 상세 열림·`탈퇴요청` 표시·`[삭제]` 버튼 노출 → 확인창 → `삭제 확정` → 모의 RPC `ln_admin_delete_teacher` 1건(`p_teacher_no=3004`, `p_purge_history=false`) → 토스트·상세 닫힘·목록 2명·메뉴/카드 `2`로 갱신
+  - 안내바 `전체 보기` → 상태 필터 해제·6명, 탭 활성 `선생님 관리`로 복귀·안내바 숨김. 드롭다운으로 `탈퇴요청` 직접 선택·요약 카드 클릭도 같은 동작
+  - 0건 시나리오(별도 컨텍스트): 메뉴 `탈퇴요청 (0)`·카드 0·빈 목록 안내·총 0명·안내바 `0명`·탭 활성 유지
+  - 공통: 문서·필터 카드 가로 넘침 0, 콘솔 오류 0, Supabase 테이블 쓰기 0, Edge Function·솔라피 0, 외부 요청 0, 4xx/5xx 0, 쓰기 RPC는 모의 삭제 1건뿐
+  - 스크린샷 `downloads/lessonnara-20261219b/` — `dashboard-withdraw-count-{pc,mobile}.png`, `fgrid-order-{pc,mobile}.png`, `withdraw-tabs-active-{pc,mobile}.png`, `withdraw-filtered-{pc,mobile}.png`, `withdraw-detail-{pc,mobile}.png`, `withdraw-zero-pc.png`, `report-withdraw-tab-20261219b.json`
+- **회귀**: `_test/search-area-subject-20261218g.py pc` 63/63 · `mobile` 63/63 통과, `_test/parent-summary-20261219a.py` 73/73 통과.
+
+### 3. 배포
+
+- DB·Edge Function 변경 0건(`send-alimtalk` v10 그대로).
+- `index.html` 자산 쿼리 7곳 `?v=20261219a` → **`?v=20261219b`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `ab74a92` · `gh-pages` `e67c4ea`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `c1ea803` · `gh-pages` `9b0cbe2`.
+
+### 4. 라이브 확인
+
+- **라이브 읽기 전용(`_test/live-20261219b.py`) — PC 59/59 · 모바일 59/59 통과** — 세 주소 모두 자산 7곳 `?v=20261219b`(옛 `20261219a` 없음, `og-image.png?v=20261216c` 유지), **`index.html`·`admin.js`·`app.js`·`data.js`·`api.js`·`i18n.js`·`match.js`·`style.css` 로컬과 SHA-256 바이트 일치**(세 주소 동일):
+  - `admin.js` `deedccb266c18e9a3c187b58867c177bb32dc146ece3b8ea80e66d234cf2b475` (로컬 `assets/js/admin.js`와 동일)
+  - `index.html` `2287b74a9407076e95a35f9cc963cda1d4ef4f9a4c856208ebf36bd03be497e0` (로컬 `index.html`과 동일)
+  - `style.css` `d71126062da11c05152a024640bdf7d590d798bd46d69e36a253f713424f0f5a` (로컬 `assets/css/style.css`와 동일)
+- `admin.js` 새 마커(`adm-tab-withdraw`·`adm-tab-withdraw-n`·`tab-withdraw`·`paintWithdrawCount`·`syncWithdrawTab`·`adm-teacher-clearstatus`·`summaryCard('탈퇴요청', 'withdraw', '탈퇴 처리 대기 선생님', …)`·`m_status=eq.' + enc('탈퇴요청')`·필터 12칸 생성 문자열 순서 시·도→…→레슨 대상) 확인, 옛 배치(`adm-fgrid">` 첫 칸 `활동 구분`) 제거 확인. `style.css` 8칸 요약·탭 스타일 확인. 기존 회귀 마커(`parentSummaryText`·`feeEstimate`·`adm-ts-area`·`match-ts-alimtalk`·`adm-name-toggle`·`match-rec-alimtalk`·`ln_admin_match_revert`·`openAlimtalkEdit`·`adm-logout-btn`) 유지.
+- 라이브 `#/admin` 로그인 화면 정상(로그인 시도 없음), 홈 가로 넘침 0, 콘솔 오류 0, Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건.
+
+### 5. 남은 확인
+
+- 관리자 실계정 비밀번호는 공유되지 않아 UI 검증은 **모의 세션·모의 데이터(가상 선생님 7명, 탈퇴요청 3명)** 로 했다. 제이 님이 실계정 `#/admin`에서 메뉴 `탈퇴요청 (N)`·상단 `탈퇴요청` 카드를 눌러 실계정 기준 목록·건수가 맞는지, 이름 클릭 → `[삭제]`까지 그대로 이어지는지 한 번 확인해 주시면 좋다.
+- 메뉴 건수는 `t_member`의 `m_status=eq.탈퇴요청` 전체 행을 센다. 선생님 계정이 아닌 일반 회원 중 `탈퇴요청` 상태가 있다면 건수에 포함될 수 있고, 목록에는 `선생님 관리` 탭 조회 결과 중 탈퇴요청만 표시된다(실데이터 확인 필요 시 알려 주시면 기준을 더 좁힐 수 있다).
