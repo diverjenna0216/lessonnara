@@ -951,6 +951,8 @@ window.LNAdmin = (function () {
         summaryCard('대기 중', 'wait', '아직 처리하지 않은 신청', null, 'tab-pending') +
         summaryCard('서류 검토 대기', 'verify', '서류 확인 후 인증 승인', null, 'tab-verify-queue', '검토 대기만 보기 →') +
         summaryCard('현행화 완료', 'profile', '확인 안 한 현행화 완료', null, 'tab-profile-done', '미확인만 보기 →') +
+        /* 2026-12-19 제이(@jei338) 요청 — 탈퇴요청 선생님 바로가기 */
+        summaryCard('탈퇴요청', 'withdraw', '탈퇴 처리 대기 선생님', null, 'tab-withdraw', '탈퇴요청만 보기 →') +
         summaryCard('선생님', 'teacher', '공개 노출 선생님') +
         summaryCard('전체 회원', 'member', '가입 회원 전체') +
         summaryCard('오늘 방문자', 'visit', '누적 –명 · 어제 –명', 'adm-card-visit') +
@@ -958,6 +960,8 @@ window.LNAdmin = (function () {
       '<div class="adm-tabs" role="tablist" aria-label="관리자 메뉴">' +
         tabBtn('lessons', '레슨 신청 관리') +
         tabBtn('teachers', '선생님 관리') +
+        /* 탈퇴요청 바로가기 탭 — 선생님 관리 탭에 ‘활동 구분: 탈퇴요청’ 필터를 걸어 연다 (2026-12-19) */
+        '<button class="adm-tab adm-tab-withdraw" type="button" role="tab" id="adm-tab-withdraw" data-admin-action="tab-withdraw" aria-selected="false" aria-controls="adm-panel" aria-label="탈퇴요청 선생님만 보기">탈퇴요청 <span class="adm-tab-n" id="adm-tab-withdraw-n">(0)</span></button>' +
         tabBtn('match', '매칭·설정') +
         tabBtn('calendar', '📅 일정 캘린더') +
         tabBtn('members', '전체 회원') +
@@ -995,6 +999,9 @@ window.LNAdmin = (function () {
     apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_verify_photo_path=not.is.null',
       'm_verified=not.is.true', 'm_status=not.in.' + enc('(탈퇴,탈퇴요청)')])
       .then((r) => setCount('verify', r.total)).catch(() => {});
+    /* 탈퇴요청: 상태가 ‘탈퇴요청’인 회원 수 — 메뉴 ‘탈퇴요청 (N)’·요약 카드에 함께 표시 (2026-12-19) */
+    apiGet('t_member', ['select=m_user_no', 'limit=1', 'm_status=eq.' + enc('탈퇴요청')])
+      .then((r) => paintWithdrawCount(r.total)).catch(() => {});
     /* 현행화 완료 카드 = ‘현행화는 했는데 관리자가 아직 확인하지 않은’ 인원 (2026-12-15 제이 요청)
        선생님 관리 탭 ‘현행화 완료 (미확인)’ 필터와 같은 기준을 RPC(ln_admin_profile_review_stats)가 센다.
        (PostgREST 필터로는 m_profile_updated_at > m_profile_reviewed_at 같은 컬럼 간 비교를 할 수 없어 RPC 사용) */
@@ -1021,6 +1028,34 @@ window.LNAdmin = (function () {
     const el = document.getElementById('adm-count-' + key);
     if (el) el.textContent = num(v);
   }
+  /* 탈퇴요청 건수 — 요약 카드 숫자와 메뉴 ‘탈퇴요청 (N)’ 글자를 함께 갱신 */
+  function paintWithdrawCount(v) {
+    const n = Number(v) || 0;
+    setCount('withdraw', n);
+    const tabN = document.getElementById('adm-tab-withdraw-n');
+    if (tabN) tabN.textContent = '(' + num(n) + ')';
+    const tab = document.getElementById('adm-tab-withdraw');
+    if (tab) tab.setAttribute('aria-label', '탈퇴요청 선생님 ' + num(n) + '명만 보기');
+  }
+  /* ‘탈퇴요청’ 탭과 ‘선생님 관리’ 탭 활성 표시 — 탈퇴요청 필터로 보고 있을 때는 ‘탈퇴요청’만 활성 */
+  function syncWithdrawTab() {
+    const btn = document.getElementById('adm-tab-withdraw');
+    if (!btn) return;
+    const on = state.tab === 'teachers' && state.teacher.status === '탈퇴요청';
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', String(on));
+    const t = document.querySelector('[data-admin-action="tab"][data-tab="teachers"]');
+    if (t) {
+      const tOn = state.tab === 'teachers' && !on;
+      t.classList.toggle('active', tOn);
+      t.setAttribute('aria-selected', String(tOn));
+    }
+    if (on && btn.parentElement) {
+      const rail = btn.parentElement;
+      const left = btn.offsetLeft - (rail.clientWidth - btn.offsetWidth) / 2;
+      rail.scrollLeft = Math.max(0, left);
+    }
+  }
 
   /* ---------- tabs & panels ---------- */
   function switchTab(tab, force) {
@@ -1036,6 +1071,7 @@ window.LNAdmin = (function () {
         rail.scrollLeft = Math.max(0, left);
       }
     });
+    syncWithdrawTab();
     const panel = document.getElementById('adm-panel');
     if (!panel) return;
     if (!force) paintVisitStats();
@@ -1175,15 +1211,16 @@ window.LNAdmin = (function () {
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-csv" data-status="비활성">비활성 선생님 현행화 링크 CSV</button>' +
         '<button class="btn btn-primary btn-sm adm-prof-batch" type="button" data-admin-action="profile-batch" title="이관·미현행화 선생님 중 최근순 100명에게 ‘선생님 정보 업데이트 안내’ 알림톡을 보냅니다 (확인 창에서 명단·본문 확인 후 발송)">최근순 100명 알림톡 발송</button>' +
       '</div>' +
+      /* 2026-12-19 제이(@jei338) 요청 — 필터 칸 순서를 지역 → 과목 → 나머지로 재배치 */
       '<div class="adm-fgrid">' +
-        fcell('활동 구분', selectHtml('adm-t-statusf', [['', '전체 (활성+비활성)'], ['active', '활성 (공개)'], ['inactive', '비활성 (미공개)'], ['미확인', '미확인'], ['휴식', '휴식'], ['탈퇴요청', '탈퇴요청']], s.status, 'adm-finput')) +
-        fcell('성별', selectHtml('adm-t-sex', [['', '전체'], ['2', '여자'], ['1', '남자']], s.sex, 'adm-finput')) +
-        fcell('과목', selectHtml('adm-t-subject', [['', '전체 과목'], ['1', '피아노'], ['2', '클래식악기'], ['3', '국악'], ['4', '실용음악'], ['5', '음악이론']], s.subject, 'adm-finput')) +
-        fcell('세부 악기', kindSelectHtml('adm-t-kind', s.subject, s.kind)) +
         fcell('시·도', selectHtml('adm-t-sido', [['', '전체']].concat(SIDO.map((d) => [d.key, d.key])), s.sido, 'adm-finput')) +
         fcell('구·군', sigunguSelectHtml('adm-t-sigungu', 'teacher')) +
         fcell('동·지역명', '<input class="input adm-finput" id="adm-t-dong" type="search" value="' + esc(s.dong) + '" placeholder="예: 송도, 판교, 잠실" aria-label="동·지역명" />') +
+        fcell('과목', selectHtml('adm-t-subject', [['', '전체 과목'], ['1', '피아노'], ['2', '클래식악기'], ['3', '국악'], ['4', '실용음악'], ['5', '음악이론']], s.subject, 'adm-finput')) +
+        fcell('세부 악기', kindSelectHtml('adm-t-kind', s.subject, s.kind)) +
         fcell('전공 인증', selectHtml('adm-t-verified', [['', '전체'], ['queue', '검토 대기'], ['y', '인증'], ['n', '미인증']], s.verified, 'adm-finput')) +
+        fcell('활동 구분', selectHtml('adm-t-statusf', [['', '전체 (활성+비활성)'], ['active', '활성 (공개)'], ['inactive', '비활성 (미공개)'], ['미확인', '미확인'], ['휴식', '휴식'], ['탈퇴요청', '탈퇴요청']], s.status, 'adm-finput')) +
+        fcell('성별', selectHtml('adm-t-sex', [['', '전체'], ['2', '여자'], ['1', '남자']], s.sex, 'adm-finput')) +
         fcell('현행화 여부', selectHtml('adm-t-prof', [['', '전체'], ['unreviewed', '현행화 완료 (미확인)'], ['done', '현행화 완료 (전체)'], ['done_unverified', '현행화 완료 · 미인증'], ['undone', '현행화 미완료']], s.prof, 'adm-finput')) +
         fcell('경력', selectHtml('adm-t-career', [['', '전체'], ['3', '3년 이상'], ['5', '5년 이상']], s.career, 'adm-finput')) +
         fcell('학력·구분', selectHtml('adm-t-edu', [['', '전체'], ['college', '대졸 이상'], ['grad', '대학원']], s.edu, 'adm-finput')) +
@@ -1766,7 +1803,17 @@ window.LNAdmin = (function () {
       const order = 'order=m_visit_date.desc.nullslast,m_user_no.desc';
       const active = await apiGetAll('t_member', ['select=' + TEACHER_LIST_SELECT, 'm_lesson_yn=eq.1', order]);
       const inactive = await apiGetAll('t_member', ['select=' + TEACHER_LIST_SELECT, 'm_lesson_yn=eq.0', 'm_subject_1=not.is.null', 'm_teacher_type=not.is.null', order]);
-      const all = active.concat(inactive);
+      /* 2026-12-19 — 활동 상태가 ‘탈퇴요청’인 선생님은 위 두 조회에서 빠질 수 있어(비활성+과목 없음 등) 따로 받아 합칩니다.
+         메뉴 ‘탈퇴요청 (N)’ 건수와 목록이 같은 기준으로 보이게 하기 위해서입니다. */
+      const withdrawn = await apiGetAll('t_member', ['select=' + TEACHER_LIST_SELECT, 'm_status=eq.' + enc('탈퇴요청'), order]).catch(() => []);
+      const seenNo = {};
+      const all = [];
+      active.concat(inactive, withdrawn).forEach((x) => {
+        const k = String(x && x.m_user_no);
+        if (seenNo[k]) return;
+        seenNo[k] = 1;
+        all.push(x);
+      });
       all.sort((a, b) => {
         const da = a.m_visit_date ? String(a.m_visit_date) : '';
         const db = b.m_visit_date ? String(b.m_visit_date) : '';
@@ -1898,10 +1945,16 @@ window.LNAdmin = (function () {
   }
 
   function paintTeacherActiveBar() {
+    syncWithdrawTab();
     const box = document.getElementById('adm-teacher-activebar');
     if (!box) return;
     const s = state.teacher;
     let html = '';
+    if (s.status === '탈퇴요청') {
+      html += '<span class="adm-activebar-chip">탈퇴요청 선생님만 보는 중</span>' +
+        '<span class="adm-dim">활동 상태가 ‘탈퇴요청’인 선생님 ' + num(s.total) + '명 · 전체 ' + num((s.all || []).length) + '명 중</span>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="adm-teacher-clearstatus">전체 보기</button>';
+    }
     if (s.verified === 'queue') {
       html += '<span class="adm-activebar-chip">전공 인증 ‘검토 대기’만 보는 중</span>' +
         '<span class="adm-dim">서류 사진이 올라온 미인증 선생님 · 전체 ' + num((s.all || []).length) + '명 중 ' + num(s.total) + '명</span>' +
@@ -6257,10 +6310,28 @@ window.LNAdmin = (function () {
         if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
         break;
       }
+      /* 메뉴 ‘탈퇴요청’·상단 카드 → 선생님 관리 탭에서 활동 상태 ‘탈퇴요청’만, 나머지 필터는 초기화 (2026-12-19) */
+      case 'tab-withdraw': {
+        const keep = state.teacher.all;
+        state.teacher = blankTeacher(keep);
+        state.teacher.status = '탈퇴요청';
+        switchTab('teachers');
+        const bar = document.getElementById('adm-teacher-activebar');
+        if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        break;
+      }
       /* ‘검토 대기’ 안내바의 전체 보기 → 인증 필터만 해제 */
       case 'adm-teacher-clearbar': {
         state.teacher.verified = '';
         const sel = document.getElementById('adm-t-verified');
+        if (sel) sel.value = '';
+        applyTeacherFilters(true);
+        break;
+      }
+      /* ‘탈퇴요청’ 안내바의 전체 보기 → 활동 상태 필터만 해제 */
+      case 'adm-teacher-clearstatus': {
+        state.teacher.status = '';
+        const sel = document.getElementById('adm-t-statusf');
         if (sel) sel.value = '';
         applyTeacherFilters(true);
         break;
