@@ -2547,3 +2547,53 @@ lessonnara-renewal/
 
 - 관리자 실계정 비밀번호는 공유되지 않아 UI 검증은 **모의 세션·모의 데이터(가상 선생님 7명, 탈퇴요청 3명)** 로 했다. 제이 님이 실계정 `#/admin`에서 메뉴 `탈퇴요청 (N)`·상단 `탈퇴요청` 카드를 눌러 실계정 기준 목록·건수가 맞는지, 이름 클릭 → `[삭제]`까지 그대로 이어지는지 한 번 확인해 주시면 좋다.
 - 메뉴 건수는 `t_member`의 `m_status=eq.탈퇴요청` 전체 행을 센다. 선생님 계정이 아닌 일반 회원 중 `탈퇴요청` 상태가 있다면 건수에 포함될 수 있고, 목록에는 `선생님 관리` 탭 조회 결과 중 탈퇴요청만 표시된다(실데이터 확인 필요 시 알려 주시면 기준을 더 좁힐 수 있다).
+
+## 65) `#/admin` **선생님 목록 행 [삭제]** + **탈퇴요청 일괄 삭제**(이력 없는 선생님만) (2026-12-19, v=20261219c)
+
+제이(@jei338) 님 개인 비서 요청 — ① `선생님 관리`(`탈퇴요청` 포함) 목록의 각 선생님 행에 `[삭제]` 버튼을 추가하고, 상세로 들어가지 않고 바로 실수 방지 확인 모달(`#adm-tdel-back`)을 띄워 삭제한다. 1차 확인은 `ln_admin_delete_teacher({ p_teacher_no, p_purge_history: false })`, RPC가 `needs_confirm`(매칭 이력 있음)을 돌려주면 모달 안에서 매칭 후보·응답 이력·현행화 토큰·변경 기록 건수와 남는 회원 기록을 보여 주며 `[이력까지 삭제]`(`p_purge_history: true`)를 한 번 더 확인한다. ② `탈퇴요청` 안내바에 **`[이력 없는 탈퇴요청 일괄 삭제 (N명)]`** 버튼을 두고, 확인 모달 뒤 순차로 `p_purge_history: false`를 호출해 이력 없는 선생님만 삭제하고 `needs_confirm`이 돌아온 선생님은 자동으로 건너뛴다. **프론트엔드만 수정 — DB·Edge Function 변경 0건, 실DB 쓰기 0건·실발송 0건.**
+
+### 1. 화면 (`assets/js/admin.js` · `assets/css/style.css` · `index.html`)
+
+| 위치 | 변경 |
+|---|---|
+| `paintTeachers()` `.adm-doccell` | 각 선생님 행 마지막에 `[삭제]` 버튼(`adm-rowdel adm-danger adm-trowdel`, `data-admin-action="teacher-delete-row"`, `data-id`, `aria-label`에 이름·회원번호) 추가. 행 자체의 `teacher-open`보다 안쪽 버튼이 먼저 잡히는 기존 위임 클릭 방식 그대로라 상세는 열리지 않는다 |
+| `paintTeacherActiveBar()` (`s.status === '탈퇴요청'`) | `withdrawBatchTargets()`로 현재 필터된 `탈퇴요청` 선생님 수를 세어 1명 이상이면 `[이력 없는 탈퇴요청 일괄 삭제 (N명)]`(`data-admin-action="teacher-withdraw-batch"`, `btn btn-ghost btn-sm adm-danger adm-wd-batch`) 노출, 0명이면 숨김 |
+| `applyTeacherRemoved(id, r)` (신규) | 삭제 성공 공통 처리 — `state.teacher.all`에서 제거, 현재 열린 상세(`#adm-teacher-detail`)가 그 선생님이면 `clearDetailBox('teacher')`·`dropDetailHistory()`, `applyTeacherFilters()`·`paintCounts()`·토스트. 기존 상세 `deleteTeacher()` 성공 분기도 이 helper를 쓰도록 정리 |
+| `askDeleteTeacherRow(id, btn)` (신규) | 1차 확인 모달 — 제목 `선생님 삭제 확인`, `‘이름’ 선생님 · 회원번호 · 연락처`, `‘이름’ 선생님을 삭제할까요?`, `[삭제 확정]`(`data-admin-action="tdel-row-ok"`, `data-purge="false"`)/`[취소]` |
+| `tdelRowOk(id, purge, btn)` (신규) | `ln_admin_delete_teacher` 호출. `ok:true` → 모달 닫고 `applyTeacherRemoved`. `needs_confirm:true` → `tdelSecondConfirmHtml()`로 2차 확인(매칭 후보·응답 이력 N건 · 현행화 토큰 N건 · 변경 기록 N건, 남는 레슨 신청 글·게시글·댓글 안내) + `[이력까지 삭제]`(`data-purge="true"`) 버튼. 실패는 토스트 후 버튼 복구 |
+| `askBatchDeleteWithdraw()` · `tdelBatchOk(btn)` (신규) | 확인 모달(대상 N명·명단 40명까지·`매칭 이력이 없는 선생님만 삭제되고, 매칭 이력이 있는 선생님은 자동으로 건너뜁니다` 안내) → `[일괄 삭제 실행]` → 순차 `ln_admin_delete_teacher(p_purge_history:false)`(진행 `i / N · 이름 (#번호)` 표시). `ok`는 삭제 완료, `needs_confirm`은 건너뜀 기록, 오류는 실패 기록 후 계속. 끝나면 목록·건수 갱신 + 결과 모달 `총 N명 삭제 완료 · 매칭 이력으로 M명 건너뜀(이름) — 건너뛴 선생님은 개별 [삭제] 버튼으로 이력 확인 후 처리해 주세요` 와 토스트 |
+| 모달 공통 | `#adm-tdel-back`(`.adm-modal-back`·`.adm-modal.adm-tdel-modal`), `[tdel-close]`·배경 클릭(`tdel-backdrop`)·`Escape`로 닫기(작업 중에는 닫지 않음), `document.body.adm-modal-open` |
+| `style.css` | `.adm-row-teacher .adm-trowdel`(30px·11.5px, 모바일 38px·12.5px), `.adm-wd-batch`, `.adm-tdel-modal`(540px, 모바일 전체폭), `.adm-tdel-lead/.adm-tdel-note/.adm-tdel-names/.adm-tdel-prog/.adm-tdel-result(.ok)`, `.btn-primary.adm-danger:hover`가 뒤쪽 `.btn-primary:hover`(차콜)에 덮이지 않게 빨간색 유지(`#912018`) |
+| `index.html` | 자산 쿼리 7곳 `?v=20261219b` → **`?v=20261219c`** (`og-image.png?v=20261216c` 유지) |
+
+### 2. 검증 (실DB 쓰기 0건 · 실발송 0건)
+
+- **UI 모의 Playwright `_test/teacher-row-delete-20261219c.py` — PC(1440×1000)·모바일(390×844) 합계 70/70 통과** (Supabase REST·RPC 모의 응답, 픽스처: 활성 3·비활성 1·휴식 1·탈퇴요청 3(최지우 3004·정하은 3005·한지우 3006, 한지우만 매칭 후보 3·토큰 1·로그 2·레슨 신청 글 1))
+  - 목록 7개 행 모두 `[삭제]` 버튼(`adm-doccell` 마지막) · 라벨 `삭제` · aria-label에 선생님 이름·회원번호 · 문서/행/버튼칸 가로 넘침 0 · 버튼 행 밖 이탈 0 · 버튼 겹침 0 (PC·모바일)
+  - `[삭제]` 클릭 → 상세는 열리지 않고 1차 모달만 열림 · `[취소]`/`Escape`/배경 클릭 → 모달 닫힘·RPC 0건
+  - 매칭 이력 없는 김하늘(3001) → 1차 모달 → `[삭제 확정]` → 모의 RPC 1건(`p_teacher_no=3001`, `p_purge_history=false`) → 모달 닫힘·토스트 `‘김하늘’ … 삭제했습니다`·목록 6명·활성 카드 4→3·탈퇴요청 메뉴/카드 `(3)` 유지
+  - 매칭 이력 있는 한지우(3006) → 1차 호출 `purge=false` 뒤 `needs_confirm` → 2차 모달(안내 문구 + `매칭 후보·응답 이력 3건 · 현행화 토큰 1건 · 변경 기록 2건`, `레슨 신청 글 1건은 회원 기록이라 그대로 남습니다`) → `[이력까지 삭제]`(`purge=true`, 2건째 RPC) → 목록 6명·한지우 사라짐·탈퇴요청 `(2)` 갱신
+  - `탈퇴요청` 탭(3명) 안내바 `[이력 없는 탈퇴요청 일괄 삭제 (3명)]` → 확인 모달(3명·명단·자동 건너뜀 안내) → `[일괄 삭제 실행]` → 순차 RPC 3건(`3004→3005→3006`, 모두 `purge=false`) → 결과 `총 2명 삭제 완료 · 매칭 이력으로 1명 건너뜀(한지우)` + `건너뛴 선생님은 개별 [삭제] 버튼으로 이력 확인 후 처리해 주세요`(매칭 후보 3건) → 목록에 한지우 1명만 남고 상단 건수 `1`·메뉴/카드 `탈퇴요청 (1)`·안내바 버튼 `(1명)`으로 갱신 → `[닫기]`
+  - 0건 시나리오: 탈퇴요청 0명일 때 일괄 삭제 버튼 없음·`전체 보기`만
+  - 공통: 가로 넘침 0, 콘솔 오류 0, Supabase 테이블 쓰기 0, Edge Function·솔라피 0, 외부 요청 0, 4xx/5xx 0, 쓰기 RPC는 모의 `ln_admin_delete_teacher`뿐
+  - 스크린샷 `downloads/lessonnara-20261219c/` — `teacher-list-delete-btn-{pc,mobile}.png`, `teacher-row-delete-btn-element-{pc,mobile}.png`, `row-delete-confirm1-{pc,mobile}.png`, `row-delete-confirm2-{pc,mobile}.png`, `withdraw-bulk-bar-{pc,mobile}.png`, `withdraw-bulk-confirm-{pc,mobile}.png`, `withdraw-bulk-result-{pc,mobile}.png`, `report-teacher-row-delete-20261219c.json`, `live-admin-login-{pc,mobile}.png`, `live-report-{pc,mobile}.json`
+- **회귀**: `_test/withdraw-tab-20261219b.py` PC·모바일 108/108 통과(상세 `[삭제]` 흐름 포함), `_test/search-area-subject-20261218g.py` pc 63/63 · mobile 63/63 통과, `_test/parent-summary-20261219a.py` 73/73 통과.
+
+### 3. 배포
+
+- DB·Edge Function 변경 0건(`send-alimtalk` v10 그대로).
+- `index.html` 자산 쿼리 7곳 `?v=20261219b` → **`?v=20261219c`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `3395673` · `gh-pages` `b1b4381`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `42993cf` · `gh-pages` `cee8869`.
+
+### 4. 라이브 확인
+
+- **라이브 읽기 전용(`_test/live-20261219c.py`) — PC 68/68 · 모바일 68/68 통과** — 세 주소 모두 자산 7곳 `?v=20261219c`(옛 `20261219b` 없음, `og-image.png?v=20261216c` 유지), **`index.html`·`admin.js`·`app.js`·`data.js`·`api.js`·`i18n.js`·`match.js`·`style.css` 로컬과 SHA-256 바이트 일치**(세 주소 동일):
+  - `admin.js` `2617b1daca479ec414583b4fdbc56b7469d5f17f92f758465e0d587308e49c2d` (로컬 `assets/js/admin.js`와 동일)
+  - `index.html` `7115f2acde677fd7d18881879d05f3271a4110d118d5e2e8eedf2c31e2184728` (로컬 `index.html`과 동일)
+  - `style.css` `213d60112ba6bfd626829ca2b79a5128ad719f44bbcb805aa5c1392a5a7c27c0` (로컬 `assets/css/style.css`와 동일)
+- `admin.js` 새 마커(`teacher-delete-row`·`askDeleteTeacherRow`·`applyTeacherRemoved`·`openTeacherDeleteModal`·`tdelSecondConfirmHtml`·`tdelRowOk`·`tdelBatchOk`·`askBatchDeleteWithdraw`·`withdrawBatchTargets`·`#adm-tdel-back`·`#adm-tdel-body`·`#adm-tdel-result`·`이력 없는 탈퇴요청 일괄 삭제 (`·`매칭 이력으로 `·`건너뛴 선생님은 개별 [삭제] 버튼으로 이력 확인 후 처리해 주세요`·`이력까지 삭제`·`p_purge_history: purge === true`·클릭 case 4개) 확인. `style.css` 새 마커(`.adm-row-teacher .adm-trowdel`·`.adm-wd-batch`·`.adm-tdel-modal`·`.adm-tdel-result`·`.btn-primary.adm-danger:hover…`) 확인. 기존 회귀 마커(`adm-tab-withdraw`·`tab-withdraw`·`paintWithdrawCount`·`syncWithdrawTab`·`adm-teacher-clearstatus`·필터 12칸 순서·`parentSummaryText`·`feeEstimate`·`adm-ts-area`·`match-ts-alimtalk`·`adm-name-toggle`·`match-rec-alimtalk`·`ln_admin_match_revert`·`openAlimtalkEdit`·`adm-logout-btn`) 유지.
+- 라이브 `#/admin` 로그인 화면 정상(로그인 시도 없음), 홈 가로 넘침 0, 콘솔 오류 0, Edge Function·솔라피 호출 0건, Supabase 테이블 쓰기 0건.
+
+### 5. 남은 확인
+
+- 관리자 실계정 비밀번호는 공유되지 않아 UI 검증은 **모의 세션·모의 데이터(가상 선생님 7명, 탈퇴요청 3명 — 한지우만 매칭 이력 있음)** 로 했다. 제이 님이 실계정 `#/admin`에서 ① `선생님 관리`/`탈퇴요청` 목록의 `[삭제]` 버튼과 확인 모달, ② `탈퇴요청` 안내바의 `[이력 없는 탈퇴요청 일괄 삭제 (N명)]` → 결과 안내까지 실제 화면으로 한 번 확인해 주시면 좋다.
+- 일괄 삭제는 지금 보고 있는 필터(`탈퇴요청` + 추가 필터가 걸려 있으면 그것까지 적용) 결과 중 `m_status='탈퇴요청'`인 선생님을 대상으로 한다. `needs_confirm`(매칭 이력 있음)으로 건너뛴 선생님은 지우지 않고 목록에 남으므로, 필요하면 개별 `[삭제]` → `[이력까지 삭제]`로 이력 확인 후 처리하면 된다.
