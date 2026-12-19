@@ -4053,6 +4053,15 @@ window.LNAdmin = (function () {
 
   function eduCleanOf(v) { return API.eduClean ? API.eduClean(v) : String(v == null ? '' : v).trim(); }
 
+  /* 통합 요약용 간결 레슨비 — feeEstimate(l)의 `14만원~ (월 4회 기준)`을 `월4회 기준 14만원~`로 바꾼다.
+     2026-12-19 제이(@jei338) 님 요청: `주1회 50분 월4회 기준 15만원 진행 예정` 형태 (요금표에 없으면 '') */
+  function feePlanText(l) {
+    const est = String(feeEstimate(l) || '');
+    const m = est.match(/^(.+?)\s*\((월 [48]회) 기준\)$/);
+    if (!m) return '';
+    return m[2].replace(/\s+/g, '') + ' 기준 ' + m[1];
+  }
+
   /* 선생님 1명 → 통합 요약 한 줄 (성함·연락처 없음, 빈 항목은 통째로 빠짐) */
   function parentLineOf(c, st) {
     c = c || {};
@@ -4072,34 +4081,36 @@ window.LNAdmin = (function () {
       if (edu) parts.push(edu);
       const career = API.label(API.CAREER, c.career) || (typeof c.career === 'string' ? c.career : '');
       if (career) parts.push('레슨경력 ' + career);
-      const intro = briefText(c.intro || '', 90);
+      const intro = briefText(c.intro || '', 200);
       if (intro) parts.push(intro);
     } else {
       parts.push('과목 ' + subjText(c.subject_1 || l.subject_1, c.kind_1 || l.kind_1));
-      if (c.apply_note) parts.push(briefText(c.apply_note, 90));
+      if (c.apply_note) parts.push(briefText(c.apply_note, 200));
       parts.push('홈페이지 직접 지원 (학력·경력은 방문상담에서 확인)');
     }
     const avail = (c.avail_days || c.days || '') || '';
     if (avail) parts.push('가능요일 ' + briefText(avail, 60));
-    const timePart = [cntText(l.lesson_cnt), minText(l.lesson_min)].filter(Boolean).join(' ');
-    const fee = feeEstimate(l);
-    const plan = [timePart, fee ? '예상 레슨비 ' + fee : ''].filter(Boolean).join(' · ');
+    const timePart = [cntText(l.lesson_cnt).replace(/\s+/g, ''), minText(l.lesson_min)].filter(Boolean).join(' ');
+    const fee = feePlanText(l);
+    const plan = [timePart, fee].filter(Boolean).join(' ');
     if (plan) parts.push(plan + ' 진행 예정');
+    parts.push('무료 방문상담 진행 가능');
     return parts.filter((x) => x && String(x).trim()).join(' / ');
   }
 
-  /* 여러 명 통합 요약 — 제이 님이 준 양식 그대로 (머리말 / 1. 2. 3. / 맺음말) */
+  /* 여러 명 통합 요약 — 제이 님이 준 양식 그대로 (머리말 / 빈 줄 / 1. 2. 3. 사이 빈 줄 / 맺음말)
+     2026-12-19 제이(@jei338) 님 요청: 머리말 두 줄은 붙여서, 번호 항목 사이에는 빈 줄 1줄 */
   function parentSummaryMultiText(list, st) {
     const arr = (list || []).filter(Boolean);
     if (!arr.length) return '';
-    const head = ['안녕하세요. 기다려주셔서 감사합니다^^', '', '레슨가능하신 선생님 프로필 안내드립니다.'];
+    const head = ['어머니 안녕하세요. 기다려주셔서 감사합니다^^', '레슨가능하신 선생님 프로필 안내드립니다.'];
     const body = arr.map((c, i) => (i + 1) + '. ' + parentLineOf(c, st));
     const tail = [
-      '상담 원하시는 선생님으로 말씀해주시면 선생님 연락처와 성함 안내드린 후 선생님과 직접 전화상담 하실 수 있도록 진행 도와드릴께요.',
+      '상담 원하시는 선생님으로 말씀해주시면 선생님 연락처와 성함 안내드린 후 선생님과 직접 전화상담 하실 수 있도록 진행 도와드릴께요. 선생님들께서 스케쥴 확보 후 기다리고 계시므로 바쁘시겠지만 빠른 답변 주시면 감사하겠습니다^^',
       '',
       '어느분으로 안내 드릴까요?^^',
     ];
-    return head.concat([''], body, [''], tail).join('\n');
+    return head.concat([''], body.join('\n\n'), [''], tail).join('\n');
   }
 
   /* 1명 요약 — 기존 [학부모 전달용 요약] 복사·문자 문구 (개별 복사용) */
