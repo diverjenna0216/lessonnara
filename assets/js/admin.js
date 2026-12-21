@@ -2059,7 +2059,7 @@ window.LNAdmin = (function () {
             (birthLine(birthOf(r)) ? ' <span class="adm-birth">' + esc(birthLine(birthOf(r))) + '</span>' : '') + '</span>' +
           '<span class="adm-dim">' + esc(teacherSubject(r)) + '</span>' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-verify-copy" data-id="' + esc(r.m_user_no) + '">인증 요청 카톡 복사</button>' +
-          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="prof-alimtalk" data-id="' + esc(r.m_user_no) + '" title="' + esc(dash(r.m_name)) + ' 선생님께 ‘선생님 정보 업데이트 안내’ 알림톡을 보냅니다 (받는 분·내용 확인 후 발송)">알림톡 발송</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="verify-alimtalk" data-id="' + esc(r.m_user_no) + '" title="' + esc(dash(r.m_name)) + ' 선생님께 ‘선생님 전공 인증 안내’ 알림톡을 보냅니다 (받는 분·내용 확인 후 발송)">알림톡 발송</button>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="teacher-open" data-id="' + esc(r.m_user_no) + '">상세</button>' +
         '</div>').join('') +
         pager +
@@ -3872,6 +3872,55 @@ window.LNAdmin = (function () {
       if (r.status === 401) { sessionExpired(); return; }
       if (r.ok && r.data && r.data.ok === true) {
         toastAdmin('정보 업데이트 알림톡을 보냈습니다 — ' + (r.data.teacher || '선생님') + ' 선생님(' + (r.data.toMasked || '') + ')');
+        return;
+      }
+      if (r.status === 409) {
+        toastAdmin('발송되지 않았습니다 — ' + alimtalkError(r));
+        return;
+      }
+      toastAdmin('알림톡 발송 실패 — ' + alimtalkError(r));
+    } catch (err) {
+      toastAdmin('알림톡 서버에 연결하지 못했습니다. ' + ((err && err.message) || ''));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  /* ---------- 카카오 알림톡 (템플릿 4 · 선생님 전공 인증 안내 → 미인증 선생님) ----------
+     2026-12-21 제이(@jei338) 님 비서 요청. #/admin ‘✓ 인증 요청 카톡 문구 복사’ 미인증 목록의
+     [알림톡 발송] 버튼 전용이다(선생님 관리 목록·상세의 ‘정보 업데이트 알림톡’(profile_update)은 그대로).
+     선생님 1명씩 관리자가 직접 누른다(일괄 발송 없음 — 카카오 심사상 ‘수신자 액션에 의한 1회성 안내’).
+     누르면 ①서버 미리보기(dryRun) → ②확인창(받는 분 실명·연락처·보낼 내용) → ③발송.
+     #{선생님이름} 은 서버에서 smsMaskName 으로 마스킹되고(확인창 ‘받는 분’은 실명),
+     #{인증링크} 는 서버가 만든 본인 전용 링크(#/profile-update?token=…&verify=1)로 고정된다. */
+  async function sendVerifyGuideAlimtalk(teacherNo, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const p = await callAlimtalk({ templateKey: 'verify_guide', teacher_no: Number(teacherNo), dryRun: true });
+      if (p.status === 401) { sessionExpired(); return; }
+      if (!p.ok || !p.data || p.data.ok !== true) { toastAdmin(alimtalkError(p)); return; }
+      const d = p.data;
+      const lines = [
+        '[선생님 전공 인증 안내]',
+        '받는 분: ' + (d.teacher || '선생님') + ' 선생님 · ' + (d.toMasked || '연락처 확인 필요'),
+        '',
+        '── 보낼 내용 ──',
+        String(d.preview || ''),
+        '',
+      ];
+      if (d.alreadySent) lines.push('※ 이 선생님에게 이미 전공 인증 안내를 보낸 기록이 있습니다. 다시 보내면 두 번 받게 됩니다.', '');
+      lines.push(d.willBlock
+        ? '※ 템플릿이 ' + (d.templateStatusText || '검수 중') + ' 상태입니다. 지금은 실제 발송을 하지 않습니다.'
+        : '위 내용으로 선생님께 알림톡을 보낼까요?');
+      if (!window.confirm(lines.join('\n'))) return;
+      if (d.willBlock) {
+        toastAdmin('템플릿이 아직 ‘' + (d.templateStatusText || '검수 중') + '’ 상태라 발송하지 않았습니다. 검수 완료 후 보낼 수 있습니다.');
+        return;
+      }
+      const r = await callAlimtalk({ templateKey: 'verify_guide', teacher_no: Number(teacherNo) });
+      if (r.status === 401) { sessionExpired(); return; }
+      if (r.ok && r.data && r.data.ok === true) {
+        toastAdmin('전공 인증 안내 알림톡을 보냈습니다 — ' + (r.data.teacher || '선생님') + ' 선생님(' + (r.data.toMasked || '') + ')');
         return;
       }
       if (r.status === 409) {
@@ -6736,6 +6785,7 @@ window.LNAdmin = (function () {
         if (e.target === el) closeAlimtalkEdit();
         break;
       case 'prof-alimtalk': sendProfileAlimtalk(el.dataset.id, el); break;
+      case 'verify-alimtalk': sendVerifyGuideAlimtalk(el.dataset.id, el); break;
       /* 일괄 알림톡 (최근순 100명) — 2026-12-17 */
       case 'profile-batch': openProfileBatch(); break;
       case 'pb-send': startProfileBatch(el); break;
