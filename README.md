@@ -2597,3 +2597,60 @@ lessonnara-renewal/
 
 - 관리자 실계정 비밀번호는 공유되지 않아 UI 검증은 **모의 세션·모의 데이터(가상 선생님 7명, 탈퇴요청 3명 — 한지우만 매칭 이력 있음)** 로 했다. 제이 님이 실계정 `#/admin`에서 ① `선생님 관리`/`탈퇴요청` 목록의 `[삭제]` 버튼과 확인 모달, ② `탈퇴요청` 안내바의 `[이력 없는 탈퇴요청 일괄 삭제 (N명)]` → 결과 안내까지 실제 화면으로 한 번 확인해 주시면 좋다.
 - 일괄 삭제는 지금 보고 있는 필터(`탈퇴요청` + 추가 필터가 걸려 있으면 그것까지 적용) 결과 중 `m_status='탈퇴요청'`인 선생님을 대상으로 한다. `needs_confirm`(매칭 이력 있음)으로 건너뛴 선생님은 지우지 않고 목록에 남으므로, 필요하면 개별 `[삭제]` → `[이력까지 삭제]`로 이력 확인 후 처리하면 된다.
+
+## 66) `#/admin` 미인증 목록 **[알림톡 발송] → ‘선생님 전공 인증 안내’(`verify_guide`)** · `send-alimtalk` v11 (2026-12-21, v=20261221a)
+
+제이(@jei338) 님 개인 비서 요청 — 솔라피에서 새로 승인된 알림톡 템플릿 **`선생님 전공 인증 안내`**(`KA01TP2612180201163672W4pyDO8aRm`, 변수 `#{선생님이름}`·`#{인증링크}`)를 `send-alimtalk` Edge Function 과 `#/admin` **`✓ 인증 요청 카톡 문구 복사` 미인증 목록의 `[알림톡 발송]` 버튼**에 연동했다. 선생님 관리 목록·상세의 `[정보 업데이트 알림톡]`(`profile_update`)은 그대로 유지했다. **실발송 0건 · 실DB 쓰기 0건.**
+
+### 1. Edge Function `send-alimtalk` v11 — `templateKey: 'verify_guide'`
+
+| 항목 | 변경 |
+|---|---|
+| 템플릿 ID | `SOLAPI_TEMPLATE_ID_VERIFY`(Secret `SOLAPI_TEMPLATE_VERIFY_ID` 또는 `SOLAPI_TEMPLATE_ID_VERIFY` 로 변경 가능, 기본값 `KA01TP2612180201163672W4pyDO8aRm`) |
+| 승인본 미리보기 | `FALLBACK_CONTENT_VERIFY` — 2026-12-21 승인 본문 원문 그대로 |
+| 변수 2개 | `#{선생님이름}` = `smsMaskName` 마스킹(`김하늘`→`김*늘`, `이솔`→`이*`) / `#{인증링크}` = 서버 생성 `https://lessonnara.com/#/profile-update?token=<토큰>&verify=1`(전공 인증 카드로 바로 이동) |
+| 토큰·연락처 | `profile_update` 와 같이 관리자 권한 RPC `ln_admin_profile_token` 으로 조회(없으면 생성) |
+| 덮어쓰기 차단 | `EDITABLE_VARS.verify_guide = []` · `LOCKED_VARS.verify_guide = ["#{인증링크}"]` — 클라이언트 `variables` 를 보내도 무시(서버 값 고정) |
+| dryRun 응답 | `templateContent`(승인 본문 원문)·`variables`·`preview`(치환 완료)·`editableVariables`·`lockedVariables`·`appliedOverrides`·`ignoredOverrides`·`alreadySent`(기발송 기록 `v:<번>`) |
+| 발송 로그 | `ln_notify_log`(`kind='alimtalk'`, `ref_id='v:<선생님번호>'`, 수신번호 마스킹) |
+| 유지 | `match`·`parent_assigned`·`profile_update`(단건·100명 일괄·변수 편집 모달) 그대로 |
+
+### 2. 화면 (`assets/js/admin.js` · `index.html`)
+
+| 위치 | 변경 |
+|---|---|
+| `paintVerifyReq()` 미인증 목록 행 | `[알림톡 발송]` 버튼을 `data-admin-action="prof-alimtalk"` → **`"verify-alimtalk"`** 로 분리, `title` 을 ‘선생님 전공 인증 안내’ 안내로 변경 |
+| `sendVerifyGuideAlimtalk(teacherNo, btn)` (신규) | `templateKey: 'verify_guide'` 로 dryRun 미리보기 → `window.confirm` 확인창(`[선생님 전공 인증 안내]` · 받는 분 **실명**·마스킹 연락처 · 승인 본문 치환 미리보기 · 기발송 안내 시 1줄 · 검수 중이면 발송 안내) → 확인 시에만 발송 1건(권한 만료 401 처리·검수 중 `willBlock` 이면 발송 호출 없음·성공 토스트 `전공 인증 안내 알림톡을 보냈습니다 — 이름 선생님(010-****-5678)`) |
+| 클릭 위임 | `case 'verify-alimtalk': sendVerifyGuideAlimtalk(el.dataset.id, el); break;` 추가 |
+| 유지 | 선생님 관리 목록·상세의 `[정보 업데이트 알림톡]`(`data-admin-action="prof-alimtalk"` → `sendProfileAlimtalk` · `profile_update`) 2곳, `[인증 요청 카톡 복사]`·`[상세]` 버튼 |
+| `index.html` | 자산 쿼리 7곳 `?v=20261219c` → **`?v=20261221a`** (`og-image.png?v=20261216c` 유지) |
+
+### 3. 검증 (실발송 0건 · 실DB 쓰기 0건)
+
+- **함수 모의 `_test/send-alimtalk-verify-20261221a.mjs` — 60/60 통과** (실제 함수 소스를 Node 24 로 실행, 솔라피·Supabase 전부 mock): `verify_guide` dryRun(템플릿명·실명 teacher·마스킹 변수·`&verify=1` 링크·승인본 `templateContent`·`preview` 일치·locked `#{인증링크}`·`alreadySent`), override 4키 시도 전부 무시, 발송 payload(`templateId` 새 템플릿·`to`·변수 2개·`disableSms`)·로그 `v:102758` sent, 미승인 INSPECTING dryRun `willBlock`·발송 409 blocked, 인증 401/403, `teacher_no` 누락·모르는 키 400, 기발송 `alreadySent` true, 2자 이름 `이*` 마스킹, `profile_update`·`match`·`parent_assigned` 회귀.
+- **기존 회귀**: `send-alimtalk-edit-20261218d.mjs` 96/96 · `send-alimtalk-20261217b.mjs` 104/104 · `send-alimtalk-20261217c.mjs` 57/57 · `send-alimtalk-batch-20261218a.mjs` 155/155 · `notify-alimtalk-20261217c.mjs` 80/80 통과.
+- **UI 모의 `_test/verify-alimtalk-20261221a.py` — PC 52/52 · 모바일 52/52 통과** (Playwright, Supabase·Edge Function·솔라피 전부 모의 — 픽스처: 미인증 3명 김하늘·이솔·정지원 + 인증 1명 최유진)
+  - 미인증 목록 행 버튼 3종(`인증 요청 카톡 복사` → `알림톡 발송` → `상세`) · `verify-alimtalk` 3개 · `prof-alimtalk` 0개 · `title` ‘선생님 전공 인증 안내’ · 가로 넘침/겹침/잘림 0
+  - `[알림톡 발송]` 클릭 → dryRun 1건(`templateKey: 'verify_guide'`, `teacher_no`) → 확인창 1회: `[선생님 전공 인증 안내]`, `받는 분: 김하늘 선생님 · 010-****-5678`, `레슨나라 강사로 등록해 주신 김*늘 선생님께 안내드립니다.`, `▶ 서류 업로드 및 프로필 수정: https://lessonnara.com/#/profile-update?token=pf-tok-102758&verify=1`, `위 내용으로 선생님께 알림톡을 보낼까요?`, 미치환 `#{` 없음 → **확인창 취소 시 발송 호출 0건**
+  - (모의) 확인 시 dryRun 없는 호출 1건 + 성공 토스트 / 검수 중(INSPECTING) 확인해도 발송 0건 + 안내 / 기발송 기록 있음 `alreadySent` 안내 1줄
+  - 회귀: 선생님 관리 목록 `[정보 업데이트 알림톡]` 확인창(`[정보 업데이트 알림톡]` · `▶ 정보 확인·업데이트하기: …?token=pf-tok-102758` · `&verify=1` 없음) · payload `profile_update`, 상세 버튼 유지
+  - 브라우저 → 솔라피·실DB 쓰기·외부 요청 0건 · 콘솔 오류 0
+  - 스크린샷 `downloads/lessonnara-20261221a/` — `verify-list-open-{pc,mobile}.png`, `verify-list-card-{pc,mobile}.png`, `verify-btn-{pc,mobile}-element.png`, `confirm-window-{pc,mobile}.png`, `confirm-text-{pc,mobile}.txt`, `verify-guide-after-send-{pc,mobile}.png`, `profile-update-confirm-window-{pc,mobile}.png`, `teacher-detail-{pc,mobile}.png`, `verify-alimtalk-report-{pc,mobile}.json`
+- **라이브 모의 세션(`LIVE=1 _test/verify-alimtalk-20261221a.py`) — PC 53/53 · 모바일 53/53 통과** — 실제 `https://lessonnara.com/` 배포본을 불러와 같은 흐름을 확인(백엔드는 모의 · 실발송 0건 · 실DB 쓰기 0건). 스크린샷 `downloads/lessonnara-20261221a/live-mock/`.
+
+### 4. 배포
+
+- **Edge Function `send-alimtalk` v11 ACTIVE** (sha `ac0e6fb0cc62`) — `notify-new-entry` v25 유지. 무인증 POST 401 · anon+가짜 토큰 POST 401 · GET 405 · OPTIONS 204(CORS `https://lessonnara.com`) — 인증 전에는 어떤 분기로도 들어가지 않음(실발송·로그 쓰기 0건).
+- `index.html` 자산 쿼리 7곳 `?v=20261219c` → **`?v=20261221a`**, 네 곳 동기화: `diverjenna0216/lessonnara` `main` `59489e5` · `gh-pages` `5a1cdf2`(`CNAME` = `lessonnara.com` 유지), `diverjenna0216/jenna-office` 의 `lessonnara/` `main` `e68eab7` · `gh-pages` `d339e2d`.
+
+### 5. 라이브 확인
+
+- **라이브 읽기 전용(`_test/live-20261221a.py`) — PC 56/56 · 모바일 56/56 통과** — 세 주소 모두 자산 7곳 `?v=20261221a`(옛 `20261219c` 없음, `og-image.png?v=20261216c` 유지), **`index.html`·`admin.js`·`app.js`·`data.js`·`api.js`·`i18n.js`·`match.js`·`style.css` 로컬과 SHA-256 바이트 일치**(세 주소 동일):
+  - `admin.js` `e4fed668e9d4dd48d435f5cf529461639e4ec52d1af3de8a02e679ffa277387c` (로컬 `assets/js/admin.js`와 동일)
+  - `index.html` `02eda3f96deb37e70f0daaba1360ae233b34b29178db2b19e8657af37b570fa4` (로컬 `index.html`과 동일)
+  - `style.css` `213d60112ba6bfd626829ca2b79a5128ad719f44bbcb805aa5c1392a5a7c27c0` (변경 없음)
+- `admin.js` 새 마커(`data-admin-action="verify-alimtalk"` 1곳 · `sendVerifyGuideAlimtalk` · `templateKey: 'verify_guide'` · `[선생님 전공 인증 안내]` · `paintVerifyReq()` 안 버튼 = verify-alimtalk)와 기존 회귀 마커(`data-admin-action="prof-alimtalk"` 2곳 — 목록·상세, `sendProfileAlimtalk`, `profile_update`, `teacher-delete-row`, `adm-tab-withdraw`, `parentSummaryText`, `feeEstimate`, `openAlimtalkEdit` 등) 모두 유지. `#/admin` 로그인 화면 정상(로그인 시도 없음), 홈 가로 넘침 0, 콘솔 오류 0, Edge Function·솔라피 호출 0건, Supabase 쓰기 0건.
+
+### 6. 남은 확인
+
+- 관리자 실계정 비밀번호는 공유되지 않아 UI 검증은 모의 세션·모의 데이터로 했다. 제이 님이 실계정 `#/admin` → `선생님 관리` → `인증 요청 카톡 문구 복사` 미인증 목록에서 `[알림톡 발송]` → 확인창의 `‘선생님 전공 인증 안내’` 문구·링크를 확인한 뒤 실제 1건 발송해 보시면 된다(실발송은 제이 님 확인 후).
