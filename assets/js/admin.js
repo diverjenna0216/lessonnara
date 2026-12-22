@@ -485,7 +485,24 @@ window.LNAdmin = (function () {
 
   /* ---------- 선생님·레슨 조건 필터 (전체 행을 한 번 받아 정확히 대조) ---------- */
   const TEACHER_LIST_SELECT = 'm_user_no,m_name,m_sex,m_cell_1,m_cell_2,m_cell_3,m_cell_digits,m_kakao_id,m_email,m_addr_1,m_addr_2,m_post_1,m_visit_date,m_access_date,m_school_grade,m_grade_base_year,m_photo_path,m_subject_1,m_subject_kind_1,m_subject_2,m_subject_kind_2,m_instrument_name,m_career,m_teacher_type,m_school_1,m_school_2,m_school_3,m_major_1,m_major_2,m_major_3,m_graduation_1,m_edu_etc,m_introduction,m_etc,m_verified,m_lesson_student,m_lesson_style,m_hope_place,m_sido_1,m_sigungu_1,m_sigungu_2,m_sigungu_3,m_lesson_addr,m_lesson_yn,m_status,m_lesson_days,m_verify_status,m_verify_method,m_verify_note,m_verify_at,m_profile_updated_at,m_profile_reviewed_at,m_referrer_name,m_referrer_major,m_verify_photo_path,m_legacy_school_path,m_birth_year,m_birth_month,m_birth_day,m_birth_op,m_extra_instruments';
-  const LESSON_LIST_SELECT = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note,bd_admin_memo';
+  /* 2026-12-22(v=20261222c) — 레슨 신청 유입 경로(관리자 전용).
+     t_bbs_type_formail.bd_referral_source 컬럼은 마이그레이션(ln_referral_source_20261222c.sql)로 추가한다.
+     컬럼이 아직 없는 DB에서도 목록이 깨지지 않게: 컬럼 포함 조회가 실패하면(400) 컴럼 없이 다시 받는다.
+     이 값은 #/admin 안에서만 쓰고 공개 화면(#/lessons·상세·#/respond 등)에는 절대 내보내지 않는다. */
+  const LESSON_LIST_SELECT_BASE = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note,bd_admin_memo';
+  const LESSON_LIST_SELECT = LESSON_LIST_SELECT_BASE + ',bd_referral_source';
+  let lessonReferralCol = null;   /* null=아직 모름 · true=있음 · false=없음(마이그레이션 전) */
+  const REFERRAL_CHANNELS = ['네이버 검색', '네이버 블로그', '인스타그램', '당근마켓', '지인 추천', '구글 검색', '카페·커뮤니티', '기타'];
+  function referralChannelOf(v) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    const i = s.indexOf(':');
+    return (i > 0 ? s.slice(0, i) : s).trim();
+  }
+  function referralLabelOf(v) {
+    const s = String(v == null ? '' : v).trim();
+    return s || '';
+  }
 
   /* ---------- 레슨별 선생님 지원(댓글·홈페이지 직접 지원) 집계 ----------
      목록 카드에 ‘지원 N’ 배지를 바로 띄우기 위해, 댓글은 글번호만 한 번에 받아 세고
@@ -1402,6 +1419,7 @@ window.LNAdmin = (function () {
       '</div>' +
     '</div>' +
       '<p class="adm-note">조건에 맞는 레슨 신청 <b id="adm-lesson-total">–</b>건 <span id="adm-lesson-scope" class="adm-dim"></span></p>' +
+      '<div class="adm-refsum" id="adm-lesson-refsum" hidden></div>' +
       '<div class="adm-activebar" id="adm-lesson-activebar"></div>' +
       '<div class="adm-list" id="adm-lesson-list"><div class="list-loading">불러오는 중…</div></div>' +
       '<div class="adm-pager" id="adm-lesson-pager"></div>' +
@@ -1462,6 +1480,53 @@ window.LNAdmin = (function () {
       '<div id="adm-member-detail"></div>';
   }
 
+  /* 레슨 목록 조회 — 유입 경로 컬럼이 아직 없는 DB(마이그레이션 전)에서도 목록이 그대로 뜨게 */
+  async function fetchAllLessonRows() {
+    const order = 'order=bd_reg_date.desc.nullslast,bd_idx.desc';
+    if (lessonReferralCol === false) {
+      return apiGetAll('t_bbs_type_formail', ['select=' + LESSON_LIST_SELECT_BASE, order]);
+    }
+    try {
+      const rows = await apiGetAll('t_bbs_type_formail', ['select=' + LESSON_LIST_SELECT, order]);
+      lessonReferralCol = true;
+      return rows;
+    } catch (err) {
+      if (lessonReferralCol === true) throw err;   /* 컬럼은 있는데 다른 오류(네트워크 등) */
+      lessonReferralCol = false;
+      return apiGetAll('t_bbs_type_formail', ['select=' + LESSON_LIST_SELECT_BASE, order]);
+    }
+  }
+
+  /* 유입 경로 집계 — 지금 불러온 레슨 신청 전체(s.all) 기준, 채널별 건수 + 미응답 */
+  function lessonReferralStats(rows) {
+    const counts = {};
+    let none = 0;
+    (rows || []).forEach((r) => {
+      const ch = referralChannelOf(r.bd_referral_source);
+      if (!ch) { none += 1; return; }
+      counts[ch] = (counts[ch] || 0) + 1;
+    });
+    return { counts: counts, none: none, total: (rows || []).length };
+  }
+  function paintLessonRefSummary() {
+    const box = document.getElementById('adm-lesson-refsum');
+    if (!box) return;
+    if (lessonReferralCol === false) { box.hidden = true; box.innerHTML = ''; return; }
+    const all = state.lesson.all || [];
+    const st = lessonReferralStats(all);
+    const chips = REFERRAL_CHANNELS.map((c) => {
+      const n = st.counts[c] || 0;
+      return '<span class="adm-refchip' + (n ? '' : ' is-zero') + '" data-channel="' + esc(c) + '">' + esc(c) + ' <b>' + num(n) + '</b></span>';
+    }).join('');
+    const answered = st.total - st.none;
+    const extra = Object.keys(st.counts).filter((c) => REFERRAL_CHANNELS.indexOf(c) < 0)
+      .map((c) => '<span class="adm-refchip" data-channel="' + esc(c) + '">' + esc(c) + ' <b>' + num(st.counts[c]) + '</b></span>').join('');
+    box.hidden = false;
+    box.innerHTML = '<div class="adm-refsum-head"><b>유입 경로별 집계</b>' +
+      '<span class="adm-dim">전체 ' + num(st.total) + '건 중 응답 ' + num(answered) + '건 · 미응답 ' + num(st.none) + '건</span></div>' +
+      '<div class="adm-refchips">' + chips + extra + '</div>';
+  }
+
   /* ---------- lessons ---------- */
   async function loadLessons(force) {
     const s = state.lesson;
@@ -1472,7 +1537,7 @@ window.LNAdmin = (function () {
     try {
       /* 지원 집계는 목록과 동시에 받는다. 집계가 늦거나 실패해도 목록은 그대로 뜬다. */
       const parts = await Promise.all([
-        apiGetAll('t_bbs_type_formail', ['select=' + LESSON_LIST_SELECT, 'order=bd_reg_date.desc.nullslast,bd_idx.desc']),
+        fetchAllLessonRows(),
         loadLessonSupport().catch(() => null),
       ]);
       const rows = parts[0];
@@ -1526,7 +1591,8 @@ window.LNAdmin = (function () {
         '</div>' + s.rows.map((r) => {
         return '<div class="adm-lesson-item">' +
           '<div class="adm-row adm-row-lesson" data-admin-action="lesson-open" data-id="' + r.bd_idx + '">' +
-          '<span class="adm-name"><button class="adm-name-btn" type="button" data-admin-action="lesson-open" data-id="' + r.bd_idx + '" aria-label="' + esc(dash(r.bd_writer)) + ' 님 신청 상세 열기">' + esc(dash(r.bd_writer)) + '</button></span>' +
+          '<span class="adm-name"><button class="adm-name-btn" type="button" data-admin-action="lesson-open" data-id="' + r.bd_idx + '" aria-label="' + esc(dash(r.bd_writer)) + ' 님 신청 상세 열기">' + esc(dash(r.bd_writer)) + '</button>' +
+            (r.bd_referral_source ? '<span class="adm-refsrc" title="레슨나라를 어디서 알게 되셨는지 (관리자 전용)">' + esc(referralLabelOf(r.bd_referral_source)) + '</span>' : '') + '</span>' +
           '<span class="adm-mono">' + esc(dash(r.bd_cell)) + '</span>' +
           '<span>' + esc(lessonSubject(r)) + '</span>' +
           '<span class="adm-addr">' + esc([r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ').slice(0, 26) || '-') + '</span>' +
@@ -1541,6 +1607,7 @@ window.LNAdmin = (function () {
         '</div>';
       }).join('');
     }
+    paintLessonRefSummary();
     paintPager('lesson', s, () => loadLessons());
     /* 펼쳐 둔 카드 중 아직 내역을 못 받은 건은 다시 불러온다(필터·상태 변경으로 목록을 다시 그린 경우) */
     Object.keys(lessonActOpen).forEach((id) => { if (lessonActOpen[id] && !lessonActCache[id]) loadLessonAct(id); });
@@ -1683,6 +1750,7 @@ window.LNAdmin = (function () {
       '<div class="adm-block adm-match-block" id="adm-match-block"><div class="list-loading">매칭 정보를 불러오는 중…</div></div>' +
       '<dl class="adm-fields">' +
         field('신청자 실명', esc(dash(r.bd_writer))) +
+        field('유입 경로', r.bd_referral_source ? esc(r.bd_referral_source) : '<span class="adm-dim">미응답</span>') +
         field('휴대폰', phoneLinks(phone)) +
         field('카카오톡 ID', esc(dash(r.bd_kakao_id))) +
         field('이메일', r.bd_email ? '<a href="mailto:' + esc(r.bd_email) + '">' + esc(r.bd_email) + '</a>' : '') +

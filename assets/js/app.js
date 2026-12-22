@@ -982,7 +982,7 @@
           '<div class="privacy-table-wrap"><table class="privacy-table">' +
             '<thead><tr><th>수탁자</th><th>위탁 업무</th><th>비고</th></tr></thead>' +
             '<tbody>' +
-              '<tr><td>Supabase Inc.</td><td>데이터베이스·파일 저장소 운영 (회원·신청·상담 기록, 인증 서류 보관)</td><td>클라우드 인프라, 해외 리전(ap-south-1)</td></tr>' +
+              '<tr><td>Supabase Inc.</td><td>데이터베이스·파일 저장소 운영 (회원·신청·상담 기록, 인증 서류 보관)</td><td>클라우드 인프라(해외 보관)</td></tr>' +
               '<tr><td>솔라피(Solapi)</td><td>카카오 알림톡·문자 안내 발송</td><td>수신자 성함(마스킹)·연락처·안내 내용 전달</td></tr>' +
               '<tr><td>GitHub, Inc.</td><td>GitHub Pages 웹사이트 호스팅</td><td>공개 웹 화면 제공</td></tr>' +
               '<tr><td>카카오</td><td>카카오톡 채널 상담 응대</td><td>이용자가 직접 문의한 경우</td></tr>' +
@@ -1004,7 +1004,7 @@
         sec('7', '안전성 확보 조치',
           '<ul class="privacy-list">' +
             '<li><b>HTTPS 암호화</b> — SSL/TLS 암호화 통신으로 전송 구간을 보호합니다.</li>' +
-            '<li><b>관리자 접근 제한</b> — 인증된 관리자 계정만 관리자 화면(#/admin)에 접근할 수 있으며, 인증 서류는 비공개 저장소에 보관하고 서명된 임시 주소(10분)로만 열람합니다.</li>' +
+            '<li><b>관리자 접근 제한</b> — 인증된 관리자 계정만 접근할 수 있으며, 인증 서류는 비공개 저장소에 보관하고 임시 열람 방식으로만 확인합니다.</li>' +
             '<li><b>공개 화면 보호</b> — 공개 화면에는 연락처·상세 주소를 노출하지 않고 성함을 마스킹합니다.</li>' +
             '<li><b>최소 수집</b> — 서비스 제공에 필요한 최소한의 정보만 수집하고 접근 권한을 최소화합니다.</li>' +
           '</ul>') +
@@ -2080,6 +2080,20 @@
        학업수준정도·악기보유·시작희망시기를 덜어내고 1/3·2/3·3/3 세 단계로 축소했다.
      ========================================================= */
   const RQ_STEP_TITLES = ['신청자 정보', '연락·장소·과목', '수업 조건·동의'];
+  /* 2026-12-22(v=20261222c) 제이(@jei338) 님 요청 — 레슨 신청 유입 경로(선택).
+     이 값은 관리자(#/admin) 레슨 신청 상세·목록·집계에서만 보이고,
+     공개 게시판(#/lessons)·상세·선생님 응답 화면·알림톡·메일에는 절대 나오지 않는다. */
+  const RQ_REFERRAL_OPTIONS = ['네이버 검색', '네이버 블로그', '인스타그램', '당근마켓', '지인 추천', '구글 검색', '카페·커뮤니티', '기타'];
+  /* 신청서에 적힌 유입 경로를 DB에 넣을 값으로 — '기타'는 직접 입력을 '기타: 상세'로 붙인다 */
+  function rqReferralValue(data) {
+    const raw = String((data && data.referralSource) || '').trim();
+    if (RQ_REFERRAL_OPTIONS.indexOf(raw) < 0) return null;
+    if (raw === '기타') {
+      const detail = String((data && data.referralDetail) || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      return detail ? '기타: ' + detail : '기타';
+    }
+    return raw;
+  }
   let rqState = { step: 1, carry: false, prefill: null, mount: 'page' };
 
   function rqProgress(step) {
@@ -2243,6 +2257,17 @@
         '<div class="field"><label for="rq-contacttime">' + esc(T('연락가능시간대')) + req() + '</label><input class="input" id="rq-contacttime" name="contactTime" data-label="' + esc(T('연락가능시간대')) + '" required placeholder="' + esc(T('예: 평일 오후 / 오후 3시 이후 / 상관없음')) + '" /><span class="err">' + esc(T('연락가능시간대를 입력해주세요.')) + '</span></div>' +
         '<div class="field"><label for="rq-note">' + esc(T('희망사항 (선생님께 바라는 점)')) + '</label><textarea class="input" id="rq-note" name="note" data-label="' + esc(T('희망사항')) + '" placeholder="' + esc(T('선택 입력 · 예: 아이가 처음 배우는 거라 천천히 알려주셨으면 합니다. 집에 업라이트 피아노가 있습니다.')) + '"></textarea><p class="field-help">' + esc(T('적지 않으셔도 접수됩니다. 가족·친구와 함께 신청하시면 이곳에 함께 적어 주세요.')) + '</p></div>' +
         '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="' + esc(T('개인정보 수집 동의')) + '" required />' + esc(T('레슨 연결을 위한 개인정보 수집·이용에 동의합니다. (이름, 성별·출생연도, 연락처, 주소, 레슨 정보)')) + '</label></div>' +
+        /* 유입 경로 (선택) — 폼 가장 마지막 항목. 답하지 않아도 접수된다. 관리자 화면에만 노출 */
+        '<div class="field rq-ref-field" id="rq-ref-field">' +
+          '<label>레슨나라를 어디서 알게 되셨나요? <span class="rq-ref-opt">(선택)</span></label>' +
+          '<div class="chip-row rq-ref-row" role="radiogroup" aria-label="레슨나라를 어디서 알게 되셨나요?">' +
+            RQ_REFERRAL_OPTIONS.map((opt) => '<label class="chip rq-ref-chip"><input type="radio" name="referralSource" value="' + esc(opt) + '" style="display:none" />' + esc(opt) + '</label>').join('') +
+          '</div>' +
+          '<div id="rq-ref-etc-wrap" hidden style="margin-top:8px">' +
+            '<input class="input" id="rq-ref-detail" name="referralDetail" data-label="유입 경로 (기타)" maxlength="60" placeholder="직접 입력해 주세요 (예: 샤오홍슈, 네이버 카페 이름 등)" />' +
+          '</div>' +
+          '<p class="field-help">선택 항목이에요. 답하지 않으셔도 신청은 그대로 접수됩니다.</p>' +
+        '</div>' +
         rqNav(3) +
         '<p style="font-size:12px;color:var(--muted);margin-top:12px">' + esc(T('접수 내용은 레슨나라 데이터베이스에 안전하게 저장되고, 새로 들어온 레슨 게시판(마스킹 처리)에 바로 등록됩니다. 조건에 맞는 선생님들께는 매니저가 연락드립니다.')) + '</p>' +
       '</div>' +
@@ -2876,7 +2901,7 @@
      화면 검증과 DB 검증을 그대로 유지한다. */
   function buildRequestPayload(data, c1, c2) {
     const slot = TIME_SLOTS[data.time] || null;
-    return {
+    const payload = {
       p_name: data.name,
       p_sex: data.gender === '남자' ? 1 : 2,
       p_birth_year: data.birth,
@@ -2912,6 +2937,33 @@
       p_companion_yn: false,
       p_companion_note: null,
     };
+    /* 유입 경로(선택) — 값이 있을 때만 마지막 optional 파라미터로 보낸다.
+       (아직 새 파라미터가 없는 RPC라도 오류 없이 기존 인자만으로 접수되게) */
+    const referral = rqReferralValue(data);
+    if (referral) payload.p_referral_source = referral;
+    return payload;
+  }
+
+  /* ln_submit_lesson_request 호출 — p_referral_source 파라미터가 아직 배포되지 않은 DB에서는
+     PostgREST 가 PGRST202(함수를 찾지 못함)로 거절하므로, 그 경우에는 유입 경로를 빼고 한 번 더 접수한다.
+     (유입 경로 문구가 원인일 때만 재시도 — 다른 오류는 그대로 보여 준다.) */
+  async function submitLessonRequest(payload) {
+    try {
+      return await API.rpc('ln_submit_lesson_request', payload);
+    } catch (err) {
+      const msg = String((err && err.message) || '');
+      const code = String((err && err.code) || '');
+      const referralCause = ('p_referral_source' in payload) && (
+        code === 'PGRST202' || /p_referral_source|referral_source/i.test(msg)
+        || (/ln_submit_lesson_request/i.test(msg) && /find the function|not find|schema cache/i.test(msg))
+      );
+      if (referralCause) {
+        const fallback = Object.assign({}, payload);
+        delete fallback.p_referral_source;
+        return API.rpc('ln_submit_lesson_request', fallback);
+      }
+      throw err;
+    }
   }
 
   function nextSeq(prefix) {
@@ -3225,13 +3277,17 @@
       if (btn) { btn.disabled = true; btn.innerHTML = '접수 중…'; }
       let lessonNo = null;
       try {
-        lessonNo = await API.rpc('ln_submit_lesson_request', buildRequestPayload(data, c1, c2));
+        lessonNo = await submitLessonRequest(buildRequestPayload(data, c1, c2));
       } catch (err) {
         if (btn) { btn.disabled = false; btn.innerHTML = oldBtn; }
         toast((err && err.message) || '접수에 실패했습니다. 잠시 후 다시 시도해주세요.');
         return;
       }
-      S.requests.push(Object.assign({ id: lessonNo, at: today() }, data));
+      S.requests.push(Object.assign({ id: lessonNo, at: today() }, (function () {
+        const saved = Object.assign({}, data);
+        delete saved.referralSource; delete saved.referralDetail;   /* 유입 경로는 DB(관리자 전용)에만 남긴다 */
+        return saved;
+      })()));
       save();
       const inline = rqState.mount === 'inline';
       const wrap = document.querySelector('[data-rq-mount]');
@@ -3604,6 +3660,23 @@
       regState.method = cb.value;
       const panel = document.getElementById('verify-panel');
       if (panel) panel.innerHTML = verifyPanel(cb.value);
+    }
+    /* 레슨 신청 유입 경로(선택) — 라디오 선택 표시를 맞추고 '기타'일 때만 직접 입력칸을 연다 */
+    if (cb.matches && cb.matches('input[name="referralSource"]')) {
+      const row = cb.closest('.rq-ref-row');
+      if (row) row.querySelectorAll('.rq-ref-chip').forEach((lab) => {
+        const inp = lab.querySelector('input');
+        lab.classList.toggle('active', !!(inp && inp.checked));
+      });
+      const wrap = document.getElementById('rq-ref-etc-wrap');
+      if (wrap) wrap.hidden = cb.value !== '기타';
+      if (cb.value === '기타') {
+        const d = document.getElementById('rq-ref-detail');
+        if (d) setTimeout(() => { try { d.focus({ preventScroll: true }); } catch (e) { /* noop */ } }, 60);
+      } else {
+        const d = document.getElementById('rq-ref-detail');
+        if (d) d.value = '';
+      }
     }
     if (cb.id === 'tr-subject') {
       const k = document.getElementById('tr-kind');

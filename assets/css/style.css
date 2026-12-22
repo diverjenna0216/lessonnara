@@ -2598,3 +2598,23 @@ select.cta-input{background-position:right 12px center}
   .privacy-table th,.privacy-table td{padding:8px 9px}
   .privacy-table tbody th{width:84px}
 }
+
+/* =========================================================
+   2026-12-22(v=20261222c) — 레슨 신청 유입 경로(선택) · 관리자 유입 경로 집계
+   ========================================================= */
+.rq-ref-field{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.rq-ref-field > label{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2);margin-bottom:8px}
+.rq-ref-opt{font-weight:600;color:var(--muted);font-size:12.5px}
+.rq-ref-row{gap:7px}
+.rq-ref-chip{height:36px;padding:0 13px;font-size:13px}
+.rq-ref-chip:has(input:checked){background:var(--charcoal,#24201e);border-color:var(--charcoal,#24201e);color:#fbf8f4}
+/* 관리자 #/admin 레슨 신청 목록 — 이름 아래 유입 경로 배지(관리자 전용) */
+.adm-refsrc{display:inline-block;margin-top:3px;padding:1px 7px;border:1px solid var(--violet-200,#e6e1d8);border-radius:999px;background:var(--violet-50,#f7f4ef);font-size:10.5px;font-weight:700;color:var(--violet-700,#3a342e);line-height:1.5;white-space:nowrap}
+.adm-refsum{margin:8px 0 2px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.adm-refsum-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin-bottom:7px}
+.adm-refsum-head b{font-size:12.5px;font-weight:800;color:var(--ink)}
+.adm-refchips{display:flex;flex-wrap:wrap;gap:6px}
+.adm-refchip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line-2);border-radius:999px;background:var(--bg);font-size:11.5px;font-weight:700;color:var(--ink-2);white-space:nowrap}
+.adm-refchip b{font-weight:800;color:var(--violet-700)}
+.adm-refchip.is-zero{opacity:.55;font-weight:600}
+.adm-refchip.is-zero b{color:var(--muted)}
