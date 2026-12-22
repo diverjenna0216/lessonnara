@@ -2701,3 +2701,80 @@ lessonnara-renewal/
 - 공개 화면 선생님 등록 폼의 방문 가능 지역 선택은 기존 `districts`(옛 인천 중구·동구·서구, 화성시)를 그대로 둔다. 공개 폼도 2026 명칭으로 바꿀지 확인이 필요하다.
 - 관리자 실계정 비밀번호는 공유되지 않아 UI 검증은 모의 세션·모의 데이터로 했다. 제이 님이 실계정 `#/admin`에서 시·도 `인천`·`경기` 선택 후 `구·군` 목록과 실제 필터 결과(옛 중구/동구/서구 데이터 포함)를 한 번 확인해 주시면 좋다.
 - 인천 서구 `가정`처럼 동네 이름만 단독으로 적힌 기존 기록은 흔한 단어(`가정`) 오매칭을 피하려고 `가정동`만 별칭에 넣었다. 실데이터에서 누락이 보이면 알려 주시면 별칭을 보강한다.
+
+## 68) **개인정보 처리방침(`#/privacy`) 신설** + **공개 폼·지역 파싱 2026 표준 시·군·구 통일** (2026-12-22, v=20261222b)
+
+제이(@jei338) 님 개인 비서 요청 — ① 선생님 한 분께 바로 회신해야 해서 최우선으로 `#/privacy` 개인정보 처리방침 공개 페이지를 신설하고, ② `#/teacher-register`·`#/profile-update` 공개 입력 화면과 `districts`·`dongAlias`·`matchDistrict`·`parseAreas` 지역 파싱을 `#/admin` 과 같은 2026년 행정구역 개편 표준 명칭(`stdDistricts`)으로 통일했다. **프론트엔드만 수정 — DB·Edge Function 변경 0건, 실DB 쓰기 0건·실발송 0건.**
+
+### 1. 개인정보 처리방침 (`assets/js/app.js` `pagePrivacy()` · `style.css` · `data.js`)
+
+| 위치 | 변경 |
+|---|---|
+| `#/privacy` 라우트 | `app.js` `route()` 에 `if (path === '#/privacy') return pagePrivacy();` — `#/admin` 과 같은 해시 라우터, 로그인 불필요 |
+| 본문 10개 조항(개인정보 보호법 제30조) | ① 처리 목적(레슨 매칭·상담, 선생님 등록·프로필 안내·전공 인증, 알림톡·안내 발송, 문의·민원, 비식별 통계) ② 처리 항목(학부모·레슨생 신청 정보 / 선생님 등록 정보 / 전공 인증 서류 / 자동 수집) ③ 보유·이용 기간(탈퇴·삭제 요청 시 지체 없이, 최대 10일 이내 / 관계 법령 보존 기록 분리 보관) ④ 제3자 제공(매칭 시 최소 연락처) 및 처리위탁(Supabase Inc., 솔라피, GitHub Pages, 카카오, Google) ⑤ 권리 행사·탈퇴·삭제 절차(로그인·프로필 업데이트 없이 이메일·카카오채널로 최소 본인 확인 정보만 → 열람(최초 등록일·현재 등록 프로필 포함)·정정·탈퇴·삭제 최대 10일 이내, 개별 본인 확인 링크 탈퇴 요청 병기) ⑥ 파기 절차·방법 ⑦ 안전성 확보 조치(HTTPS, 관리자 접근 제한·비공개 저장소, 공개 화면 연락처·상세 주소 비노출·성함 마스킹) ⑧ 개인정보 보호책임자(대표 송지애 · `lesson_nara@naver.com` · 카카오톡 채널 `레슨나라 악기방문레슨` `https://pf.kakao.com/_ljyyb`) ⑨ 권익침해 구제방법(개인정보침해신고센터 118 `privacy.kisa.or.kr`, 개인정보분쟁조정위원회 1833-6972, 대검찰청 1301, 경찰청 182) ⑩ 변경 고지 · 시행일자 **2026년 12월 22일** |
+| 금지 정보 | 옛 대표번호 `1600-1691`·대표 개인 휴대폰 번호 미포함(검증 통과) |
+| 푸터(`renderFooter()`) | `.footer-bottom` 에 `.footer-links`(선생님 이용약관 `#/terms` · 개인정보 처리방침 `#/privacy`) 추가 — `.footer-legal` 문구(`© 2026 레슨나라. 관리자`)는 기존 그대로. 드로어 ‘바로가기’에도 `#/privacy` 추가 |
+| `#/terms` | “상세 개인정보처리방침은 기존 문서를 기준으로 이관할 예정입니다.” → <a>개인정보 처리방침</a>(`#/privacy`) 링크 안내로 교체 |
+| `data.js` 사이트맵 | 고객지원 링크 목록에 `['개인정보 처리방침', '#/privacy']` 추가 |
+| `index.html` | 자산 쿼리 7곳 `?v=20261222a` → **`?v=20261222b`** (`og-image.png?v=20261216c` 유지) |
+
+### 2. 공개 폼·지역 파싱 2026 표준 통일 (`data.js` · `match.js` · `app.js`)
+
+- `data.js`: 2026 표준 목록 `stdDistricts`(17개 시·도 256개, 인천 2군 9구·화성시 4개 일반구·일반구 39개 `시명 구명`)를 **단일 진실 공급원**으로 `const districts = stdDistricts;` 별칭, `districtList(sido)` 가 `stdDistricts[sido]` 반환. 광주(5)·전남(22) 분리 유지.
+- `sigunguRules`·`SIGUNGU_ALIAS_CFG`: 관리자 `admin.js` 와 같은 별칭·옛 지명 규칙 — 인천 옛 중구→제물포·영종, 옛 동구→제물포, 옛 서구→서해·검단, 옛 남구→미추홀, 검단·청라·영종·운서 → 해당 구, 화성시→4개 일반구(뒤에 동탄/병점/봉담/향남이 오면 그 구로 좁힘), 분당→성남시 분당구, 평촌→안양시 동안구, 광교→수원시 영통구, 일산→일산동·일산서, 강남→강남구, 창원 마산→마산합포·마산회원, 포항시→남구·북구 등.
+- `matchDistrict`(호환 대표값)·`matchDistricts`(전체 후보)·`parseAreas`(문장 파서): `시명 구명` 두 낱말 결합, 옛 이름이 두 구로 나뉜 뒤 동네 힌트로 좁히기(인천 중구 운서동→영종구, 서구 청라→서해구, 화성시 동탄→동탄구), 시·도 없이 적힌 구·군은 유일하게 추정되는 시·도에만(타 시·도 중구/서구 오매칭 방지), `장안면`이 수원 장안구로 오매칭되지 않게 처리.
+- `match.js` `#/profile-update`: `areaGroupsFromText()` 가 `D.parseAreas()` 로 옛 지역명을 2026 표준으로 변환 → 기존 선택값이 칩에서 사라지지 않음. 첫 영역의 시·도를 활성 시·도로.
+- `app.js` `#/teacher-register`: 기존 `D.districtList` 그대로 2026 표준 목록 표시(코드 변경 없이 자동 반영).
+- `admin.js`: `STD_DISTRICTS = window.LN.stdDistricts` 그대로 — `adm-t-sigungu`·`adm-l-sigungu` 와 일관.
+
+### 3. 검증 (실DB 쓰기 0건 · 실발송 0건)
+
+- **단위/회귀 `_test/public-districts-20261222b.mjs` — 91/91 통과**: `districts === stdDistricts`·17개 시·도 256개·광주/전남 분리·인천 2군 9구·화성 4개 일반구·일반구 39개, `matchDistricts` 40여 케이스, `parseAreas` 30여 케이스, 샘플 선생님 56명 areaGroups 표준 이름만, UI 소스 점검.
+- **기존 `_test/sigungu-filter-20261222a.mjs` — 95/95 통과**(버전 체크는 index.html 현재 버전을 동적으로 읽게 갱신).
+- **UI 모의 `_test/public-forms-privacy-20261222b.py` — PC 1280·모바일 390 각 34, 합 68/68 통과**: `#/privacy` 10개 조항·필수 문구·금지 번호/옛 문구 미포함·가로 넘침 0, 푸터 링크·`#/terms` 링크 교체·사이트맵, `#/teacher-register` 서울 25·인천 2군 9구·경기 47(화성시 4개 일반구)·긴 이름(`창원시 마산합포구`) 칩 잘림/넘침 0·태그/`#tr-areas` 저장, `#/profile-update` 옛 지역명(인천 중구·서구 청라·화성시 동탄·분당·서울 강남) → 표준 태그 6개·칩 선택 유지·저장 payload 표준 이름·`화성시, 용인시` → 화성 4+용인 3 전체 선택.
+- **기존 회귀**: `sigungu-filter-20261222a.py` 로컬 PC 51/51·모바일 52/52, 라이브 PC 62/62, `footer-logout-20261218h.py` PC 51/51.
+- **라이브 모의 `LIVE=1 _test/public-forms-privacy-20261222b.py` — 80/80 통과**: 세 주소 자산 7곳 `?v=20261222b`·로컬과 SHA-256 일치, 같은 흐름 라이브 확인.
+- 스크린샷 `downloads/lessonnara-20261222b/` — `register-incheon-pc.png`, `register-gyeonggi-mobile.png`, `profile-update-gyeonggi-pc.png`(외 pc/mobile 보조) / `downloads/lessonnara-privacy/` — `privacy-pc.png`, `privacy-mobile.png`(외 body 보조).
+
+### 4. 배포
+
+- `diverjenna0216/lessonnara` `main` `5069cc0` · `gh-pages` `57c44de`, `diverjenna0216/jenna-office` `lessonnara/` `main` `b0dce7f` · `gh-pages` `d9ec82b` — GitHub Pages build `built` 확인.
+
+## 69) **학부모 레슨 신청 유입 경로(선택)** — 신청 폼 마지막 단계 · `#/admin` 전용 목록·상세·채널별 집계 + `#/privacy` 문구 2곳 수정 (2026-12-22, v=20261222c)
+
+제이(@jei338) 님 개인 비서 요청 — 학부모 레슨 신청 폼(`#/request`·홈 하단 인라인 공용 3단계 폼) 마지막에 **“레슨나라를 어디서 알게 되셨나요?”(선택)** 항목을 추가하고, 저장된 유입 경로는 **관리자(`#/admin`)에서만** 목록·상세·채널별 집계로 보이게 했다. 공개 게시판·상세·선생님 응답 화면·알림톡·메일·공개 요약에는 내보내지 않는다. 아울러 `#/privacy` 4조·7조 문구 2곳을 수정했다.
+
+### 1. 화면 (`assets/js/app.js` · `assets/js/admin.js` · `assets/css/style.css`)
+
+| 위치 | 변경 |
+|---|---|
+| `app.js` `RQ_REFERRAL_OPTIONS` | 선택지 8개: `네이버 검색`·`네이버 블로그`·`인스타그램`·`당근마켓`·`지인 추천`·`구글 검색`·`카페·커뮤니티`·`기타` |
+| `requestForm()` 3단계 마지막(동의 아래) | `.rq-ref-field` 질문 + 라디오 칩 8개(`name="referralSource"`) + `기타` 선택 시에만 `#rq-ref-detail`(`name="referralDetail"`, maxlength 60) 노출·다른 선택지로 바꾸면 숨김/비움. 필수 아님(`req()` 없음, 안내문 “답하지 않으셔도 신청은 그대로 접수됩니다”). 홈 인라인 신청도 같은 `requestForm()` 사용 |
+| `buildRequestPayload` | 값이 있을 때만 `p_referral_source` 추가(`기타`는 `'기타: ' + 직접입력` 최대 60자). 미응답이면 키 자체를 보내지 않음. 로컬 `S.requests` 저장본에서는 유입 경로 제외 |
+| `submitLessonRequest` | 새 파라미터가 아직 없는 RPC가 `PGRST202`로 거절하면 유입 경로를 빼고 1회 재시도(다른 오류는 그대로 표시) |
+| `admin.js` `LESSON_LIST_SELECT` | `LESSON_LIST_SELECT_BASE + ',bd_referral_source'`. 컬럼이 아직 없는 DB(마이그레이션 전)에선 조회 실패(400) 시 자동으로 컬럼 없이 재조회(`fetchAllLessonRows`) |
+| `#/admin` 레슨 신청 목록 | 이름 아래 `.adm-refsrc` 배지(응답한 건만, `기타: 상세` 포함), 목록 위 `#adm-lesson-refsum` **유입 경로별 집계**(8개 채널 칩별 건수 + `전체 N건 중 응답 N건 · 미응답 N건`). 컬럼 없으면 숨김 |
+| `#/admin` 레슨 신청 상세 | `lessonDetailHtml()` 에 `유입 경로` 필드 추가(값 또는 `미응답`) |
+| `#/privacy` 문구 2곳 | 4조 처리위탁 Supabase 비고 `클라우드 인프라, 해외 리전(ap-south-1)` → **`클라우드 인프라(해외 보관)`** / 7조 관리자 접근 제한 `인증된 관리자 계정만 관리자 화면(#/admin)에 접근할 수 있으며, 인증 서류는 비공개 저장소에 보관하고 서명된 임시 주소(10분)로만 열람합니다.` → **`인증된 관리자 계정만 접근할 수 있으며, 인증 서류는 비공개 저장소에 보관하고 임시 열람 방식으로만 확인합니다.`** |
+| `index.html` | 자산 쿼리 7곳 `?v=20261222b` → **`?v=20261222c`** |
+
+### 2. DB / RPC — 마이그레이션 파일 작성 완료, **실DB 적용은 보류**(권한)
+
+- `db/migrations/ln_referral_source_20261222c.sql` · `..._rollback.sql`
+  - `alter table public.t_bbs_type_formail add column if not exists bd_referral_source text;` (nullable, 기존 행 NULL, UPDATE/DELETE 없음) + CHECK 제약(`8개 선택지` 또는 `^기타: .{1,60}$`)
+  - `ln_submit_lesson_request` 마지막 optional 파라미터 `p_referral_source text DEFAULT NULL` 추가 — 인자 목록이 바뀌므로 트랜잭션 안에서 기존 함수(모든 변형) DROP 후 새 시그니처(35 인자)로 CREATE, `grant execute … to anon, authenticated`, 검증 DO 블록 포함
+  - 내부 검증: 허용 선택지 8개·`기타: 상세` 1~60자, 길이 70자 이하, 위반 시 `유입 경로를 확인해주세요.` / `INSERT … bd_referral_source = v_referral`
+- **적용 상태**: 이 작업 환경의 금고 `SUPABASE_ACCESS_TOKEN` 은 `database_read` 권한이 없어 Management API SQL 실행이 `403 Missing required permission(s): database_read` 로 거절된다(DDL 포함). 따라서 **마이그레이션 파일·RPC 정의만 반영했고 실DB에는 적용하지 않았다.** 그동안에도 신청·관리자 목록은 위 폴백 덕분에 정상 동작하며, 유입 경로 답변만 저장되지 않는다(신청 자체는 그대로 접수). 권한 있는 토큰/대시보드 SQL 편집기로 `ln_referral_source_20261222c.sql` 을 1회 실행하면 즉시 저장·집계가 켜진다.
+
+### 3. 검증 (실DB 쓰기 0건 · 실발송 0건)
+
+- **정적 `_test/referral-source-20261222c.mjs` — 32/32 통과**: 선택지 8개·폼 배치·기타 토글·`p_referral_source` 조건/재시도·관리자 전용 배치·공개 JS(`app.js` 외 api/match/data)에 `bd_referral_source` 없음·`public_lessons_view` 컬럼 명시·마이그레이션/롤백 SQL 구조.
+- **UI 모의 `_test/referral-source-20261222c.py` — 74/74 통과**(PC 1280·모바일 390·폴백·홈 인라인·관리자·공개 비노출): 미응답 접수(파라미터 미전송) / 인스타그램 → `인스타그램` / 기타 → 입력칸 노출·값 비움·`기타: 샤오홍슈`, 홈 인라인 3단계 같은 필드, 마이그레이션 전 RPC(PGRST202) → 유입 경로 빼고 2차 재시도 성공, `#/admin` 집계(전체 6건·응답 5·미응답 1, 네이버 검색 1·인스타그램 2·당근마켓 1·기타 1, 나머지 0)·행 배지 5개·상세 `기타: 샤오홍슈`·미응답 상세 `미응답`·컬럼 없는 DB 폴백(목록 6건 정상·집계 숨김)·`#/lessons`·`#/lesson/7701`·`#/respond` 화면 유입 경로 텍스트 0. 콘솔 오류 0, 테이블 쓰기 0, Edge Function·솔라피 0, 외부 요청 0.
+- **프라이버시 문구 수정 검증**: `_test/public-forms-privacy-20261222b.py` — 로컬 68/68·**라이브 80/80**(2-3b: 새 문구 2곳 정확 반영, 옛 `ap-south-1`·`해외 리전`·`관리자 화면(#/admin)에 접근` 미포함).
+- **기존 회귀**: `sigungu-filter-20261222a.py` 로컬 PC 51/51·**라이브 PC 62/62**(20261222c 빌드 기준, 자산 SHA-256 일치), `footer-logout-20261218h.py` PC 51/51, `request-3steps-20261211h.py` 3단계 라벨 기대값에 유입 경로 라벨 추가.
+- 스크린샷 `downloads/lessonnara-20261222c/` — `request-referral-mobile.png`, `admin-referral-summary-pc.png`, `admin-referral-detail-pc.png`(외 보조 3장).
+
+### 4. 배포
+
+- `diverjenna0216/lessonnara` `main` `4ec94a5` · `gh-pages` `5b34804`, `diverjenna0216/jenna-office` `lessonnara/` `main` `4606c21` · `gh-pages` `28e6741` — GitHub Pages build `built` 확인.
+- **라이브 모의 `LIVE=1 _test/referral-source-20261222c.py` — 84/84 통과**: 세 주소 자산 7곳 `?v=20261222c`·로컬과 SHA-256 일치.
