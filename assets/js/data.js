@@ -140,27 +140,7 @@ window.LN = (function () {
      등록 화면에서는 구·군까지 다중 선택하고, 공개 화면에는 이 지역만 표시합니다. */
   const pickerSidos = ['서울', '경기', '인천', '부산', '대구', '대전', '광주', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
 
-  const districts = {
-    서울: ['종로구', '중구', '용산구', '성동구', '광진구', '동대문구', '중랑구', '성북구', '강북구', '도봉구', '노원구', '은평구', '서대문구', '마포구', '양천구', '강서구', '구로구', '금천구', '영등포구', '동작구', '관악구', '서초구', '강남구', '송파구', '강동구'],
-    경기: ['수원시', '성남시', '의정부시', '안양시', '부천시', '광명시', '평택시', '동두천시', '안산시', '고양시', '과천시', '구리시', '남양주시', '오산시', '시흥시', '군포시', '의왕시', '하남시', '용인시', '파주시', '이천시', '안성시', '김포시', '화성시', '광주시', '양주시', '포천시', '여주시', '연천군', '가평군', '양평군'],
-    인천: ['중구', '동구', '미추홀구', '연수구', '남동구', '부평구', '계양구', '서구', '강화군', '옹진군'],
-    부산: ['중구', '서구', '동구', '영도구', '부산진구', '동래구', '남구', '북구', '해운대구', '사하구', '금정구', '강서구', '연제구', '수영구', '사상구', '기장군'],
-    대구: ['중구', '동구', '서구', '남구', '북구', '수성구', '달서구', '달성군', '군위군'],
-    대전: ['동구', '중구', '서구', '유성구', '대덕구'],
-    광주: ['동구', '서구', '남구', '북구', '광산구'],
-    울산: ['중구', '남구', '동구', '북구', '울주군'],
-    세종: ['세종시'],
-    강원: ['춘천시', '원주시', '강릉시', '동해시', '태백시', '속초시', '삼척시', '홍천군', '횡성군', '영월군', '평창군', '정선군', '철원군', '화천군', '양구군', '인제군', '고성군', '양양군'],
-    충북: ['청주시', '충주시', '제천시', '보은군', '옥천군', '영동군', '증평군', '진천군', '괴산군', '음성군', '단양군'],
-    충남: ['천안시', '공주시', '보령시', '아산시', '서산시', '논산시', '계룡시', '당진시', '금산군', '부여군', '서천군', '청양군', '홍성군', '예산군', '태안군'],
-    전북: ['전주시', '군산시', '익산시', '정읍시', '남원시', '김제시', '완주군', '진안군', '무주군', '장수군', '임실군', '순창군', '고창군', '부안군'],
-    전남: ['목포시', '여수시', '순천시', '나주시', '광양시', '담양군', '곡성군', '구례군', '고흥군', '보성군', '화순군', '장흥군', '강진군', '해남군', '영암군', '무안군', '함평군', '영광군', '장성군', '완도군', '진도군', '신안군'],
-    경북: ['포항시', '경주시', '김천시', '안동시', '구미시', '영주시', '영천시', '상주시', '문경시', '경산시', '의성군', '청송군', '영양군', '영덕군', '청도군', '고령군', '성주군', '칠곡군', '예천군', '봉화군', '울진군', '울릉군'],
-    경남: ['창원시', '진주시', '통영시', '사천시', '김해시', '밀양시', '거제시', '양산시', '의령군', '함안군', '창녕군', '고성군', '남해군', '하동군', '산청군', '함양군', '거창군', '합천군'],
-    제주: ['제주시', '서귀포시'],
-  };
-
-  /* ---------- 2026년 행정구역 개편을 반영한 표준 시·군·구 (관리자 #/admin 구·군 필터 전용) ----------
+  /* ---------- 2026년 행정구역 개편을 반영한 표준 시·군·구 (단일 진실 공급원) ----------
      2026-12-22 제이(@jei338) 님 개인 비서 요청.
      - 인천광역시(2026.7.1 시행 · 2군 9구): 중구 내륙+동구 → 제물포구, 중구 섬지역 → 영종구,
        서구 남부 → 서해구, 서구 북부 → 검단구 (「인천광역시 제물포구·영종구 및 검단구 설치 등에 관한 법률」)
@@ -168,8 +148,8 @@ window.LN = (function () {
      - 경기도 부천시(2024.1.1 시행 · 일반구 3개): 원미구 · 소사구 · 오정구
      - 일반구가 있는 시는 '수원시 장안구'처럼 '시명 구명'으로 표기(수원·성남·안양·부천·안산·고양·용인·화성·청주·천안·포항·창원·전주).
      - 시·도별 합계 256개(2026.10 기준 공식 목록과 같은 수 — 자치구·시·군 + 일반구 39 + 세종시 + 제주 행정시 2).
-     - 공개 화면 등록 폼과 기존 프로필 지역 파싱(parseAreas)이 쓰는 위의 districts 는 기존 그대로 둔다.
-       (관리자 구·군 드롭다운만 이 2026 표준 목록을 쓴다) */
+     - 공개 등록 폼(#/teacher-register)·프로필 현행화(#/profile-update)·기존 지역 문장 파싱(parseAreas)·
+       관리자 #/admin 구·군 필터가 모두 이 목록 하나를 쓴다. 광주 / 전남은 기존대로 분리 유지한다. */
   const stdDistricts = {
     서울: ['종로구', '중구', '용산구', '성동구', '광진구', '동대문구', '중랑구', '성북구', '강북구', '도봉구', '노원구', '은평구', '서대문구', '마포구', '양천구', '강서구', '구로구', '금천구', '영등포구', '동작구', '관악구', '서초구', '강남구', '송파구', '강동구'],
     부산: ['중구', '서구', '동구', '영도구', '부산진구', '동래구', '남구', '북구', '해운대구', '사하구', '금정구', '강서구', '연제구', '수영구', '사상구', '기장군'],
@@ -205,79 +185,309 @@ window.LN = (function () {
     제주: ['제주시', '서귀포시'],
   };
 
-  /* 동네 이름 → 구·군 (기존 선생님 소개글의 표현을 구·군으로 읽어내기 위한 표) */
-  const dongAlias = {
-    사당: '동작구', 신촌: '서대문구', 홍대: '마포구', 아현: '마포구', 잠실: '송파구',
-    목동: '양천구', 상계: '노원구', 여의도: '영등포구', 문래: '영등포구', 가산: '금천구',
-    분당: '성남시', 평촌: '안양시', 병점: '화성시', 광교: '수원시', 동탄: '화성시',
-    일산: '고양시', 송도: '연수구', 검단: '서구', 중문: '서귀포시', 범어: '수성구',
-    상무: '서구', 첨단: '광산구', 서면: '부산진구', 광안: '수영구',
+  /* 기존 이름(districts)은 2026 표준 목록(stdDistricts)을 그대로 가리킨다 — 단일 진실 공급원 */
+  const districts = stdDistricts;
+
+  /* 2026 개편 별칭·옛 지명 — 관리자 #/admin 구·군 필터(admin.js SIGUNGU_ALIAS_CFG)와 같은 규칙을 쓴다.
+     옛 이름이 두 구로 나뉜 경우(인천 중구→제물포·영종, 옛 서구→서해·검단, 창원 마산→합포·회원)는
+     sharedOld 로 표시해 두 구 모두에 매칭하고, 뒤에 동네 이름이 오면 그 구로 좁힌다. */
+  const SIGUNGU_NO_BASE = ['동안', '수정', '단원', '상당', '서원', '청원', '동남', '서북'];
+  const SIGUNGU_ALIAS_CFG = {
+    인천: {
+      '미추홀구': { old: ['남구'] },
+      '제물포구': { tokens: ['제물포', '신포', '연안', '신흥', '도원', '율목', '동인천', '개항', '만석', '화수', '화평', '송현', '송림', '금창', '북성', '월미'], old: ['동구'], sharedOld: ['중구'], pair: '인천-중구' },
+      '영종구': { tokens: ['영종', '운서', '용유', '무의', '을왕', '인천공항', '공항신도시'], sharedOld: ['중구'], pair: '인천-중구' },
+      '서해구': { tokens: ['서해', '검암', '경서', '연희동', '청라', '가정동', '신현', '원창', '석남', '가좌'], sharedOld: ['서구'], pair: '인천-서구' },
+      '검단구': { tokens: ['검단', '불로', '대곡', '원당', '당하', '오류', '왕길', '마전', '아라'], sharedOld: ['서구'], pair: '인천-서구' },
+    },
+    경기: {
+      '화성시 만세구': { tokens: ['만세', '향남', '우정', '마도', '송산', '서신', '팔탄', '양감', '새솔', '남양읍', '장안면'] },
+      '화성시 효행구': { tokens: ['효행', '봉담', '매송', '비봉', '정남', '기배'] },
+      '화성시 병점구': { tokens: ['병점'] },
+      '화성시 동탄구': { tokens: ['동탄'] },
+      '성남시 분당구': { tokens: ['분당'] },
+      '고양시 일산동구': { tokens: ['일산동'] },
+      '고양시 일산서구': { tokens: ['일산서'] },
+    },
+    경남: {
+      '창원시 마산합포구': { tokens: ['마산합포'], sharedOld: ['마산'], pair: '창원-마산' },
+      '창원시 마산회원구': { tokens: ['마산회원'], sharedOld: ['마산'], pair: '창원-마산' },
+    },
   };
 
-  function districtList(sido) { return districts[sido] || []; }
+  /* 동네 이름 → 표준 시·군·구 ('시·도 구·군' 표기 — 타 시·도 오매칭 방지, 기존 선생님 소개글의 표현 호환) */
+  const dongAlias = {
+    사당: '서울 동작구', 신촌: '서울 서대문구', 홍대: '서울 마포구', 아현: '서울 마포구', 잠실: '서울 송파구',
+    목동: '서울 양천구', 상계: '서울 노원구', 여의도: '서울 영등포구', 문래: '서울 영등포구', 가산: '서울 금천구',
+    강남: '서울 강남구',
+    분당: '경기 성남시 분당구', 판교: '경기 성남시 분당구', 평촌: '경기 안양시 동안구',
+    병점: '경기 화성시 병점구', 광교: '경기 수원시 영통구', 동탄: '경기 화성시 동탄구',
+    봉담: '경기 화성시 효행구', 향남: '경기 화성시 만세구',
+    일산: ['경기 고양시 일산동구', '경기 고양시 일산서구'],
+    송도: '인천 연수구', 검단: '인천 검단구', 청라: '인천 서해구', 영종: '인천 영종구', 운서: '인천 영종구',
+    중문: '제주 서귀포시', 범어: '대구 수성구', 상무: '광주 서구', 첨단: '광주 광산구',
+    서면: '부산 부산진구', 광안: '부산 수영구',
+  };
 
-  /* 한 토큰을 해당 시·도의 구·군 이름으로 해석 (없으면 null) */
-  function matchDistrict(sido, token) {
-    const tok = String(token || '').replace(/(쪽|은|는|이|가|등등|등|부근|근처|까지|부터)$/g, '').trim();
-    if (tok.length < 2) return null;
-    const list = districtList(sido);
-    const base = tok.replace(/(시|구|군|읍|면|동)$/, '');
-    for (let i = 0; i < list.length; i++) {
-      const d = list[i];
-      if (d === tok) return d;
-      if (base.length >= 2 && d.replace(/(시|구|군)$/, '') === base) return d;
+  const SIGUNGU_RULES = (function buildSigunguRules() {
+    const out = {};
+    Object.keys(stdDistricts).forEach(function (sido) {
+      const list = stdDistricts[sido] || [];
+      const map = {};
+      const cityGroups = {};
+      list.forEach(function (opt) {
+        const m = /^(\S+시)\s+(\S+구)$/.exec(opt);
+        const city = m ? m[1] : '';
+        const gu = m ? m[2] : opt;
+        const guBase = gu.replace(/(구|군|시)$/, '');
+        const tokens = [opt, gu];
+        if (guBase.length >= 2 && SIGUNGU_NO_BASE.indexOf(guBase) < 0) tokens.push(guBase);
+        const r = { opt: opt, sido: sido, city: city, gu: gu, guBase: guBase, tokens: tokens, extraTokens: [], sharedOld: [], pair: '' };
+        map[opt] = r;
+        if (city) (cityGroups[city] = cityGroups[city] || []).push(opt);
+      });
+      const cfg = SIGUNGU_ALIAS_CFG[sido] || {};
+      Object.keys(cfg).forEach(function (opt) {
+        const r = map[opt];
+        if (!r) return;
+        const c = cfg[opt];
+        (c.tokens || []).forEach(function (t) { if (r.tokens.indexOf(t) < 0) { r.tokens.push(t); r.extraTokens.push(t); } });
+        (c.old || []).forEach(function (t) { if (r.tokens.indexOf(t) < 0) { r.tokens.push(t); r.extraTokens.push(t); } });
+        if (c.sharedOld) r.sharedOld = c.sharedOld.slice();
+        if (c.pair) r.pair = c.pair;
+      });
+      out[sido] = { map: map, list: list, cityGroups: cityGroups };
+    });
+    return out;
+  })();
+
+  function cleanAreaToken(raw) {
+    let tok = String(raw == null ? '' : raw).trim();
+    tok = tok.replace(/(쪽|은|는|이|가|등등|등|부근|근처|까지|부터|내)$/g, '');
+    tok = tok.replace(/^[·.,/()[\]{}]+|[·.,/()[\]{}]+$/g, '');
+    return tok.trim();
+  }
+
+  function aliasTargets(name) {
+    const v = dongAlias[name];
+    if (!v) return [];
+    return Array.isArray(v) ? v : [v];
+  }
+
+  /* 한 토큰을 해당 시·도의 2026 표준 구·군으로 해석.
+     반환 { opts: [...], ambig: [...] } — ambig 는 옛 이름·시명만 적혀 여러 구에 걸친 경우(뒤의 동네 힌트로 좁힌다). */
+  function resolveDistrict(sido, rawToken) {
+    const res = { opts: [], ambig: [] };
+    const rules = SIGUNGU_RULES[sido];
+    if (!rules) return res;
+    const tok = cleanAreaToken(rawToken);
+    if (!tok) return res;
+    const out = res.opts;
+    const ambig = res.ambig;
+    const push = function (opt, isAmbig) {
+      if (out.indexOf(opt) < 0) out.push(opt);
+      if (isAmbig && ambig.indexOf(opt) < 0) ambig.push(opt);
+    };
+    const collapsed = tok.replace(/\s+/g, '');
+    const list = rules.list;
+    const tokNoSuffix = tok.replace(/(구|군|시)$/, '');
+    const tokAliasStem = tok.replace(/(구|군|시|읍|면|동)$/, '');
+    const tokBase = tokAliasStem;
+    const parts = tok.split(/\s+/).filter(Boolean);
+
+    /* 1) 표준 이름과 정확히 일치 (공백 유무 무시) */
+    list.forEach(function (opt) {
+      if (opt === tok || opt.replace(/\s+/g, '') === collapsed) push(opt, false);
+    });
+    if (out.length) return res;
+
+    /* 2) '시명 구명' 두 낱말 조합 — '수원시 영통구', '수원 영통', '화성시 만세구' 등 */
+    if (parts.length >= 2) {
+      const head = cleanAreaToken(parts[0]);
+      const tail = cleanAreaToken(parts.slice(1).join(''));
+      const tailNoSuffix = tail.replace(/(구|군|시)$/, '');
+      const tailStem = tail.replace(/(구|군|시|읍|면|동)$/, '');
+      list.forEach(function (opt) {
+        const r = rules.map[opt];
+        if (!r.city) return;
+        const cityBase = r.city.replace(/시$/, '');
+        if (!(head === r.city || head === cityBase)) return;
+        const tailOk = tail === r.gu || tailNoSuffix === r.guBase || r.tokens.indexOf(tail) >= 0 || r.tokens.indexOf(tailNoSuffix) >= 0
+          || r.extraTokens.indexOf(tail) >= 0 || r.extraTokens.indexOf(tailNoSuffix) >= 0 || r.extraTokens.indexOf(tailStem) >= 0;
+        if (tailOk) push(opt, false);
+      });
+      if (out.length) return res;
     }
-    const alias = dongAlias[tok] || dongAlias[base];
-    if (alias && list.indexOf(alias) >= 0) return alias;
-    return null;
+
+    /* 3) 구·군 이름·약칭·옛 지명 (해당 시·도 안에서만)
+       — 표준 기본 이름은 '읍/면/동' 꼬리를 때지 않는다('장안면'이 수원 '장안구'로 오매칭되지 않게).
+         동네 별칭(신포동·운서동 등)만 꼬리를 뗀 형태도 본다. */
+    list.forEach(function (opt) {
+      const r = rules.map[opt];
+      if (r.tokens.indexOf(tok) >= 0 || r.tokens.indexOf(tokNoSuffix) >= 0) { push(opt, false); return; }
+      if (r.extraTokens.indexOf(tok) >= 0 || r.extraTokens.indexOf(tokNoSuffix) >= 0 || r.extraTokens.indexOf(tokAliasStem) >= 0) push(opt, false);
+    });
+
+    /* 4) 옛 이름이 두 구로 나뉜 경우(인천 중구→제물포·영종, 서구→서해·검단, 창원 마산→합포·회원) */
+    list.forEach(function (opt) {
+      const r = rules.map[opt];
+      if (r.sharedOld.indexOf(tok) >= 0 || r.sharedOld.indexOf(tokNoSuffix) >= 0) push(opt, true);
+    });
+
+    /* 5) 일반구가 있는 시 이름만 적힌 경우 → 그 시의 모든 일반구 (뒤에 구 이름이 오면 그 구로 좁힌다) */
+    Object.keys(rules.cityGroups).forEach(function (city) {
+      const cityBase = city.replace(/시$/, '');
+      if (tok === city || tok === cityBase || tokNoSuffix === cityBase) {
+        const opts = rules.cityGroups[city];
+        opts.forEach(function (opt) { push(opt, opts.length > 1); });
+      }
+    });
+
+    /* 6) 동네 이름(신도시·생활권) — 시·도까지 맞는 것만 */
+    [tok, tokNoSuffix, tokBase].forEach(function (nm) {
+      aliasTargets(nm).forEach(function (target) {
+        const sp = String(target).indexOf(' ');
+        if (sp < 0) return;
+        if (target.slice(0, sp) !== sido) return;
+        const opt = target.slice(sp + 1);
+        if (list.indexOf(opt) >= 0) push(opt, false);
+      });
+    });
+
+    return res;
+  }
+
+  function districtList(sido) { return stdDistricts[sido] || []; }
+  function matchDistricts(sido, token) { return resolveDistrict(sido, token).opts; }
+
+  /* 한 토큰을 해당 시·도의 구·군 이름으로 해석 (없으면 null) — 호환용 대표값 */
+  function matchDistrict(sido, token) {
+    const arr = matchDistricts(sido, token);
+    return arr.length ? arr[0] : null;
   }
 
   /* 시·도 없이 구·군만 적힌 경우 어느 시·도인지 추정 (여러 곳이면 null) */
   function inferSido(token) {
-    const hits = pickerSidos.filter(function (s) { return !!matchDistrict(s, token); });
+    const hits = pickerSidos.filter(function (s) { return matchDistricts(s, token).length > 0; });
     return hits.length === 1 ? hits[0] : null;
   }
 
-  /* 기존 선생님 '레슨가능지역' 문장 → [{sido, gus:[구·군...]}] */
+  /* 기존 선생님 '레슨가능지역' 문장 → [{sido, gus:[2026 표준 구·군...]}]
+     · 옛 명칭·약칭·동네 이름을 2026 표준 이름으로 바꾼다 (인천 중구→제물포·영종, 화성시→4개 일반구 등)
+     · 옛 이름이 여러 구에 걸친 뒤 동네 힌트가 오면 그 구로 좁힌다 (인천 중구 운서동→영종구)
+     · 시·도 없이 적힌 구·군은 유일하게 추정되는 시·도에만 붙인다 (타 시·도 중구/서구 오매칭 방지) */
   function parseAreas(text) {
     const norm = String(text || '')
       .replace(/특별자치시|특별자치도|특별시|광역시/g, ' ')
-      .replace(/경기도/g, '경기').replace(/강원도/g, '강원')
-      .replace(/충청북도/g, '충북').replace(/충청남도/g, '충남')
-      .replace(/전라북도/g, '전북').replace(/전라남도/g, '전남')
-      .replace(/경상북도/g, '경북').replace(/경상남도/g, '경남')
-      .replace(/[,/·.()\[\]{}]/g, ' ');
+      .replace(/경기도/g, ' 경기 ').replace(/강원도/g, ' 강원 ')
+      .replace(/충청북도/g, ' 충북 ').replace(/충청남도/g, ' 충남 ')
+      .replace(/전라북도/g, ' 전북 ').replace(/전라남도/g, ' 전남 ')
+      .replace(/경상북도/g, ' 경북 ').replace(/경상남도/g, ' 경남 ')
+      .replace(/[,/·.()[\]{}|;:]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const tokens = norm.split(/\s+/).filter(Boolean);
     const map = {};
     let current = null;
-    norm.split(/\s+/).forEach(function (tok) {
-      if (!tok) return;
-      let hit = null;
-      for (let i = 0; i < pickerSidos.length; i++) {
-        if (tok.indexOf(pickerSidos[i]) === 0) { hit = pickerSidos[i]; break; }
-      }
-      if (hit) {
-        current = hit;
-        if (!map[current]) map[current] = [];
-        const rest = tok.slice(hit.length).replace(/^(도|시)/, '');
-        if (rest) {
-          const d = matchDistrict(current, rest);
-          if (d && map[current].indexOf(d) < 0) map[current].push(d);
+    const ensure = function (s) {
+      if (!map[s]) map[s] = { opts: [], ambig: [] };
+      return map[s];
+    };
+    const addRes = function (sido, res) {
+      if (!sido || !res || !res.opts.length) return;
+      const slot = ensure(sido);
+      const rules = SIGUNGU_RULES[sido];
+      /* 옛 이름이 두 구로 나뉜 pair 만 있는 토큰(창원 마산 등)이 앞서 시명으로 넓게 잡힌 ambig 를 좁힌다 */
+      if (res.ambig.length && res.opts.every(function (o) { return res.ambig.indexOf(o) >= 0; })) {
+        const narrow = res.opts;
+        const extra = slot.ambig.filter(function (x) { return narrow.indexOf(x) < 0; });
+        if (extra.length && narrow.every(function (o) { return slot.ambig.indexOf(o) >= 0; })) {
+          slot.opts = slot.opts.filter(function (x) { return extra.indexOf(x) < 0; });
+          slot.ambig = slot.ambig.filter(function (x) { return extra.indexOf(x) < 0; });
         }
-        return;
       }
-      const known = current ? matchDistrict(current, tok) : null;
-      if (known) {
-        if (map[current].indexOf(known) < 0) map[current].push(known);
-        return;
+      res.opts.forEach(function (opt) {
+        if (res.ambig.indexOf(opt) >= 0) return;     /* 이번 토큰도 애매한 확장이면 좁히지 않는다 */
+        if (!rules || !rules.map[opt]) return;
+        const r = rules.map[opt];
+        Object.keys(rules.map).forEach(function (other) {
+          if (other === opt) return;
+          const o = rules.map[other];
+          const sibling = (r.pair && o.pair === r.pair) || (r.city && o.city === r.city);
+          if (sibling && slot.ambig.indexOf(other) >= 0) {
+            slot.opts = slot.opts.filter(function (x) { return x !== other; });
+            slot.ambig = slot.ambig.filter(function (x) { return x !== other; });
+          }
+        });
+      });
+      res.opts.forEach(function (opt) {
+        if (slot.opts.indexOf(opt) < 0) slot.opts.push(opt);
+        if (res.ambig.indexOf(opt) >= 0) {
+          if (slot.ambig.indexOf(opt) < 0) slot.ambig.push(opt);
+        } else {
+          slot.ambig = slot.ambig.filter(function (x) { return x !== opt; });
+        }
+      });
+    };
+
+    let i = 0;
+    while (i < tokens.length) {
+      const tok0 = tokens[i];
+      /* 1) 시·도 접두 토큰 — '서울', '경기도'(→경기), '서울강남구', '전남여수쪽' 등 */
+      let sid = null;
+      for (let k = 0; k < pickerSidos.length; k++) {
+        const s = pickerSidos[k];
+        if (tok0.indexOf(s) !== 0) continue;
+        if (s === '광주' && tok0.slice(2, 3) === '시') continue;   /* 경기 광주시 */
+        sid = s;
+        break;
       }
-      const guessed = inferSido(tok);
-      if (!guessed) return;
-      if (!map[guessed]) map[guessed] = [];
-      const d = matchDistrict(guessed, tok);
-      if (d && map[guessed].indexOf(d) < 0) map[guessed].push(d);
-    });
+      if (sid) {
+        current = sid;
+        ensure(sid);
+        const rest = cleanAreaToken(tok0.slice(sid.length).replace(/^(도|시)/, ''));
+        if (rest) addRes(sid, resolveDistrict(sid, rest));
+        i += 1;
+        continue;
+      }
+      /* 2) 낱말 2~3개를 합친 '시명 구명' 먼저 — '수원시 영통구', '용인 수지' */
+      let chosenSido = null;
+      let chosenRes = null;
+      let used = 1;
+      for (let span = 3; span >= 2; span--) {
+        if (i + span > tokens.length) continue;
+        const phrase = tokens.slice(i, i + span).join(' ');
+        if (current) {
+          const r0 = resolveDistrict(current, phrase);
+          if (r0.opts.length) { chosenSido = current; chosenRes = r0; used = span; break; }
+        }
+        const hits = [];
+        for (let k = 0; k < pickerSidos.length; k++) {
+          const s = pickerSidos[k];
+          const r = resolveDistrict(s, phrase);
+          if (r.opts.length) hits.push({ s: s, r: r });
+        }
+        if (hits.length === 1) { chosenSido = hits[0].s; chosenRes = hits[0].r; used = span; break; }
+      }
+      if (!chosenRes) {
+        /* 3) 한 낱말 — 현재 시·도 안에서 먼저, 없으면 유일하게 추정되는 시·도에서 */
+        const r0 = current ? resolveDistrict(current, tok0) : null;
+        if (r0 && r0.opts.length) { chosenSido = current; chosenRes = r0; }
+        else {
+          const hits = [];
+          for (let k = 0; k < pickerSidos.length; k++) {
+            const s = pickerSidos[k];
+            const r = resolveDistrict(s, tok0);
+            if (r.opts.length) hits.push({ s: s, r: r });
+          }
+          if (hits.length === 1) { chosenSido = hits[0].s; chosenRes = hits[0].r; }
+        }
+      }
+      if (chosenRes && chosenSido) addRes(chosenSido, chosenRes);
+      i += used;
+    }
     return pickerSidos.filter(function (s) { return map[s]; }).map(function (s) {
-      return { sido: s, gus: map[s].slice() };
+      return { sido: s, gus: map[s].opts.slice() };
     });
   }
 
@@ -644,7 +854,7 @@ window.LN = (function () {
     { group: '레슨안내', items: [['과목안내 및 레슨비', '#/fees'], ['레슨가능지역', '#/areas']] },
     { group: '사용안내', items: [['선생님안내', '#/guide/teacher'], ['학생안내', '#/guide/student'], ['연결절차', '#/process']] },
     { group: '레슨신청', items: [['레슨신청 (학생·학부모)', '#/request'], ['선생님 등록', '#/teacher-register'], ['새로 들어온 레슨', '#/lessons'], ['선생님 찾기', '#/teachers']] },
-    { group: '고객지원', items: [['공지사항', '#/notices'], ['질문과답변', '#/qna'], ['이용후기', '#/reviews'], ['자주 묻는 질문', '#/faq'], ['광고 및 제휴문의', '#/contact'], ['악기구입안내', '#/instruments'], ['뮤직쉐프', '#/musicchef'], ['지사개설안내', '#/governor'], ['선생님 이용약관', '#/terms']] },
+    { group: '고객지원', items: [['공지사항', '#/notices'], ['질문과답변', '#/qna'], ['이용후기', '#/reviews'], ['자주 묻는 질문', '#/faq'], ['광고 및 제휴문의', '#/contact'], ['악기구입안내', '#/instruments'], ['뮤직쉐프', '#/musicchef'], ['지사개설안내', '#/governor'], ['선생님 이용약관', '#/terms'], ['개인정보 처리방침', '#/privacy']] },
   ];
 
   /* 게시판 목록 — 기존 사이트 실제 글 제목·날짜 */
@@ -676,6 +886,7 @@ window.LN = (function () {
     extraInstruments: extraInstruments,
     teacherSubjects: teacherSubjects, subjectGroupOf: subjectGroupOf,
     pickerSidos: pickerSidos, districts: districts, stdDistricts: stdDistricts,
+    dongAlias: dongAlias, matchDistrict: matchDistrict, matchDistricts: matchDistricts,
     maskName: maskName, parseAreas: parseAreas, districtList: districtList,
     notices: notices, promises: promises, processSteps: processSteps,
     teacherSettlement: teacherSettlement, faqs: faqs, sitemap: sitemap,

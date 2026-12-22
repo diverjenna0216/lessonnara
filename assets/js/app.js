@@ -255,6 +255,7 @@
           '<span>' + esc(T('사업자등록번호')) + ' <b>' + esc(c.bizNo) + '</b></span><span>' + esc(T('카카오톡 아이디')) + ' <b>' + esc(c.kakaoId) + '</b></span>' +
           '<span>' + esc(T('이메일')) + ' <b>' + esc(c.email) + '</b></span></div>' +
           '<div class="biz" style="margin-top:6px"><span>' + esc(T('상담시간')) + ' <b>' + esc(T(c.hours)) + '</b> (' + esc(T(c.hoursNote)) + ')</span></div>' +
+          '<div class="footer-links"><a href="#/terms">' + esc(T('선생님 이용약관')) + '</a><span aria-hidden="true">·</span><a href="#/privacy">' + esc(T('개인정보 처리방침')) + '</a></div>' +
           '<div class="footer-legal">© ' + new Date().getFullYear() + ' 레슨나라. <a class="footer-admin-link" href="#/admin">' + esc(T('관리자')) + '</a>' + footerLogout + '</div>' +
         '</div>' +
       '</div></footer>';
@@ -284,7 +285,7 @@
         '<div class="drawer-lang">' + langToggle() + '</div>' +
         '<div class="drawer-body">' + groups +
           '<div class="drawer-group"><p>' + esc(T('바로가기')) + '</p>' +
-            '<a href="#/home">' + esc(T('홈')) + ICON.chevron + '</a><a href="#/sitemap">' + esc(T('사이트맵')) + ICON.chevron + '</a><a href="#/terms">' + esc(T('선생님 이용약관')) + ICON.chevron + '</a>' +
+            '<a href="#/home">' + esc(T('홈')) + ICON.chevron + '</a><a href="#/sitemap">' + esc(T('사이트맵')) + ICON.chevron + '</a><a href="#/terms">' + esc(T('선생님 이용약관')) + ICON.chevron + '</a><a href="#/privacy">' + esc(T('개인정보 처리방침')) + ICON.chevron + '</a>' +
           '</div>' +
         '</div>' +
 
@@ -929,9 +930,106 @@
         '<ol style="counter-reset:none;display:grid;gap:14px;list-style:none">' +
           items.map((t, i) => '<li style="display:flex;gap:12px"><span class="num" style="width:26px;height:26px;border-radius:9px;background:var(--violet-100);color:var(--violet-700);font-size:12px;font-weight:800;display:grid;place-items:center;flex:none">' + (i + 1) + '</span><span class="prose" style="font-size:14px">' + esc(t) + '</span></li>').join('') +
         '</ol>' +
-        '<div class="callout" style="margin-top:22px">이 페이지는 기존 사이트의 선생님 유의사항을 그대로 옮긴 것입니다. 상세 개인정보처리방침은 기존 문서를 기준으로 이관할 예정입니다.</div>' +
+        '<div class="callout" style="margin-top:22px">이 페이지는 기존 사이트의 선생님 유의사항을 그대로 옮긴 것입니다. 개인정보의 수집·이용·보관·파기와 정보주체의 권리 행사 방법은 <a class="notice-link" href="#/privacy">개인정보 처리방침</a>에서 확인하실 수 있습니다.</div>' +
       '</div></div></div>';
     return { title: '선생님 이용약관 — 레슨나라', html: html };
+  }
+
+  /* =========================================================
+     개인정보 처리방침 (#/privacy) — 2026-12-22 신설 (제이 님 요청)
+     「개인정보 보호법」 제30조 기준. 실제 사용 서비스(Supabase·솔라피·GitHub Pages 등) 기준.
+     ※ 옛 대표번호·개인 휴대폰 번호는 넣지 않는다.
+     ========================================================= */
+  function pagePrivacy() {
+    const c = D.company;
+    const sec = (no, title, body) =>
+      '<section class="privacy-sec"><h2><span class="privacy-no">' + no + '</span>' + esc(title) + '</h2>' + body + '</section>';
+    const html = pageHead('개인정보 처리방침',
+      '레슨나라는 「개인정보 보호법」 제30조에 따라 레슨 매칭 서비스 이용자의 개인정보를 안전하게 처리하고, 그 내용을 아래와 같이 공개합니다.',
+      [['고객지원'], ['개인정보 처리방침']]) +
+      '<div class="page-body"><div class="container narrow"><div class="form-card"><div class="privacy-doc">' +
+        '<div class="privacy-meta"><span>시행일자 <b>2026년 12월 22일</b></span><span>운영 <b>' + esc(c.name) + '</b> (대표 ' + esc(c.ceo) + ')</span></div>' +
+        sec('1', '개인정보의 처리 목적',
+          '<p>레슨나라는 다음 목적으로만 개인정보를 처리합니다. 목적이 바뀌는 경우에는 별도로 동의를 받겠습니다.</p>' +
+          '<ul class="privacy-list">' +
+            '<li><b>레슨 매칭·상담</b> — 학부모·레슨생의 레슨 신청 접수, 상담, 조건에 맞는 선생님 소개·연결</li>' +
+            '<li><b>선생님 등록·프로필 안내·전공 인증</b> — 선생님 등록 접수, 프로필 현행화 안내, 전공 인증 서류 확인 및 인증 배지 부여</li>' +
+            '<li><b>알림톡·안내 발송</b> — 레슨 신청 접수·배정 안내, 선생님 응답 요청, 프로필 업데이트 안내 등을 카카오 알림톡·문자·이메일로 발송</li>' +
+            '<li><b>문의·민원 처리</b> — 문의 접수, 본인 확인, 답변 및 불만 처리</li>' +
+            '<li><b>서비스 운영·통계</b> — 비식별 방문 집계 등 서비스 개선을 위한 최소한의 통계</li>' +
+          '</ul>') +
+        sec('2', '처리하는 개인정보 항목',
+          '<ul class="privacy-list">' +
+            '<li><b>학부모·레슨생 신청 정보(필수)</b> — 신청자 이름, 성별, 출생연도, 휴대폰 번호, 희망 악기·과목, 레슨 희망 지역, 가능 요일·시간대, 레슨 장소·형태, 자녀 연령·학년, 문의 내용</li>' +
+            '<li><b>선생님 등록 정보(필수)</b> — 성함(실명), 성별, 생년월일(출생연도), 휴대폰 번호, 과목·세부 악기·추가 악기, 방문 가능 지역, 레슨 가능 요일, 레슨 경력, 학력 구분·대학교·전공, 자기소개</li>' +
+            '<li><b>선생님 등록 정보(선택)</b> — 카카오톡 ID, 프로필 사진, 추천인 성함·전공·연락처, 경력 사항</li>' +
+            '<li><b>전공 인증 서류(선택)</b> — 졸업·재학증명서, 학생증 등 증빙 사진. 비공개 저장소에 보관하며 관리자만 서명된 임시 주소로 열람하고, 확인 후 원본은 파기합니다.</li>' +
+            '<li><b>자동 수집 정보</b> — 접속 일자(비식별 방문 집계), 접속 기기·브라우저·IP 등 호스팅 서버 로그</li>' +
+          '</ul>' +
+          '<p class="privacy-note">공개 화면에는 성함을 ‘김*’처럼 마스킹하고, 연락처·상세 주소는 표시하지 않습니다.</p>') +
+        sec('3', '개인정보의 보유 및 이용 기간',
+          '<p>수집·이용 목적이 달성되거나 회원 탈퇴·삭제 요청이 있으면 <b>지체 없이 파기</b>합니다. 탈퇴·삭제 요청은 접수 후 지체 없이(최대 10일 이내) 처리합니다.</p>' +
+          '<p>다만 관계 법령에 따라 보존이 필요한 경우에는 해당 기간 동안 다른 개인정보와 분리하여 보관합니다.</p>' +
+          '<ul class="privacy-list">' +
+            '<li>계약 또는 청약철회 등에 관한 기록 — 5년 (전자상거래 등에서의 소비자보호에 관한 법률)</li>' +
+            '<li>대금결제 및 재화 등의 공급에 관한 기록 — 5년 (같은 법)</li>' +
+            '<li>소비자 불만 또는 분쟁처리에 관한 기록 — 3년 (같은 법)</li>' +
+            '<li>웹사이트 접속에 관한 기록 — 3개월 (통신비밀보호법)</li>' +
+          '</ul>') +
+        sec('4', '개인정보의 제3자 제공 및 처리위탁',
+          '<p><b>제3자 제공</b> — 레슨 매칭을 위해서만 학부모·레슨생에게 선생님의 성함(마스킹)·과목·경력·레슨 가능 지역 등 프로필을, 매칭이 확정되면 서로 필요한 최소한의 연락처를 제공합니다. 그 외에는 정보주체의 동의 없이 제3자에게 제공하지 않습니다.</p>' +
+          '<p style="margin-top:14px"><b>처리위탁</b> — 원활한 서비스 제공을 위해 다음 업무를 위탁하고 있습니다.</p>' +
+          '<div class="privacy-table-wrap"><table class="privacy-table">' +
+            '<thead><tr><th>수탁자</th><th>위탁 업무</th><th>비고</th></tr></thead>' +
+            '<tbody>' +
+              '<tr><td>Supabase Inc.</td><td>데이터베이스·파일 저장소 운영 (회원·신청·상담 기록, 인증 서류 보관)</td><td>클라우드 인프라, 해외 리전(ap-south-1)</td></tr>' +
+              '<tr><td>솔라피(Solapi)</td><td>카카오 알림톡·문자 안내 발송</td><td>수신자 성함(마스킹)·연락처·안내 내용 전달</td></tr>' +
+              '<tr><td>GitHub, Inc.</td><td>GitHub Pages 웹사이트 호스팅</td><td>공개 웹 화면 제공</td></tr>' +
+              '<tr><td>카카오</td><td>카카오톡 채널 상담 응대</td><td>이용자가 직접 문의한 경우</td></tr>' +
+              '<tr><td>Google</td><td>Gmail 안내 메일 발송</td><td>선생님 등록·전공 인증 안내</td></tr>' +
+            '</tbody>' +
+          '</table></div>' +
+          '<p class="privacy-note">위탁 계약 시 개인정보 보호 관련 법규 준수, 안전성 확보 조치, 재위탁 제한, 관리·감독에 관한 사항을 정하고 관리·감독합니다.</p>') +
+        sec('5', '정보주체의 권리 행사 및 탈퇴·삭제 절차',
+          '<p>이용자는 언제든지 자신의 개인정보에 대해 <b>열람·정정·삭제·처리 정지·회원 탈퇴</b>를 요청할 수 있습니다.</p>' +
+          '<p><b>로그인이나 프로필 업데이트 없이도</b> 이메일(<a class="notice-link" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>) 또는 카카오톡 채널(<a class="notice-link" href="' + esc(c.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(c.kakaoUrl) + '</a>)로 <b>성함·연락처 등 최소한의 본인 확인 정보</b>만 남겨 주시면, 열람(최초 등록일·현재 등록 프로필 포함)·정정·회원 탈퇴·개인정보 삭제를 <b>지체 없이(최대 10일 이내)</b> 처리합니다.</p>' +
+          '<p>선생님께는 매니저가 보내 드린 <b>개별 본인 확인 링크</b>(프로필 현행화 링크)를 통한 탈퇴 요청도 가능합니다.</p>' +
+          '<p>법정대리인이나 위임을 받은 대리인을 통해서도 권리를 행사할 수 있으며, 이 경우 위임 여부를 확인할 수 있는 서류를 요청할 수 있습니다.</p>') +
+        sec('6', '개인정보의 파기 절차 및 방법',
+          '<ul class="privacy-list">' +
+            '<li><b>파기 절차</b> — 파기 사유가 발생한 개인정보는 내부 방침에 따라 파기 계획을 세우고 담당자의 확인을 거쳐 파기합니다.</li>' +
+            '<li><b>파기 방법</b> — 전자적 파일(DB·저장소)은 복구·재생이 불가능한 방법으로 영구 삭제하고, 종이 문서는 분쇄하거나 소각합니다.</li>' +
+            '<li><b>인증 서류</b> — 전공 인증 서류 사진은 확인이 끝나면 원본을 보관하지 않고 파기하며, 공개 화면에는 ‘✓ 인증 선생님’ 배지만 표시합니다.</li>' +
+          '</ul>') +
+        sec('7', '안전성 확보 조치',
+          '<ul class="privacy-list">' +
+            '<li><b>HTTPS 암호화</b> — SSL/TLS 암호화 통신으로 전송 구간을 보호합니다.</li>' +
+            '<li><b>관리자 접근 제한</b> — 인증된 관리자 계정만 관리자 화면(#/admin)에 접근할 수 있으며, 인증 서류는 비공개 저장소에 보관하고 서명된 임시 주소(10분)로만 열람합니다.</li>' +
+            '<li><b>공개 화면 보호</b> — 공개 화면에는 연락처·상세 주소를 노출하지 않고 성함을 마스킹합니다.</li>' +
+            '<li><b>최소 수집</b> — 서비스 제공에 필요한 최소한의 정보만 수집하고 접근 권한을 최소화합니다.</li>' +
+          '</ul>') +
+        sec('8', '개인정보 보호책임자',
+          '<div class="privacy-table-wrap"><table class="privacy-table"><tbody>' +
+            '<tr><th>성명</th><td>송지애 (레슨나라 대표)</td></tr>' +
+            '<tr><th>이메일</th><td><a class="notice-link" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a></td></tr>' +
+            '<tr><th>카카오톡 채널</th><td><a class="notice-link" href="' + esc(c.kakaoUrl) + '" target="_blank" rel="noopener noreferrer">레슨나라 악기방문레슨</a> (' + esc(c.kakaoUrl) + ')</td></tr>' +
+            '<tr><th>상담시간</th><td>' + esc(c.hours) + ' (' + esc(c.hoursNote) + ')</td></tr>' +
+          '</tbody></table></div>' +
+          '<p class="privacy-note">개인정보 처리에 관한 문의·불만·피해 구제는 위 개인정보 보호책임자에게 연락해 주세요.</p>') +
+        sec('9', '권익침해 구제방법',
+          '<p>개인정보 침해로 인한 구제를 받으실 수 있도록 다음 기관을 안내합니다.</p>' +
+          '<ul class="privacy-list">' +
+            '<li><b>개인정보침해신고센터</b> — 국번없이 118 (privacy.kisa.or.kr)</li>' +
+            '<li><b>개인정보분쟁조정위원회</b> — 1833-6972 (www.kopico.go.kr)</li>' +
+            '<li><b>대검찰청</b> — 1301 (www.spo.go.kr)</li>' +
+            '<li><b>경찰청</b> — 182 (ecrm.cyber.go.kr)</li>' +
+          '</ul>') +
+        sec('10', '개인정보 처리방침의 변경',
+          '<p>이 개인정보 처리방침은 <b>2026년 12월 22일</b>부터 시행합니다. 개정하는 경우 시행일자와 변경 내용을 이 페이지에 게시합니다.</p>' +
+          '<p class="privacy-note">시행일자: 2026년 12월 22일</p>') +
+        '<div class="privacy-foot"><a class="notice-link" href="#/terms">선생님 이용약관 보기</a><span aria-hidden="true">·</span><a class="notice-link" href="#/request">레슨 신청하기</a></div>' +
+      '</div></div></div></div>';
+    return { title: '개인정보 처리방침 — 레슨나라', html: html };
   }
 
   /* =========================================================
@@ -3946,6 +4044,7 @@
     if (path === '#/about') return pageAbout();
     if (path === '#/promise') return pagePromise();
     if (path === '#/terms') return pageTerms();
+    if (path === '#/privacy') return pagePrivacy();
     if (path === '#/request') return pageRequest();
     if (path === '#/teacher-register' || path === '#/teacher-join') return pageTeacherRegister();
     if (path === '#/lessons') return pageLessons();

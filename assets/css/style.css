@@ -2563,3 +2563,38 @@ select.cta-input{background-position:right 12px center}
   #adm-who .adm-pwd-btn{height:44px;min-height:44px}
   #adm-who .adm-logout-btn{height:44px;min-height:44px;min-width:44px;margin-left:auto}
 }
+
+/* =========================================================
+   2026-12-22(v=20261222b) — 개인정보 처리방침(#/privacy) · 푸터 정책 링크
+   ========================================================= */
+.footer-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#8b857e}
+.footer-links a{color:#6f675f;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c9c0b4}
+.footer-links a:hover{color:var(--ink)}
+.footer-links span{color:#b8afa4}
+.privacy-doc{display:grid;gap:26px}
+.privacy-meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted)}
+.privacy-meta b{color:var(--ink);font-weight:700}
+.privacy-sec h2{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:800;letter-spacing:-.03em;color:var(--ink);margin-bottom:10px}
+.privacy-no{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:9px;background:var(--violet-100);color:var(--violet-700);font-size:12px;font-weight:800;flex:none}
+.privacy-sec p{font-size:14px;line-height:1.85;color:var(--ink-2)}
+.privacy-sec p + p{margin-top:8px}
+.privacy-sec b{color:var(--ink);font-weight:700}
+.privacy-list{display:grid;gap:7px;margin-top:8px}
+.privacy-list li{position:relative;padding-left:12px;font-size:14px;line-height:1.8;color:var(--ink-2)}
+.privacy-list li::before{content:'';position:absolute;left:0;top:11px;width:4px;height:4px;border-radius:50%;background:var(--violet-400)}
+.privacy-note{margin-top:10px;padding:11px 13px;background:var(--violet-50);border:1px solid var(--line);border-radius:10px;font-size:13px !important;color:var(--ink-2);line-height:1.75}
+.privacy-table-wrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px}
+.privacy-table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.7;color:var(--ink-2)}
+.privacy-table th,.privacy-table td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);word-break:keep-all;overflow-wrap:anywhere}
+.privacy-table thead th{background:var(--violet-50);color:var(--ink);font-weight:800;white-space:nowrap}
+.privacy-table tbody th{width:120px;background:var(--violet-50);color:var(--ink);font-weight:700;white-space:nowrap}
+.privacy-table tr:last-child th,.privacy-table tr:last-child td{border-bottom:0}
+.privacy-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:18px;border-top:1px solid var(--line);font-size:13.5px}
+.privacy-foot span{color:var(--muted)}
+@media (max-width:640px){
+  .privacy-sec h2{font-size:15.5px;align-items:flex-start}
+  .privacy-sec p,.privacy-list li{font-size:13.5px}
+  .privacy-table{font-size:12.5px}
+  .privacy-table th,.privacy-table td{padding:8px 9px}
+  .privacy-table tbody th{width:84px}
+}
