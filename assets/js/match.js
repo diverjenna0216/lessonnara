@@ -649,16 +649,15 @@ window.LNMatch = (function () {
     if (res && res.message) gateMsg(esc(res.message), 'err');
   }
 
+  /* 저장된 '레슨 가능 지역' 문장 → 2026 표준 구·군 선택값 목록.
+     2026-12-22 제이(@jei338) 요청 — 옛 명칭·약칭·동네 이름(인천 중구/동구/서구·화성시·분당·동탄 등)이
+     와도 data.js parseAreas 로 2026 표준 이름에 맞춰 칩 선택을 유지한다(조용히 사라지지 않음). */
   function areaGroupsFromText(text) {
+    const groups = (D && D.parseAreas) ? D.parseAreas(text) : [];
     const out = [];
-    String(text || '').split(/\s*,\s*/).forEach((part) => {
-      const p = part.trim();
-      if (!p) return;
-      const sido = D.pickerSidos.filter((s) => p.indexOf(s) === 0)[0];
-      if (!sido) return;
-      let gu = p.slice(sido.length).trim();
-      if (gu.indexOf('(') > 0) gu = gu.slice(0, gu.indexOf('(')).trim();
-      out.push({ sido: sido, gu: gu });
+    groups.forEach((g) => {
+      if (!g.gus || !g.gus.length) out.push({ sido: g.sido, gu: '' });
+      else g.gus.forEach((gu) => out.push({ sido: g.sido, gu: gu }));
     });
     return out;
   }
@@ -837,7 +836,9 @@ window.LNMatch = (function () {
       if (typeof p.has_birth_year === 'boolean') pf.hasBirthYear = p.has_birth_year;
       pf.data = p;
       pf.areas = areaGroupsFromText(p.area_text);
-      const s = D.pickerSidos.filter((x) => (p.area_text || '').indexOf(x) >= 0)[0];
+      const s = pf.areas.length
+        ? pf.areas[0].sido
+        : D.pickerSidos.filter((x) => (p.area_text || '').indexOf(x) >= 0)[0];
       if (s) pf.activeSido = s;
       root.innerHTML = '<div class="tk-stack">' + pfDoneHtml() + profileBody(p) + '</div>';
       root.querySelectorAll('input[name="pf-days"]').forEach((cb) => {
