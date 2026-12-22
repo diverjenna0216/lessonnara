@@ -537,6 +537,223 @@ window.LNAdmin = (function () {
   const GENERIC_BROAD_RE = /지역\s*협의|협의\s*가능|전국|어디든|어디나|상관\s*없|지역\s*무관/;
   const nz = (v) => String(v == null ? '' : v).toLowerCase().replace(/[\s·.\-_,/()\[\]]/g, '');
 
+  /* ---------- 2026 표준 시·군·구 (관리자 #/admin 구·군 필터) 매칭 ----------
+     2026-12-22 제이(@jei338) 요청 — 구·군 드롭다운을 data.js 의 2026년 표준 목록(LN.stdDistricts)으로 바꾸고,
+     기존 DB의 약칭·옛 지명·동네 이름이 새 구명으로도 검색되게 매핑한다.
+     · 시·도를 먼저 구분한다: 선생님은 m_sido_1(없으면 본문), 레슨은 주소 본문의 시·도 토큰.
+       시·도 토큰 뒤에 이어지는 지역 문자열만 그 시·도의 구·군 후보로 본다 → 타 시·도 '중구/서구/동구' 오매칭 방지.
+     · 2026 개편: 인천 옛 중구(내륙)→제물포구 / 옛 중구(영종)→영종구, 옛 동구→제물포구,
+       옛 서구(남부)→서해구 / 옛 서구(북부)→검단구. 옛 중구·서구만 적힌 기록은 두 구 모두에 매칭한다.
+       화성시는 옛 '화성시'만 적힌 기록을 만세·효행·병점·동탄 4개 구 모두에 매칭한다. */
+  const STD_DISTRICTS = (window.LN && window.LN.stdDistricts) || {};
+  const SIGUNGU_NO_BASE = ['동안', '수정', '단원', '상당', '서원', '청원', '동남', '서북'];
+  const SIGUNGU_TOKEN_BLOCK_NEXT = { '장안': ['면', '읍'] };
+  const SIGUNGU_ALIAS_CFG = {
+    인천: {
+      '미추홀구': { tokens: ['남구'] },
+      '제물포구': { tokens: ['제물포', '신포', '연안', '신흥', '도원', '율목', '동인천', '개항', '만석', '화수', '화평', '송현', '송림', '금창', '북성', '월미'], old: ['동구'], sharedOld: ['중구'], pair: '인천-중구' },
+      '영종구': { tokens: ['영종', '운서', '용유', '무의', '을왕', '인천공항', '공항신도시'], sharedOld: ['중구'], pair: '인천-중구' },
+      '서해구': { tokens: ['서해', '검암', '경서', '연희동', '청라', '가정동', '신현', '원창', '석남', '가좌'], sharedOld: ['서구'], pair: '인천-서구' },
+      '검단구': { tokens: ['검단', '불로', '대곡', '원당', '당하', '오류', '왕길', '마전', '아라'], sharedOld: ['서구'], pair: '인천-서구' },
+    },
+    경기: {
+      '화성시 만세구': { tokens: ['만세', '향남', '우정', '마도', '송산', '서신', '팔탄', '양감', '새솔', '남양읍', '장안면'] },
+      '화성시 효행구': { tokens: ['효행', '봉담', '매송', '비봉', '정남', '기배'] },
+      '화성시 병점구': { tokens: ['병점'] },
+      '화성시 동탄구': { tokens: ['동탄'] },
+      '성남시 분당구': { tokens: ['분당'] },
+      '성남시 수정구': { tokens: ['수정구'] },
+      '고양시 일산동구': { tokens: ['일산동'] },
+      '고양시 일산서구': { tokens: ['일산서'] },
+    },
+    경남: {
+      '창원시 마산합포구': { tokens: ['마산합포'], sharedOld: ['마산'], pair: '창원-마산' },
+      '창원시 마산회원구': { tokens: ['마산회원'], sharedOld: ['마산'], pair: '창원-마산' },
+    },
+  };
+  const SIGUNGU_RULES = (function buildSigunguRules() {
+    const out = {};
+    Object.keys(STD_DISTRICTS).forEach((sido) => {
+      const map = {};
+      (STD_DISTRICTS[sido] || []).forEach((opt) => {
+        const m = /^(\S+시)\s+(\S+구)$/.exec(opt);
+        const city = m ? m[1] : '';
+        const gu = m ? m[2] : opt;
+        const base = gu.replace(/(구|군|시)$/, '');
+        const tokens = [opt, gu];
+        if (base.length >= 2 && SIGUNGU_NO_BASE.indexOf(base) < 0) tokens.push(base);
+        map[opt] = { opt: opt, sido: sido, city: city, gu: gu, base: base, tokens: tokens, sharedOld: [], pair: '' };
+      });
+      const cfg = SIGUNGU_ALIAS_CFG[sido] || {};
+      Object.keys(cfg).forEach((opt) => {
+        const r = map[opt];
+        if (!r) return;
+        const c = cfg[opt];
+        (c.tokens || []).forEach((t) => { if (r.tokens.indexOf(t) < 0) r.tokens.push(t); });
+        (c.old || []).forEach((t) => { if (r.tokens.indexOf(t) < 0) r.tokens.push(t); });
+        if (c.sharedOld) r.sharedOld = c.sharedOld.slice();
+        if (c.pair) r.pair = c.pair;
+      });
+      out[sido] = map;
+    });
+    return out;
+  })();
+
+  function flatArea(v) {
+    return String(v == null ? '' : v).toLowerCase().replace(/[^0-9a-z가-힣]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  let ATTACHED_HEADS = null;
+  function attachedHeadOk(head) {
+    if (!head) return false;
+    if (!ATTACHED_HEADS) {
+      ATTACHED_HEADS = {};
+      SIDO.forEach((d) => { ATTACHED_HEADS[d.key] = 1; (d.aliases || []).forEach((a) => { ATTACHED_HEADS[a] = 1; }); });
+      Object.keys(STD_DISTRICTS).forEach((sido) => {
+        (STD_DISTRICTS[sido] || []).forEach((o) => {
+          const m = /^(\S+시)\s+/.exec(o);
+          const c = m ? m[1] : o;
+          ATTACHED_HEADS[c] = 1;
+          ATTACHED_HEADS[c.replace(/(시|군|구)$/, '')] = 1;
+        });
+      });
+    }
+    return !!ATTACHED_HEADS[head];
+  }
+  /* 한 토큰이 붙어 있는 다른 지명의 꼬리인지 확인 — '강남구'의 '남구', '강북구'의 '북구', '남동구'의 '동구',
+     '달서구'의 '서구', '일산동구'의 '동구'처럼 다른 이름에 붙은 2자 구명은 매칭하지 않는다.
+     '인천서구'·'포항남구'처럼 시·도/시 이름에 바로 붙은 표기는 허용한다. */
+  function tokenBlocked(flat, tok, i) {
+    const prev = i > 0 ? flat[i - 1] : '';
+    const next = flat[i + tok.length] || '';
+    const hangul = (ch) => !!ch && /[가-힣]/.test(ch);
+    if (tok.length <= 2 && /(구|군|시)$/.test(tok) && hangul(prev)) {
+      let j = i - 1;
+      while (j > 0 && hangul(flat[j - 1])) j--;
+      const head = flat.slice(j, i);
+      if (!attachedHeadOk(head)) return true;
+    }
+    const bn = SIGUNGU_TOKEN_BLOCK_NEXT[tok];
+    if (bn && next && bn.indexOf(next) >= 0) return true;
+    return false;
+  }
+  function tokenHit(flat, tok) {
+    if (!tok) return false;
+    let from = 0, i;
+    while ((i = flat.indexOf(tok, from)) >= 0) {
+      if (!tokenBlocked(flat, tok, i)) return true;
+      from = i + 1;
+    }
+    return false;
+  }
+  /* 본문에서 시·도 토큰이 나오는 위치 — '광주'는 경기 '광주시'와 구분(광주(?!시)), 전남광주통합특별시는 전남으로 */
+  function sidoRefs(raw) {
+    const s = String(raw == null ? '' : raw);
+    const lower = s.toLowerCase();
+    const hits = [];
+    SIDO.forEach((d) => {
+      if (d.key === '광주') {
+        const re = /(?<!전남)광주(?!\s*시)/g;
+        let m;
+        while ((m = re.exec(s))) hits.push({ key: '광주', idx: m.index, len: m[0].length });
+        return;
+      }
+      const seen = {};
+      (d.aliases || [d.key]).forEach((a) => {
+        if (!a || seen[a]) return;
+        seen[a] = 1;
+        let from = 0, i;
+        while ((i = lower.indexOf(a, from)) >= 0) { hits.push({ key: d.key, idx: i, len: a.length }); from = i + a.length; }
+      });
+    });
+    hits.sort((a, b) => a.idx - b.idx || b.len - a.len || (a.key < b.key ? -1 : 1));
+    const out = [];
+    hits.forEach((h) => {
+      const last = out[out.length - 1];
+      if (last && h.idx < last.idx + last.len) return;
+      out.push(h);
+    });
+    return out;
+  }
+  function splitAreaChunks(raw) {
+    return String(raw == null ? '' : raw).split(/[|,/\n;·]+/).map((s) => s.trim()).filter(Boolean);
+  }
+  function attributeChunks(chunks, defaultSido) {
+    const map = {};
+    const push = (k, txt) => { if (!k || !String(txt || '').trim()) return; (map[k] = map[k] || []).push(txt); };
+    let last = '';
+    chunks.forEach((ch) => {
+      const refs = sidoRefs(ch);
+      if (!refs.length) { push(defaultSido || last, ch); return; }
+      const head = ch.slice(0, refs[0].idx).trim();
+      if (head) push(defaultSido || last, head);
+      refs.forEach((r, i) => {
+        const end = i + 1 < refs.length ? refs[i + 1].idx : ch.length;
+        push(r.key, ch.slice(r.idx, end));
+        last = r.key;
+      });
+    });
+    return map;
+  }
+  function teacherOwnSido(x) {
+    const raw = String((x && x.m_sido_1) || '').trim();
+    if (!raw) return '';
+    const refs = sidoRefs(raw);
+    return refs.length ? refs[0].key : '';
+  }
+  function teacherSidoText(x, sidoKey) {
+    if (!sidoKey) return '';
+    const own = teacherOwnSido(x);
+    const map = {};
+    const push = (k, txt) => { if (!k || !String(txt || '').trim()) return; (map[k] = map[k] || []).push(txt); };
+    const guRaw = [x.m_sigungu_1, x.m_sigungu_2, x.m_sigungu_3].map((v) => String(v == null ? '' : v).trim()).filter(Boolean).join(' , ');
+    if (own && guRaw) push(own, guRaw);
+    const restRaw = [x.m_lesson_addr, x.m_addr_1, x.m_addr_2, x.m_introduction, x.m_etc].map((v) => String(v == null ? '' : v).trim()).filter(Boolean).join(' | ');
+    const parsed = attributeChunks(splitAreaChunks(restRaw), own);
+    Object.keys(parsed).forEach((k) => push(k, parsed[k].join(' | ')));
+    return (map[sidoKey] || []).join(' | ');
+  }
+  function lessonSidoText(x, sidoKey) {
+    if (!sidoKey) return '';
+    const raw = [x.bd_addr_1, x.bd_addr_2].map((v) => String(v == null ? '' : v).trim()).filter(Boolean).join(' | ');
+    const parsed = attributeChunks(splitAreaChunks(raw), '');
+    return (parsed[sidoKey] || []).join(' | ');
+  }
+  function sigunguRule(sido, val) {
+    const map = SIGUNGU_RULES[sido];
+    return map ? map[val] || null : null;
+  }
+  function citySiblings(rule) {
+    if (!rule || !rule.city) return [];
+    const map = SIGUNGU_RULES[rule.sido] || {};
+    return Object.keys(map).map((k) => map[k]).filter((r) => r !== rule && r.city === rule.city);
+  }
+  function pairSiblings(rule) {
+    if (!rule || !rule.pair) return [];
+    const map = SIGUNGU_RULES[rule.sido] || {};
+    return Object.keys(map).map((k) => map[k]).filter((r) => r !== rule && r.pair === rule.pair);
+  }
+  function sigunguOptionHit(sido, val, flat) {
+    if (!val) return true;
+    if (!flat) return false;
+    const rule = sigunguRule(sido, val);
+    if (!rule) {
+      const n = nz(val);
+      return !!n && flat.replace(/\s+/g, '').indexOf(n) >= 0;
+    }
+    const hitTokens = (r) => r.tokens.some((t) => tokenHit(flat, flatArea(t)));
+    if (hitTokens(rule)) return true;
+    /* 옛 이름이 두 구로 나뉜 경우(인천 중구→제물포/영종, 서구→서해/검단, 창원 마산→합포/회원):
+       옛 이름만 있으면 두 구 모두에, 동네 이름으로 한쪽이 분명하면 그 구에만 매칭 */
+    if (rule.sharedOld.length && rule.sharedOld.some((t) => tokenHit(flat, flatArea(t)))) {
+      if (!pairSiblings(rule).some(hitTokens)) return true;
+    }
+    /* 일반구가 있는 시: '화성시'처럼 시 이름만 적힌 기록은 그 시의 모든 구 옵션에 매칭 */
+    if (rule.city && tokenHit(flat, flatArea(rule.city))) {
+      if (!citySiblings(rule).some(hitTokens)) return true;
+    }
+    return false;
+  }
+
   function sidoDef(key) {
     for (let i = 0; i < SIDO.length; i++) if (SIDO[i].key === key) return SIDO[i];
     return { key: key, aliases: [key] };
@@ -589,13 +806,15 @@ window.LNAdmin = (function () {
   }
 
   function sidoHit(x, key) { return residentSido(x, key) || sidoTextHit(x._areaRaw, key); }
-  function sigunguHit(x, val) {
+  function sigunguHit(x, val, sidoKey, kind) {
     if (!val) return true;
-    const parts = [nz(val)];
-    const toks = String(val).split(/\s+/);
-    if (toks.length > 1) parts.push(nz(toks[toks.length - 1]));
-    const hay = x._areaNorm || '';
-    return parts.some((p) => p && hay.indexOf(p) >= 0);
+    const lesson = kind === 'lesson';
+    let S = sidoKey || '';
+    if (!S) S = lesson ? state.lesson.sido : (state.teacher.sido || teacherOwnSido(x));
+    if (!S && lesson) { const refs = sidoRefs(String(x.bd_addr_1 || '')); if (refs.length) S = refs[0].key; }
+    if (!S) return false;
+    const text = lesson ? lessonSidoText(x, S) : teacherSidoText(x, S);
+    return sigunguOptionHit(S, val, flatArea(text));
   }
   function dongHit(x, kw) {
     const n = nz(kw);
@@ -609,7 +828,7 @@ window.LNAdmin = (function () {
     const generic = broad && GENERIC_BROAD_RE.test(x._areaRaw || '');
     if (!sidoOk && !generic) return false;
     if (!s.sigungu && !s.dong) return sidoOk || generic;
-    const precise = sidoOk && (!s.sigungu || sigunguHit(x, s.sigungu)) && (!s.dong || dongHit(x, s.dong));
+    const precise = sidoOk && (!s.sigungu || sigunguHit(x, s.sigungu, s.sido, 'teacher')) && (!s.dong || dongHit(x, s.dong));
     return precise || broad;
   }
   function codeKindHit(x, val, fromLesson) {
@@ -762,7 +981,7 @@ window.LNAdmin = (function () {
     if (s.kind && !codeKindHit(x, s.kind, true)) return false;
     if (s.q && (x._qNorm || '').indexOf(nz(s.q)) < 0) return false;
     if (s.sido && !sidoTextHit(x._areaRaw, s.sido)) return false;
-    if (s.sigungu && (x._areaNorm || '').indexOf(nz(s.sigungu)) < 0) return false;
+    if (s.sigungu && !sigunguHit(x, s.sigungu, s.sido, 'lesson')) return false;
     return true;
   }
   function teacherFilterActive() {
@@ -1137,19 +1356,12 @@ window.LNAdmin = (function () {
   function kindSelectHtml(id, subject, value) {
     return '<select class="input adm-finput" id="' + id + '">' + kindOptionsInner(subject, value) + '</select>';
   }
+  /* 2026-12-22 제이(@jei338) 요청 — DB 자유입력 값 대신 2026년 표준 시·군·구 목록을 그대로 쓴다.
+     (시·도를 고르지 않았을 때는 기존처럼 비활성 ‘시·도 먼저 선택’) */
   function sigunguValues(kind) {
     const s = state[kind];
-    const seen = {};
-    const out = [];
-    if (!s.sido) return out;
-    (s.all || []).forEach((x) => {
-      let v = '';
-      if (kind === 'teacher') { if (residentSido(x, s.sido)) v = String(x.m_sigungu_1 || '').trim(); }
-      else if (sidoTextHit(x._areaRaw, s.sido)) v = lessonSigungu(x);
-      if (v && v.length <= 20 && !seen[v]) { seen[v] = 1; out.push(v); }
-    });
-    out.sort((a, b) => a.localeCompare(b, 'ko'));
-    return out;
+    if (!s.sido) return [];
+    return (STD_DISTRICTS[s.sido] || []).slice();
   }
   function sigunguOptionsInner(kind) {
     const s = state[kind];
