@@ -7201,22 +7201,12 @@ window.LNAdmin = (function () {
     }
   });
 
-  /* 새 등록 선생님이 바로 보이도록: 창 포커스·탭 복귀 시 선생님 목록 자동 새로고침 */
-  let lastAutoRefresh = 0;
-  function autoRefreshTeachers() {
-    if (!session) return;
-    if (!document.getElementById('adm-panel')) return;
-    if (state.tab !== 'teachers') return;
-    if (state.teacher.loading) return;
-    const now = Date.now();
-    if (now - lastAutoRefresh < 15000) return;
-    lastAutoRefresh = now;
-    loadTeachers(true);
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') autoRefreshTeachers();
-  });
-  window.addEventListener('focus', autoRefreshTeachers);
+  /* 2026-12-23(v=20261223a) 제이(@jei338) 님 비서 요청 — 탭/창 복귀 자동 재조회 제거.
+     이전에는 visibilitychange·focus 때 autoRefreshTeachers()가 15초 이상 지난 복귀에서
+     loadTeachers(true)를 불러 목록을 로딩 문구로 덮고 t_member 전체를 다시 조회했다.
+     이제 다른 창·탭에 갔다 돌아와도 자동 재조회하지 않고, 불러온 목록·필터·페이지 상태를 그대로 둔다.
+     갱신은 [↻ 목록 새로고침](adm-teacher-refresh), 브라우저 새로고침, 저장·상태 변경 등
+     명시적 액션 시에만 일어난다. */
 
   return {
     page: page,
