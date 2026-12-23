@@ -2778,3 +2778,39 @@ lessonnara-renewal/
 
 - `diverjenna0216/lessonnara` `main` `4ec94a5` · `gh-pages` `5b34804`, `diverjenna0216/jenna-office` `lessonnara/` `main` `4606c21` · `gh-pages` `28e6741` — GitHub Pages build `built` 확인.
 - **라이브 모의 `LIVE=1 _test/referral-source-20261222c.py` — 84/84 통과**: 세 주소 자산 7곳 `?v=20261222c`·로컬과 SHA-256 일치.
+
+## 70) `#/admin` 선생님 관리 **탭/창 복귀 자동 재조회 제거** (2026-12-23, v=20261223a)
+
+제이(@jei338) 님 개인 비서 요청 — Safari에서 `https://lessonnara.com/#/admin` `선생님 관리` 화면을 보다가 다른 창/탭으로 갔다 돌아오면, 새로고침을 하지 않았는데도 목록이 `선생님 목록을 불러오는 중...`으로 바뀌며 오래 걸렸다. 직접 `[↻ 목록 새로고침]`이나 브라우저 새로고침을 하지 않는 한 다른 창/탭 전환·복귀 때 자동 재조회(로딩 덮어쓰기)가 일어나지 않고, 불러온 목록·필터·검색어·페이지 번호 상태를 그대로 유지하게 했다. **프론트엔드만 수정(`admin.js`·`index.html`) — DB·Edge Function 변경 0건, 실DB 쓰기 0건·실발송 0건.**
+
+### 1. 원인 (`assets/js/admin.js`, v=20261222c 기준)
+
+| 위치 | 내용 |
+|---|---|
+| `admin.js` 7204~7219행 | `let lastAutoRefresh = 0; function autoRefreshTeachers()` 가 `document.addEventListener('visibilitychange', …)`(visible일 때)와 `window.addEventListener('focus', autoRefreshTeachers)` 에 걸려 있었고, `state.tab === 'teachers'` 이면서 15초 이상 지난 복귀(`now - lastAutoRefresh < 15000` 통과)마다 `loadTeachers(true)` 를 호출했다. |
+| `admin.js` 2073~2092행 `loadTeachers(force)` | `force` 가 참이면 즉시 `#adm-teacher-list` 를 `<div class="list-loading">선생님 목록을 불러오는 중…</div>` 으로 덮고 `t_member` 활성(`m_lesson_yn=eq.1`)·비활성(`eq.0`+과목/선생님구분)·탈퇴요청 3회를 다시 조회(전체 약 2,200명)해 목록을 다시 그렸다. |
+| 다른 JS(`app.js`·`match.js`·`api.js`·`data.js`·`i18n.js`) | `visibilitychange`·`focus`·`pageshow` 자동 재조회 리스너 없음(확인). |
+
+### 2. 변경 내용 (`assets/js/admin.js` · `index.html`)
+
+- **제거**: `autoRefreshTeachers()`·`lastAutoRefresh`·`visibilitychange` 리스너·`focus` 리스너(7204~7219행)를 통째로 제거하고, 그 자리에 제이 요청 경위와 유지 범위를 적은 주석만 남겼다(2026-12-23, v=20261223a).
+- **유지**:
+  - 수동 `[↻ 목록 새로고침]` 버튼(`case 'adm-teacher-refresh': loadTeachers(true); paintCounts(); toastAdmin('선생님 목록을 새로 불러왔습니다.')`) — 7000행 그대로
+  - 브라우저 새로고침(`#/admin` 재진입 시 처음부터 조회)
+  - 저장·상태 변경 등 명시적 액션의 `await loadTeachers(true)` — `saveTeacherEdit`(2529행)·`setTeacherStatus`(6323행) 그대로
+  - 비강제 `loadTeachers()`(페이지 이동·탭 전환)의 `if (s.all && !force) { applyTeacherFilters(); return; }` — 기존에 불러온 목록에서 필터만 다시 적용해 페이지·목록 DOM 유지
+- `index.html`: 자산 쿼리 7곳 `?v=20261222c` → **`?v=20261223a`** (`og-image.png?v=20261216c` 유지)
+
+### 3. 검증 (실DB 쓰기 0건 · 실발송 0건)
+
+- `node --check assets/js/admin.js` — 문법 OK.
+- **UI 모의 `_test/admin-auto-refresh-20261223a.py`** (Playwright, 모의 세션·선생님 픽스처 44명 — 인천 30명·서울 8명·경기 6명, `t_member` 목록 조회 0.5초 지연으로 로딩 상태 관찰, 표 쓰기·Edge Function·솔라피·외부 요청 0건 검사):
+  - **수정 전 코드 재현(`PHASE=before`) — 20/26(기대 실패 6)**: 시·도 `인천` + 검색어 `인천교사` + 2페이지(`2 / 2`, 10명) 상태에서 **15.2초 경과 후** `visibilitychange(visible)`+`focus` 이벤트를 보내자 → +120ms에 `#adm-teacher-list`가 `선생님 목록을 불러오는 중…`으로 덮이고, `t_member` 목록 조회(`limit=1000`) 3건이 새로 나갔으며, 목록 DOM 해시가 `8a57cf146b78e851` → `23e3e2a648030ac7`로 바뀌었다(증상 재현).
+  - **수정 후(`PHASE=after`) — 26/26 통과**: 같은 조건에서 복귀 직후(+120ms) 로딩 덮어쓰기 없음, 복귀 후 목록 재조회 요청 **0건**, 시·도 `인천`·검색어 `인천교사`·`2 / 2` 페이지·10명·DOM 해시 `8a57cf146b78e851` **그대로**. 복귀 이벤트를 연속으로 한 번 더 보내도 재조회 0건·DOM 유지. 수동 `[↻ 목록 새로고침]`은 클릭 직후 로딩 표시→목록 3회 재조회→토스트 `선생님 목록을 새로 불러왔습니다.`→목록 재렌더(10명·2/2, 필터·검색어 유지) 정상. 브라우저 새로고침은 44명·1페이지로 처음부터 새로 로드(재조회 요청 발생) 정상. 콘솔·페이지 오류 0.
+  - **라이브 `LIVE=1` — 32/32 통과**: `https://lessonnara.com/` 자산 7곳 `?v=20261223a`, 로컬과 SHA-256 일치(`index.html` `5eeb5f2051118c6a…`, `admin.js` `2e56c6f44d708d23…`), `github.io/jenna-office/lessonnara/index.html`·`github.io/lessonnara/index.html`(301→lessonnara.com)도 로컬과 일치. 배포본에서 같은 복귀·수동 새로고침 시나리오 통과.
+- **기존 회귀 `_test/sigungu-filter-20261222a.py` 로컬 PC — 51/51 통과** (`#/admin` 구·군 필터·목록·안전 점검).
+- 스크린샷·리포트 `downloads/lessonnara-20261223a/`: `local-before-pc-02-return-plus120ms.png`(수정 전 복귀 직후 로딩 덮어쓰기), `local-after-pc-03-after-return.png`·`live-after-pc-03-after-return.png`(수정 후 복귀 뒤 `2 / 2`·인천 필터·목록 그대로), `local-after-pc-04-manual-refresh.png`·`live-after-pc-04-manual-refresh.png`(수동 새로고침), `report-local-before-pc.json`·`report-local-after-pc.json`·`report-live-after-pc.json`.
+
+### 4. 배포
+
+- `diverjenna0216/lessonnara` `main` `4a826dd` · `gh-pages` `5db3bd2`, `diverjenna0216/jenna-office` `lessonnara/` `main` `0109715` · `gh-pages` `9552d7c` — 양쪽 GitHub Pages build `built` 확인, `https://lessonnara.com/` `?v=20261223a` 서빙 확인.
