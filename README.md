@@ -2814,3 +2814,35 @@ lessonnara-renewal/
 ### 4. 배포
 
 - `diverjenna0216/lessonnara` `main` `4a826dd` · `gh-pages` `5db3bd2`, `diverjenna0216/jenna-office` `lessonnara/` `main` `0109715` · `gh-pages` `9552d7c` — 양쪽 GitHub Pages build `built` 확인, `https://lessonnara.com/` `?v=20261223a` 서빙 확인.
+
+## 71) 매칭 확정 안내 **계좌번호·예금주 변경** (2026-12-24, v=20261224a)
+
+제이(@jei338) 님 개인 비서 요청 — 매칭 확정 후 선생님에게 보내는 `[학부모 연락처·레슨 안내]` 복사 문구의 수수료 입금 계좌를 **카카오뱅크 `3333-04-3515108` (예금주 : 송지애) → 카카오뱅크 `3333-39-3515442` (예금주 : 레슨나라)** 로 변경했다. **프론트엔드만 수정(`admin.js`·`index.html`) — DB·Edge Function 변경 0건, 실DB 쓰기 0건·실발송 0건.**
+
+### 1. 변경 내용
+
+| 위치 | 변경 |
+|---|---|
+| `assets/js/admin.js` 4789행 `teacherContactText(c, st)` | `rows.push('계좌번호 : 카카오뱅크 3333-04-3515108 (예금주 : 송지애)');` → `rows.push('계좌번호 : 카카오뱅크 3333-39-3515442 (예금주 : 레슨나라)');` (1행만 변경, 나머지 문구·다른 함수 그대로) |
+| `index.html` | 자산 쿼리 7곳 `?v=20261223a` → **`?v=20261224a`** (`og-image.png?v=20261216c` 유지) |
+
+### 2. 전수 검색 — 구 계좌번호가 남은 비운영 위치 (수정하지 않음, 운영 미사용)
+
+운영 배포 대상(`index.html`·`assets/**`)에는 구 계좌번호(`3333-04-3515108`·`3333043515108`·`3333-17-0649855`·`3333170649855`)·`예금주 : 송지애` **0건**(새 계좌 문구는 `admin.js` 1건).
+아래는 모두 저장소 `.gitignore` 대상이거나 과거 이력 문서라 배포본에 포함되지 않는다.
+
+- `db/migrations/ln_match_20261205_s1.sql` 86행 — 2026-12-05 예치금 폐지 전 `ln_settings.bank_account` 기본값. 화면·계산에 미사용(README 402행 참고).
+- `README.md` 402·1613행 — 과거 배포 이력 설명.
+- `_test/` — 모의 테스트 스크립트·픽스처(`mock-deposit.html`, `mock-respond.html`, `mock-admin.html`, `admin-back-local-20261209.py`, `footer-admin-detail-20261211.py`, `footer-logout-20261218h.py`, `no-deposit-sms-20261206.py`, `match-ux-5-20261215.py`, `account-change-20261224a.py`).
+- `previews/2026-12-15-match-ux/run.log` 111행 — 2026-12-15 테스트 실행 로그.
+
+### 3. 검증 (실DB 쓰기 0건 · 실발송 0건)
+
+- `node --check assets/js/admin.js` — 문법 OK.
+- **모의 UI `_test/account-change-20261224a.py` (로컬) — 25/25 통과**: 운영 파일 전수 구 계좌 0건·새 문구 1건, `index.html` `?v=20261224a` 7곳, 모의 세션·모의 레슨으로 `#/admin` 매칭 확정 후 `#adm-msg-teacher` 문구에 `계좌번호 : 카카오뱅크 3333-39-3515442 (예금주 : 레슨나라)` 포함·구 계좌·송지애 없음, `[선생님 안내 복사]`로 복사되는 문구 동일, 표 쓰기·외부 요청·발송 RPC 0건, 콘솔·HTTP 오류 0건.
+- **라이브 `LIVE=1 _test/account-change-20261224a.py` — 47/47 통과**: `https://lessonnara.com/`·`github.io/lessonnara/`(301→lessonnara.com)·`github.io/jenna-office/lessonnara/` 세 주소 모두 `index.html` `?v=20261224a` 7곳·구 버전 0건, `admin.js?v=20261224a` 새 계좌 문구 서빙·구 계좌 0건·로컬 파일과 SHA-256 일치, 배포본에서 같은 매칭 확정·복사 시나리오 통과.
+- 스크린샷 `downloads/lessonnara-20261224a/` — `local-admin-contact-message.png`, `live-admin-contact-message.png`.
+
+### 4. 배포
+
+- `diverjenna0216/lessonnara` `main` `506b7fb` · `gh-pages` `33d3652`, `diverjenna0216/jenna-office` `lessonnara/` `main` `d61dd96` · `gh-pages` `f30cd72` — 양쪽 GitHub Pages build `built` 확인, `https://lessonnara.com/` `?v=20261224a` 서빙 확인.
