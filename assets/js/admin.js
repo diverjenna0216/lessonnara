@@ -4764,6 +4764,16 @@ window.LNAdmin = (function () {
     return [day, time].filter(Boolean).join(' ');
   }
 
+  /* 첫 달 안심결제(2026-12-25 제이(@jei338) 님 요청) — 첫 달 레슨비는 첫 수업 전날까지 레슨나라로 결제(계좌이체·카드),
+     레슨나라가 보관 후 첫 수업 확인되면 수수료 50%를 제외한 정산액을 선생님께 보낸다. 둘째 달부터 학부모가 선생님께 직접 입금.
+     카드 결제 링크는 제이가 #/admin ③ 최종 확정 화면에서 붙여넣어 저장(localStorage)하고, 비어 있으면 [카드 결제 링크] 자리로 표시된다. */
+  const CARD_LINK_KEY = 'ln_card_payment_link_v1';
+  const CARD_LINK_STUB = '[카드 결제 링크]';
+  function cardLinkValue() {
+    try { return String(localStorage.getItem(CARD_LINK_KEY) || '').trim(); } catch (e) { return ''; }
+  }
+  function cardLinkText() { return cardLinkValue() || CARD_LINK_STUB; }
+
   /* 매칭 확정 후: 선생님에게 보내는 [학부모 연락처·레슨 안내] 문구 (2026-12-15 제이(@jei338) 님 양식)
      계좌·수수료·결석 규정은 제이가 준 문장 그대로 넣는다. 어머님/어머니 호칭은 관리자 화면에서 고쳐 보낼 수 있다. */
   function teacherContactText(c, st) {
@@ -4785,9 +4795,9 @@ window.LNAdmin = (function () {
     rows.push('레슨요일 및 시간 : ' + hope);
     rows.push('레슨비 : ' + fee);
     rows.push('');
-    rows.push('레슨비는 레슨 시작 전, 선생님께 직접 선불로 지불하시도록 안내드렸구요, 레슨이 시작되고 레슨비를 받으신 후에는 첫달만 50% 수수료를 레슨나라 계좌로 보내주시면 됩니다. ');
-    rows.push('계좌번호 : 카카오뱅크 3333-39-3515442 (예금주 : 레슨나라)');
-    rows.push('첫달 수수료 이후, 두번째달 부터는 100% 선생님이 받으시고 성실하게 진행 해 주시면 됩니다. 수수료는 레슨 시작 후 2일이내에 입금을 원칙으로 하며, 어길 시 다음 레슨 연결에 차질이 있을 수 있으니 꼭 기한을 지켜주시길 부탁드립니다.');
+    rows.push('첫 달 레슨비는 학부모님이 첫 수업 전날까지 레슨나라로 안전하게 결제(계좌이체·카드)하십니다. ');
+    rows.push('첫 달 레슨비는 레슨나라가 보관 후 첫 수업 확인되면 수수료 50%를 제외한 정산액을 보내 드립니다. 둘째 달부터는 학부모님께 직접 안내해 주세요.');
+    rows.push('(카드로 결제된 경우의 결제 수수료 약 3.74%는 레슨나라가 부담하며, 선생님 정산액에서 차감하지 않습니다. 정산은 첫 수업 확인 후 진행됩니다.)');
     rows.push('');
     rows.push('학생이 수업 결석을 원할경우, 적어도 하루전에는 선생님께 연락을 드리시도록 안내 드렸으며, 당일이 아닌 하루 전에 연락을 받으셨을 경우는 다른요일로 보강을 잡아주시거나 레슨을 한번 미뤄서 진행해주시면 됩니다.');
     rows.push('');
@@ -4811,7 +4821,10 @@ window.LNAdmin = (function () {
     rows.push('');
     rows.push('선생님과 직접 전화상담 후 원하실 경우 무료방문상담이 15분 정도 진행 되어질 예정이며, 방문상담 없이 바로 수업진행을 원하실 경우 선생님과 협의 후 수업 진행도 가능합니다.');
     rows.push('');
-    rows.push('수업료는 첫 레슨 시작 전 선생님께 현금 또는 계좌이체를 통해 선불로 직접 지불 해주시면 됩니다.');
+    rows.push('첫 달 레슨비는 첫 수업 전날까지 레슨나라로 안전하게 결제(계좌이체·카드)하며, 첫 수업 불만족 시 선생님 무료 교체 가능합니다. (단, 진행된 1회 수업료는 제외하고 적용)');
+    rows.push('- 계좌이체 : 카카오뱅크 3333-39-3515442 (예금주 : 레슨나라)');
+    rows.push('- 카드결제 : ' + cardLinkText());
+    rows.push('결제하신 첫 달 레슨비는 레슨나라가 보관하며, 첫 수업 확인 후 수수료 50%를 제외한 정산액을 선생님께 보내드립니다. 둘째 달부터는 선생님께 직접 입금해 주시면 됩니다.');
     rows.push('');
     rows.push('궁금하신 사항 있으시면 레슨나라 카카오톡으로 언제든 문의주세요. 감사합니다^^');
     return rows.join('\n');
@@ -4888,8 +4901,8 @@ window.LNAdmin = (function () {
     if (c.settled_at) {
       return '<div class="adm-settle adm-settle-empty">' +
         '<b>정산 계산기</b> <span class="adm-st adm-done">정산 완료</span>' +
-        '<p>이 건은 정산 완료 처리되었습니다. (첫 달 레슨비 ' + num(c.monthly_fee) + '원 · 수수료 ' + esc(c.fee_rate || 50) + '% ' + num(c.fee_total) + '원 · 선생님 → 레슨나라 입금액 <b>' + num(c.fee_remaining) + '원</b>)</p>' +
-        '<p class="adm-dim">금액을 고치려면 [정산 완료 취소]를 먼저 눌러 주세요. (메모: ' + esc(c.settle_note || '') + ')</p>' +
+        '<p>이 건은 정산 완료 처리되었습니다. (첫 달 레슨비 ' + num(c.monthly_fee) + '원 · 수수료 ' + esc(c.fee_rate || 50) + '% ' + num(c.fee_total) + '원 · 레슨나라 수수료 ' + num(c.fee_remaining) + '원)</p>' +
+        '<p class="adm-dim">첫 달 레슨비는 레슨나라가 보관하고, 첫 수업 확인 후 수수료 50%를 제외한 정산액을 선생님께 보냈습니다. 금액을 고치려면 [정산 완료 취소]를 먼저 눌러 주세요. (메모: ' + esc(c.settle_note || '') + ')</p>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-settle-undo" data-id="' + esc(c.id) + '">정산 완료 취소</button>' +
       '</div>';
     }
@@ -4942,19 +4955,21 @@ window.LNAdmin = (function () {
       return;
     }
     box.innerHTML = '<div class="adm-settle-out">' +
-      '<div class="adm-settle-line"><span>학부모 → 선생님 입금액</span><b>' + num(k.pays) + '원</b></div>' +
+      '<div class="adm-settle-line"><span>학부모 → 레슨나라 첫 달 결제액</span><b>' + num(k.pays) + '원</b></div>' +
       '<div class="adm-settle-sub">첫 달 레슨비 ' + num(k.fee) + '원' + (k.support > 0 ? ' − 12월 학부모 할인 ' + num(k.support) + '원' : '') + '</div>' +
       '<div class="adm-settle-line"><span>총 매칭 수수료 (' + k.rate + '%)</span><b>' + num(k.total) + '원</b></div>' +
       (k.support > 0 ? '<div class="adm-settle-line"><span>− 학부모 할인분 레슨나라 부담</span><b>−' + num(k.support) + '원</b></div>' : '') +
-      '<div class="adm-settle-line adm-settle-total"><span>선생님 → 레슨나라 입금액</span><b>' + num(k.remain) + '원</b></div>' +
-      '<div class="adm-settle-sub">계산식: ' + num(k.total) + (k.support > 0 ? ' − ' + num(k.support) : '') + ' = ' + num(k.remain) + '원</div>' +
+      '<div class="adm-settle-line adm-settle-total"><span>레슨나라 수수료 (보관 후 정산 제외분)</span><b>' + num(k.remain) + '원</b></div>' +
+      '<div class="adm-settle-line"><span>선생님 정산 수령액 (첫 수업 확인 후 송금)</span><b>' + num(Math.max(k.pays - k.remain, 0)) + '원</b></div>' +
+      '<div class="adm-settle-sub">계산식: ' + num(k.total) + (k.support > 0 ? ' − ' + num(k.support) : '') + ' = ' + num(k.remain) + '원 (수수료) · ' + num(k.pays) + ' − ' + num(k.remain) + ' = ' + num(Math.max(k.pays - k.remain, 0)) + '원 (선생님 정산)</div>' +
       (k.raw < 0 ? '<div class="adm-settle-warn">학부모 할인분이 수수료보다 ' + num(-k.raw) + '원 많아 잔액은 0원으로 처리됩니다. (음수 잔액은 청구하지 않습니다)</div>' : '') +
       '<div class="adm-settle-sum"><b>검산 요약</b>' +
-        '<div><span>학부모 실입금액 (선생님께)</span><b>' + num(k.pays) + '원</b></div>' +
-        '<div><span>선생님 → 레슨나라 입금액</span><b>' + num(k.remain) + '원</b></div>' +
-        '<div><span>선생님 최종 수령액 (수수료 정산 후)</span><b>' + num(Math.max(k.pays - k.remain, 0)) + '원</b></div>' +
+        '<div><span>학부모 첫 달 결제액 (레슨나라)</span><b>' + num(k.pays) + '원</b></div>' +
+        '<div><span>레슨나라 수수료 (' + k.rate + '% · 보관 후 정산 제외분)</span><b>' + num(k.remain) + '원</b></div>' +
+        '<div><span>선생님 정산 수령액 (수수료 정산 후)</span><b>' + num(Math.max(k.pays - k.remain, 0)) + '원</b></div>' +
         '<div><span>레슨나라 실수입</span><b>' + num(k.remain) + '원</b></div>' +
       '</div>' +
+      '<div class="adm-settle-note">첫 달 레슨비는 첫 수업 전날까지 학부모님이 레슨나라로 결제(계좌이체·카드)하고, 레슨나라가 보관 후 첫 수업 확인되면 수수료를 제외한 정산액을 선생님께 보냅니다. 카드 결제 수수료 약 3.74%는 레슨나라가 부담하며 위 수수료 계산에서 따로 차감하지 않습니다.</div>' +
       (k.support > 0 ? '<div class="adm-settle-warn2">12월 학부모 할인 ' + num(k.support) + '원은 학부모가 덜 내고 레슨나라가 수수료에서 부담하는 금액입니다. 위에서 <b>학부모 입금액 계산</b>과 <b>수수료 차감</b>에 각각 한 번씩만 반영되며, 같은 금액을 두 번 차감하지 않습니다.</div>' : '') +
     '</div>';
   }
@@ -4984,7 +4999,7 @@ window.LNAdmin = (function () {
         p_parent_support: k.support,
         p_save: true,
       });
-      toastAdmin('정산을 저장했습니다. 학부모 실입금 ' + num(r.parent_pays) + '원 · 선생님 → 레슨나라 ' + num(r.fee_remaining) + '원');
+      toastAdmin('정산을 저장했습니다. 학부모 첫 달 결제액 ' + num(r.parent_pays) + '원 · 레슨나라 수수료 ' + num(r.fee_remaining) + '원 · 선생님 정산 수령액 ' + num(Math.max(Number(r.parent_pays || 0) - Number(r.fee_remaining || 0), 0)) + '원');
       await loadMatch(matchState.lesson);
     } catch (err) {
       toastAdmin(err.message || '정산을 저장하지 못했습니다.');
@@ -5331,17 +5346,20 @@ window.LNAdmin = (function () {
   function msgEditHtml(sel, st) {
     return '<details class="adm-msg-edit">' +
       '<summary>보내기 전 문구 고치기 (어머니/어버님 호칭 등)</summary>' +
-      '<label class="adm-ef"><span>선생님께 보낼 문구</span>' +
+      '<label class="adm-ef"><span>선생님께 보낼 문구 (첫 달 정산 안내)</span>' +
         '<textarea class="input adm-msg-area" id="adm-msg-teacher" rows="8">' + esc(teacherContactText(sel, st)) + '</textarea></label>' +
       '<div class="adm-msg-actions">' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-teacher">이 문구 복사</button>' +
       '</div>' +
-      '<label class="adm-ef"><span>학부모님께 보낼 문구</span>' +
+      '<label class="adm-ef"><span>학부모님께 보낼 문구 (첫 달 안심결제 안내)</span>' +
         '<textarea class="input adm-msg-area" id="adm-msg-parent" rows="8">' + esc(parentContactText(sel, st)) + '</textarea></label>' +
       '<div class="adm-msg-actions">' +
         '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-msg" data-target="adm-msg-parent">이 문구 복사</button>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-parent-alimtalk" data-id="' + esc(sel.id) + '">배정 안내 알림톡</button>' +
       '</div>' +
+      '<label class="adm-ef"><span>카드 결제 링크 (선택 · 페이앱 등 링크를 붙여넣으면 학부모 문구에 반영, 비우면 ' + esc(CARD_LINK_STUB) + ')</span>' +
+        '<input class="input" id="adm-card-link" type="url" inputmode="url" autocomplete="off" placeholder="https://..." value="' + esc(cardLinkValue()) + '" /></label>' +
+      '<p class="adm-dim" style="margin:4px 0 0;font-size:12px">첫 달 결제 : 계좌이체 카카오뱅크 3333-39-3515442 (예금주 : 레슨나라) 또는 카드 결제 링크 · 첫 수업 확인 후 수수료 50% 제외 정산 · 둘째 달부터 학부모가 선생님께 직접 입금</p>' +
     '</details>';
   }
 
@@ -5476,21 +5494,21 @@ window.LNAdmin = (function () {
     if (!sel) {
       body = '<p class="adm-dim">매칭이 확정되면 방문상담·첫 수업 일정과 정산 계산기가 여기에서 열립니다.</p>';
     } else {
-      /* 레슨비·수수료 저장은 관리자 정산 계산기에서만 한다. 선생님 일정 입력(report_at)만으로는 [입금 완료 처리]가 열리지 않는다. */
+      /* 레슨비·수수료 저장은 관리자 정산 계산기에서만 한다. 선생님 일정 입력(report_at)만으로는 [정산 완료 처리]가 열리지 않는다. */
       const feeKnown = !!(sel.monthly_fee || sel.fee_calc_by === 'admin');
       body = '<div class="adm-mstep-acts">' +
           (sel.settled_at
             ? '<span class="adm-st adm-done">정산 완료 · ' + esc(dateOf(sel.settled_at)) + '</span>'
             : (feeKnown
-              ? '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-settle-done" data-id="' + esc(sel.id) + '">입금 완료 처리</button>'
-              : '<span class="adm-dim">아래 정산 계산기에서 첫 달 레슨비를 입력·저장하면 [입금 완료 처리]가 열립니다.</span>')) +
+              ? '<button class="btn btn-primary adm-big" type="button" data-admin-action="match-settle-done" data-id="' + esc(sel.id) + '">정산 완료 처리</button>'
+              : '<span class="adm-dim">아래 정산 계산기에서 첫 달 레슨비를 입력·저장하면 [정산 완료 처리]가 열립니다.</span>')) +
           '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-report" data-id="' + esc(sel.id) + '">일정 입력 링크 복사</button>' +
         '</div>' +
         (sel.report_at ? '<p class="adm-dim">선생님 입력 일정: 방문상담 ' + esc(sel.consult_date || '미정') + (sel.consult_time ? ' ' + esc(sel.consult_time) : '') + ' · 첫 수업 ' + esc(sel.first_lesson_date || '미정') + '</p>' : '') +
         scheduleEditorHtml(st, sel) +
         '<div id="adm-settle-wrap">' + settleHtml(st) + '</div>';
     }
-    return stepSectionHtml(4, cur, '첫 달 레슨비·수수료는 아래 정산 계산기에서 관리자만 입력·저장합니다. 수수료 입금이 확인되면 <b>[입금 완료 처리]</b>를 누릅니다.', body);
+    return stepSectionHtml(4, cur, '첫 달 레슨비·수수료는 아래 정산 계산기에서 관리자만 입력·저장합니다. 첫 수업 확인 후 선생님께 수수료 50%를 제외한 정산액을 보내고 <b>[정산 완료 처리]</b>를 누릅니다. (첫 달은 레슨나라가 보관·정산, 둘째 달부터 학부모가 선생님께 직접 입금)', body);
   }
 
   /* 단계·기타 설정 — 7단계 셀렉트·이전/다음 단계는 기본 화면에서 빼고 여기(접힘)에 둔다 */
@@ -5970,7 +5988,7 @@ window.LNAdmin = (function () {
       const r = await apiRpc('ln_admin_settle_done', {
         p_lesson_no: matchState.lesson, p_candidate_id: Number(c.id), p_note: null,
       });
-      toastAdmin('정산을 완료 처리했습니다. (선생님 → 레슨나라 입금액 ' + num(r && r.fee_remaining) + '원)');
+      toastAdmin('정산을 완료 처리했습니다. (레슨나라 수수료 ' + num(r && r.fee_remaining) + '원)');
       await loadMatch(matchState.lesson, true);
       const lrow = (state.lesson.all || []).filter((x) => String(x.bd_idx) === String(matchState.lesson))[0];
       if (lrow) { lrow.bd_stage = '완료'; applyLessonFilters(); }
@@ -6330,7 +6348,7 @@ window.LNAdmin = (function () {
   /* ================= 월 매출 (2026-12-06) =================
      성사된 매칭 1건 = 매출 1건.
        · 총 레슨비 = 첫 달 레슨비(monthly_fee) 합계
-       · 레슨나라 입금액 = fee_remaining(선생님 → 레슨나라) 합계
+       · 레슨나라 수수료 = fee_remaining 합계 (첫 달 레슨비 보관 후 첫 수업 확인 정산분)
        · 입금 완료 = fee_settled_at 있음 / 정산 대기 = 그 밖
      월 귀속은 DB(ln_admin_sales_month)에서 정산 완료일(없으면 매칭 확정일)로 정합니다. */
   function kstNowMonth() {
@@ -6473,7 +6491,7 @@ window.LNAdmin = (function () {
     set('adm-sales-tuition', money(t.tuition_sum));
     set('adm-sales-tuition-hint', '성사 ' + num(t.lesson_count) + '건 · 첫 달 레슨비 합계');
     set('adm-sales-net', money(t.net_sum));
-    set('adm-sales-net-hint', '선생님 → 레슨나라 입금 합계');
+    set('adm-sales-net-hint', '레슨나라 수수료 합계 (첫 달 보관분)');
     set('adm-sales-settled', num(t.settled_count) + '건');
     set('adm-sales-settled-hint', money(t.settled_amount) + ' 입금');
     set('adm-sales-pending', num(t.pending_count) + '건');
@@ -6740,6 +6758,16 @@ window.LNAdmin = (function () {
   document.addEventListener('input', (e) => {
     if (e.target.id === 'adm-settle-fee' || e.target.id === 'adm-settle-support') {
       readSettle(); paintSettle(); return;
+    }
+    /* 카드 결제 링크 입력 → 브라우저에 저장하고 학부모 문구 textarea를 바로 갱신한다 */
+    if (e.target.id === 'adm-card-link') {
+      const v = String(e.target.value || '').trim();
+      try { if (v) localStorage.setItem(CARD_LINK_KEY, v); else localStorage.removeItem(CARD_LINK_KEY); } catch (err) { /* ignore */ }
+      const st = matchState.st;
+      const c = st ? settleSelected(st) : null;
+      const ta = document.getElementById('adm-msg-parent');
+      if (ta && c) ta.value = parentContactText(c, st);
+      return;
     }
     if (e.target.id !== 'adm-t-dong') return;
     const v = e.target.value;
@@ -7088,12 +7116,12 @@ window.LNAdmin = (function () {
       }
       case 'match-copy-teacher-contact': {
         const c = candById(el.dataset.id);
-        if (c && matchState.st) copyText(teacherContactText(c, matchState.st), '선생님께 보낼 학부모 연락처·일정 안내 문구를 복사했습니다.');
+        if (c && matchState.st) copyText(teacherContactText(c, matchState.st), '선생님께 보낼 첫 달 정산·학부모 연락처 안내 문구를 복사했습니다.');
         break;
       }
       case 'match-copy-parent-contact': {
         const c = candById(el.dataset.id);
-        if (c && matchState.st) copyText(parentContactText(c, matchState.st), '학부모님께 보낼 선생님 연락처 안내 문구를 복사했습니다.');
+        if (c && matchState.st) copyText(parentContactText(c, matchState.st), '학부모님께 보낼 첫 달 안심결제·선생님 안내 문구를 복사했습니다.');
         break;
       }
       case 'match-copy-report': {
