@@ -234,6 +234,11 @@
     '로그아웃되었습니다.': 'Logged out.',
     '카카오톡': 'KakaoTalk',
 
+    /* ---- 직거래 방지 필수 동의 (2026-12-25) ---- */
+    '첫 달 정상 횟수 기준, 12개월 내 개별 직거래 금지': 'No private direct arrangements for 12 months (based on the first month\'s standard lesson count)',
+    '첫 달 정상 횟수 기준, 12개월 내 개별 직거래 금지에 동의해주세요.': 'Please agree to no private direct arrangements for 12 months (based on the first month\'s standard lesson count).',
+    '첫 달 레슨비가 레슨나라를 통해 결제·정산되는 레슨을 기준으로, 첫 달 정상 횟수 기준 12개월 내에는 학부모님·학생과 개별 직거래하지 않습니다.': 'Applies to lessons whose first-month fee is paid and settled through Lessonnara: for 12 months from the first month\'s standard lesson count, you do not arrange lessons privately with the parent or student.',
+
     /* ---- 영문 번역 안내 ---- */
     '영문 번역은 준비 중입니다. 홈 화면은 영문으로 볼 수 있어요.':
       'English is being added — the home page is already available in English.',
