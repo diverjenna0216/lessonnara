@@ -2846,3 +2846,42 @@ lessonnara-renewal/
 ### 4. 배포
 
 - `diverjenna0216/lessonnara` `main` `506b7fb` · `gh-pages` `33d3652`, `diverjenna0216/jenna-office` `lessonnara/` `main` `d61dd96` · `gh-pages` `f30cd72` — 양쪽 GitHub Pages build `built` 확인, `https://lessonnara.com/` `?v=20261224a` 서빙 확인.
+
+## 72) **시스템 1단계 개편 — 첫 달만 레슨나라 안심결제 · 수수료 50% 유지** (2026-12-25, v=20261225a)
+
+제이(@jei338) 님 개인 비서 요청 — **수수료 50% 유지 · 첫 달만 레슨나라 안심결제**로 바꾸는 시스템 1단계 개편을 반영했다. 첫 달 레슨비는 첫 수업 전날까지 레슨나라로 안전하게 결제(계좌이체·카드)하고, 레슨나라가 보관 후 첫 수업이 확인되면 수수료 50%를 제외한 정산액을 선생님께 보낸다. 둘째 달부터는 학부모가 선생님께 직접 입금한다. **알림톡 템플릿 5종·Edge Function(`send-alimtalk` 등)은 재심사 방지를 위해 변경 0건**, 실DB 쓰기는 확정 반영 사항인 `public.ln_notices` `#3173`·`#3174` 2행뿐이고 그 외 실DB 테스트 쓰기·실발송 0건이다.
+
+### 1. 변경 내용
+
+| 위치 | 변경 |
+|---|---|
+| `assets/js/admin.js` `parentContactText` (학부모 안내 문구) | 구 "수업료는 첫 레슨 시작 전 선생님께 현금 또는 계좌이체로 선불 직접 지불" 문장 삭제 → 확정 문구 `첫 달 레슨비는 첫 수업 전날까지 레슨나라로 안전하게 결제(계좌이체·카드)하며, 첫 수업 불만족 시 선생님 무료 교체 가능합니다. (단, 진행된 1회 수업료는 제외하고 적용)` + `- 계좌이체 : 카카오뱅크 3333-39-3515442 (예금주 : 레슨나라)` + `- 카드결제 : [카드 결제 링크]`(값이 있으면 URL) + "결제하신 첫 달 레슨비는 레슨나라가 보관하며, 첫 수업 확인 후 수수료 50%를 제외한 정산액을 선생님께 보내드립니다. 둘째 달부터는 선생님께 직접 입금해 주시면 됩니다." |
+| `assets/js/admin.js` `teacherContactText` (선생님 안내 문구) | 구 "레슨 시작 전 선생님께 직접 선불 / 첫달만 50% 수수료를 레슨나라 계좌로 보내주시면 / 수수료 2일 이내 입금" 3행 삭제 → "첫 달 레슨비는 학부모님이 첫 수업 전날까지 레슨나라로 안전하게 결제(계좌이체·카드)하십니다." + 확정 문구 `첫 달 레슨비는 레슨나라가 보관 후 첫 수업 확인되면 수수료 50%를 제외한 정산액을 보내 드립니다. 둘째 달부터는 학부모님께 직접 안내해 주세요.` + 카드 결제 수수료 약 3.74% 레슨나라 부담(정산액 차감 없음) 안내. 선생님 문구에서 계좌번호 행 제거 |
+| `assets/js/admin.js` `msgEditHtml`·입력 핸들러 | ③ 최종 확정 "보내기 전 문구 고치기" 안에 `#adm-card-link` 입력칸 추가(선택) — 페이앱 등 카드 결제 링크를 붙여넣으면 `localStorage['ln_card_payment_link_v1']`에 저장되고 학부모 문구 textarea·복사 버튼 문구에 바로 반영, 비우면 `[카드 결제 링크]` 자리로 표시. 안내 요약 1줄 추가 |
+| `assets/js/admin.js` ④ 수업·정산 (표시만) | 정산 계산기 라벨을 보관·정산 흐름으로 정리 — `학부모 → 레슨나라 첫 달 결제액` / `레슨나라 수수료 (보관 후 정산 제외분)` / `선생님 정산 수령액 (첫 수업 확인 후 송금)` / `카드 결제 수수료 약 3.74%는 레슨나라가 부담` 안내. 버튼 `[정산 완료 처리]`(구 `[입금 완료 처리]`), 계산식·금액·RPC(`ln_admin_settle_calc`·`ln_admin_settle_done`·`ln_admin_settle_undo`)는 그대로. `💰 월 매출` 합계 설명 1줄(`레슨나라 수수료 합계 (첫 달 보관분)`)만 교체 |
+| `assets/js/admin.js` 복사 버튼 | 토스트 문구만 갱신(동작·복사 대상 동일) |
+| `assets/js/app.js` `teacherQuickForm`·`teacherApplyForm` | `#/teacher-register`(간편 등록)과 `#/lesson/:id` 지원 폼에 필수 동의 체크박스 `첫 달 정상 횟수 기준, 12개월 내 개별 직거래 금지`(+ `(필수)`) 추가. 기존 `validateForm` 이 `required` 체크박스를 검증해 미체크 시 제출 차단·오류 표시. **제출 RPC(`ln_register_teacher`·`ln_lesson_apply_session`) 시그니처·인자는 변경 없음**(동의 플래그를 보내지 않음, 실DB 마이그레이션 없음) |
+| `assets/js/i18n.js` | 위 동의 문구·오류 문구·도움말의 영문 대응 3개 추가(KO 원문은 app.js 그대로, EN 전환 시 영문 표시) |
+| `index.html` | 자산 쿼리 7곳 `?v=20261224a` → **`?v=20261225a`**(`og-image.png?v=20261216c` 유지) |
+| `public.ln_notices` `#3173`·`#3174` | 본문 수정(아래 2절) |
+
+### 2. 공지 `#3173`·`#3174` (`public.ln_notices`) 반영 — 유일한 실DB 쓰기
+
+- 수정 전 원문 백업: `_backups/ln_notices_3173_3174_20261225.json` (id·cat·title·date·hits·body·is_published·sort_no·created_at·updated_at 전체, 4,593B).
+- 반영 스크립트: `_test/apply-notices-20261225a.py` (`--check` 대조 / `--apply` 트랜잭션 UPDATE 후 재조회 검증·백업 원문과 다르면 중단).
+- `#3173` 선생님용(931자 → 1,360자): "전액 돌려드려야 합니다"·"수수료로 입금해 주세요"·"이미 레슨나라에 수수료를 입금하신 뒤" 문구 제거 → ① 첫 달 결제·정산(안심결제) 절 신설 — 확정 문구, 계좌이체(카카오뱅크 3333-39-3515442, 예금주 : 레슨나라)·카드 결제(링크 안내), 보관 후 첫 수업 확인 시 수수료 50% 제외 정산, 카드 수수료 약 3.74% 레슨나라 부담. ② 첫 수업 시작 전 취소는 "수업료가 발생하지 않습니다. 레슨나라 수수료도 0원입니다." ③ 중단 시 기준·예시는 금액(16만 원·월 4회 기준 2만/4만/8만 원)은 그대로 두고 "학생에게 환불 → 학부모님께 환불, 선생님이 수수료 입금 → 레슨나라 보관 금액에서 정산"으로 표현 교체. ④ "12개월 내 개별 직거래 금지" 안내 추가.
+- `#3174` 레슨생·학부모용(644자 → 972자): "위약금 없이 100% 전액 환불해 드립니다" 삭제 → "첫 수업 시작 전에는 수업료가 발생하지 않습니다. 위약금 없이 정산해 드립니다." ① 첫 달 레슨비 결제(안심결제) 절 신설 — 확정 문구, 계좌이체·카드 결제 링크, 보관 후 첫 수업 확인 시 수수료 50% 제외 정산, 둘째 달부터 선생님께 직접 입금. 나머지 중단 기준·예시 금액은 유지(화면 문구만 "돌려드립니다"로 정리, "전액 환불" 0건).
+- 재조회: Management API·anon 공개 REST 모두 `updated_at 2026-12-25 05:35 UTC`, 확정 문구·계좌 포함, "전액 환불·100% 전액·전액 돌려" 0건. `hits` 는 2/2 그대로(라이브 확인 중 `ln_notice_hit` 은 204 로 가로챔 → 조회수 증가 0).
+- 참고: Supabase Personal Access Token 이 30일 만료 정책으로 기존 vault 토큰이 만료(401)되어, 대시보드에서 `lessonnara-renewal-20261225a`(프로젝트 `lessonnara` 한정 · Database Read and write · 30일, 2027-01-24 만료)를 발급해 vault `SUPABASE_ACCESS_TOKEN` 에 다시 저장했다.
+- 참고(미수정): `#3170`("첫 달 수업료는 선생님께 직접 전달")·`#3171`("첫 달부터 직접 입금") 공지 본문에는 옛 결제 흐름 문구가 남아 있다. 이번 요청 대상(`#3173`·`#3174`)이 아니라 그대로 두었다.
+
+### 3. 검증 (실DB 테스트 쓰기 0건 · 실발송 0건)
+
+- JS 문법: `esprima` 파싱 OK (`admin.js`·`app.js`·`i18n.js`·`api.js`·`match.js`·`data.js`). 이 환경에는 `node` 가 없어 `node --check` 대신 같은 파일을 브라우저로 실제 로드해 콘솔·페이지 오류 0건으로 확인했다.
+- **모의 UI `_test/stage1-renewal-20261225a.py` (로컬) — 65/65 통과**: 운영 파일 정적 검사(`?v=20261225a` 7곳, 확정 문구 2종 각 1건, 계좌 문구 2곳, 카드 링크 자리 상수, 구 문구 0건, 동의 체크박스 2화면·영문 대응, 알림톡·Edge Function 파일 미변경), 모의 세션 `#/admin` — 학부모·선생님 문구 확정문 포함·복사 버튼 결과 일치·카드 링크 입력/비움 반영·localStorage 저장, ④ 정산 라벨·금액(190,000 / 90,000 / 100,000원)·`[정산 완료 처리]`·카드 수수료 안내·`입금 완료 처리` 없음, `#/teacher-register` 미체크 제출 차단(ln_register_teacher 미호출·오류 표시)→체크 후 1회 호출·인자에 동의 플래그 없음, `#/lesson/3198` 미체크 차단(ln_lesson_apply_session 미호출)→체크 후 1회 호출·인자 4개 그대로, EN 전환 시 영문 문구, 표 쓰기·외부 요청·발송 RPC 0건, 콘솔·HTTP 오류 0건.
+- **라이브 `LIVE=1 _test/stage1-renewal-20261225a.py` — 70/70 통과**: `lessonnara.com`·`github.io/lessonnara`(301→lessonnara.com)·`github.io/jenna-office/lessonnara` 세 주소 모두 `index.html` `?v=20261225a` 7곳·구버전 0건, `admin.js?v=20261225a`·`app.js?v=20261225a`·`index.html` 로컬과 SHA-256 일치, PC(1280)·모바일(390) 모두 `#/notices` 목록에 `#3173`·`#3174` 표시, `#/notice/3173`·`#/notice/3174` 확정 문구·계좌·카드 안내 표시·"전액 환불" 0건·가로 넘침 0, `#/teacher-register` 동의 체크박스 표시, 실DB 쓰기 요청 0건(조회수 RPC 204 가로챔), 콘솔·HTTP 오류 0건.
+- 스크린샷 `downloads/lessonnara-20261225a/` — `local-admin-step3-messages.png`, `local-admin-step4-settle.png`, `local-teacher-register-consent-error.png`, `local-teacher-register-done.png`, `local-lesson-apply-consent-error.png`, `local-lesson-apply-done.png`, `live-notices-pc.png`, `live-notices-mobile.png`, `live-notice-3173-pc.png`, `live-notice-3173-mobile.png`, `live-notice-3174-pc.png`, `live-notice-3174-mobile.png`, `live-teacher-register-pc.png`, `live-teacher-register-mobile.png`.
+
+### 4. 배포
+
+- `diverjenna0216/lessonnara` `main` `cc8dfeb` · `gh-pages` `302aade`, `diverjenna0216/jenna-office` `lessonnara/` `main` `3879906` · `gh-pages` `9187a4e` — 양쪽 GitHub Pages build `built` 확인, `https://lessonnara.com/` `?v=20261225a` 서빙 확인.
