@@ -2962,3 +2962,70 @@ lessonnara-renewal/
 
 - v=20261225c: `diverjenna0216/lessonnara` `main` `478e4df` · `gh-pages` `bd9ee75`, `diverjenna0216/jenna-office` `lessonnara/` `main` `b6ef1af` · `gh-pages` `7e07da3`.
 - v=20261225d: `diverjenna0216/lessonnara` `main` `714a82f` · `gh-pages` `0acb802` (+ `#2179` 원문 백업 `7afa884`·`62eadfb`), `diverjenna0216/jenna-office` `lessonnara/` `main` `97fb790` · `gh-pages` `19f7085` — 양쪽 GitHub Pages build `built` 확인, `https://lessonnara.com/` `?v=20261225d` 서빙 확인.
+
+## 75) **12월 개편 이벤트 종료(2027-01-01 자동 비노출)** + **관리자 정산 계산기 12월 할인 제거** (2026-12-30, v=20261230a)
+
+제이(@jei338) 님 직접 요청(2026-12-30 16:25)으로 12월 개편 이벤트(~2026-12-31)가 끝나는 **2027-01-01 00:00 KST**부터 공개 화면의 이벤트 안내 3종이 자동으로 사라지게 하고, 같은 날 추가 요청으로 **관리자 정산 계산기의 12월 학부모 할인·친구 추천 40% 자동 적용을 모두 제거**해 기본 수수료율(50%)로만 계산하게 했다. **DB는 수정하지 않았다**(저장된 정산값·공지 원문 그대로).
+
+### 1. 변경 내용 — 공개 화면 (2027-01-01 00:00 KST 자동 비노출)
+
+| # | 파일·위치 | 내용 |
+|---|---|---|
+| 1 | `assets/js/data.js` 맨 위 `window.isDecEventActive()` | `Date.now() < Date.parse('2027-01-01T00:00:00+09:00')` — app.js와 함께 쓰는 단일 헬퍼(표준 `Date.now()` 기준, `page.clock`으로 검증 가능) |
+| 2 | `assets/js/app.js` `eventBanner()` | 이벤트 비활성 시 `''` 반환 |
+| 3 | `assets/js/app.js` `eventMini(opts)` | 이벤트 비활성 시 `''` 반환 → `#/request`·`#/teacher-register` 상단 미니 안내 비노출 |
+| 4 | `assets/js/app.js` `pageHome()` 03번 약속 | 이벤트 중 `12월 첫 달 1만 원 지원` → 이후 `첫 달 안심결제` / `첫 달 레슨비는 레슨나라로 안전하게 결제하고, 첫 수업 확인 후 선생님께 정산해 드려요.` |
+| 5 | `assets/js/app.js` `pageHome()` 하단 CTA | 이벤트 중 왼쪽 `12월 개편 혜택` 카드 표시 → 이후 `.benefit-card` 비노출, 신청 폼 카드만 `.benefit-grid.is-solo` 단일 컬럼 가운데 정렬 |
+| 6 | `assets/js/app.js` `requestForm()` 희망사항 도움말 | 이벤트 중 `…가족·친구와 함께 신청하시면 이곳에 함께 적어 주세요.` → 이후 `적지 않으셔도 접수됩니다.` |
+| 7 | `assets/js/app.js` `verifyNudgeCard()` | `12월 개편 이벤트` 문구와 ‘12월 개편 이벤트 우선 추천’ 항목을 이벤트 기간에만 표시(이후 기본 1순위 우선 추천 문구만) |
+| 8 | `assets/js/app.js` `teacherQuickForm()` 추천인 입력 블록 | `추천인 선생님`(성함·전공 악기·연락처, `50% → 40%`) 블록을 이벤트 기간에만 표시 |
+| 9 | `assets/js/data.js` 공지 `#3170` 로컬 폴백 본문 | `(12월 개편 기념 이벤트 ~12/31: … 2만 원 지원)` 줄을 이벤트 기간에만 포함 |
+| 10 | `assets/js/i18n.js` 영문 사전 | `첫 달 안심결제`·`첫 달 레슨비는 … 정산해 드려요.`·`적지 않으셔도 접수됩니다.` 영문 키 추가(이후 EN 화면도 이벤트 문구 0건) |
+| 11 | `assets/css/style.css` | `.benefit-grid.is-solo{grid-template-columns:minmax(0,560px);justify-content:center}` + `max-width:1024px`에서 `1fr` |
+| 12 | `index.html` | 자산 쿼리 7곳 `?v=20261225d` → **`?v=20261230a`**(`og-image.png?v=20261216c` 유지) |
+
+### 2. 변경·제거 내용 — 관리자 `assets/js/admin.js` (12월 할인·친구 추천 40% 제거)
+
+| # | 위치(함수/영역) | 내용 |
+|---|---|---|
+| 1 | `eventStripHtml(st)` + 매칭 화면 호출부 | `12월 이벤트 대상 · 학부모 첫 달 레슨비 N원 할인` strip 함수·호출 삭제 |
+| 2 | `settleDefaults(st)` | `parent_support_auto` 자동 할인·`ref_eligible` 40% 자동 적용 제거 → `{fee, rate: base(기본 50), base}` |
+| 3 | `settleCompute(s)` | 학부모 할인(`support`) 계산 제거 → `pays = fee`, `remain = round(fee×rate/100)` |
+| 4 | `settleHtml(st)` | `12월 이벤트 자동 적용`·`친구 추천 40%` 배지, `12월 학부모 할인 적용` 체크박스, `학부모 할인금` 입력, `12월 이벤트 기간` 안내, `친구 추천 이벤트 대상` 안내 삭제. 수수료율 셀렉트는 `50% · 기본` 1개 |
+| 5 | `paintSettle()` | `− 12월 학부모 할인`, `− 학부모 할인분 레슨나라 부담`, `12월 학부모 할인` 경고 문구 삭제 |
+| 6 | `readSettle()` | `support`·`applied` 읽기 삭제 |
+| 7 | `saveSettle(btn)` | `ln_admin_settle_calc` 호출 시 `p_parent_support: 0` 명시(DB 함수가 null일 때만 자동 계산하므로 0을 보내 12월 자동 할인을 막음), `p_rate`는 기본 50 |
+| 8 | change/input 리스너 2곳 | `adm-settle-event`·`adm-settle-support` 처리 제거 |
+| 9 | 후보 카드(`candRowHtml`) | `친구 추천 40% 대상`/`추천인 있음` 칩 삭제 |
+| 10 | 선생님 상세 추천인 정보 블록 | `전공자 친구 추천 이벤트(첫 매칭 수수료 50% → 40%) 대상입니다…` 문장 삭제(성함·전공·연락처 데이터 블록은 유지) |
+| 11 | 현행화 문구 2종 | `PROFILE_TEXT_DEC`·`12월 개편·인증 혜택 강조형` 버튼·`data-kind="dec"` 분기 삭제 → 기본 안내형 1종만(`profileUpdateText(t)`·`copyProfileMessage(teacherNo, btn)`) |
+| 12 | 매칭 설정 힌트 | `친구 추천 이벤트는 기본 수수료에서 10%p 낮춰…` → `이 수수료율은 정산 계산기의 기본 매칭 수수료율로 적용됩니다.` |
+| 13 | `💰 월 매출` 카드 설명 | `수수료 − 12월 학부모 지원금` → `레슨나라 수수료 합계 (첫 달 보관분)` |
+
+- 유지한 것: `t_member.m_referrer_*`·`t_bbs_type_formail.bd_companion_*` 컬럼·관리자 표시(동반 신청·추천인 정보 데이터), 선생님 목록의 `추천인` 데이터 배지, DB 테이블·기존 저장 정산값(`fee_*`). DB 함수·마이그레이션은 변경하지 않았다.
+
+### 3. 운영 공지 `public.ln_notices` 조회 결과 (읽기 전용 — DB 수정 없음)
+
+- 전체 12행(공개 9·비공개 3) 조회. 12월 개편 이벤트 안내가 들어 있는 공지는 **`#3170` 1건**:
+  - `#3170` **「레슨 연결 절차 안내」** — 분류 `레슨안내`, 날짜 `2026-12-05`, **`is_published = true`(공개 중)**, 본문 마지막 줄 `(12월 개편 기념 이벤트 ~12/31: 첫 달 1만 원 지원, 가족·친구 동반 시 두 번째 분 2만 원 지원)`.
+  - 이벤트가 12/31까지 진행 중이라 **지금은 비공개·삭제하지 않았다.** 2027-01-01 이후 조치 예시(제이 님 확인 후 실행):
+    ```sql
+    update public.ln_notices
+       set body = rtrim(replace(body, E'\n(12월 개편 기념 이벤트 ~12/31: 첫 달 1만 원 지원, 가족·친구 동반 시 두 번째 분 2만 원 지원)', ''))
+     where id = 3170;
+    ```
+- 그 밖에 `#3172`「홈페이지 리뉴얼 안내 🎶」(공개)는 개편 인사 공지로 이벤트 문구는 없다. `#3171`·`#3173`·`#3174`·`#3169`·`#2360`·`#1988`·`#42`도 이벤트 문구 0건. 비공개 3건(`#2179`·`#2886`·`#107`)에도 해당 없음. DB의 `#3170` 본문은 1/1 이후에도 그대로 노출되므로 위 SQL(또는 비공개)을 별도로 실행해야 한다(`data.js` 로컬 폴백은 자동 비노출 처리됨).
+
+### 4. 검증 (실DB 쓰기 0건 — 모두 모의/읽기 전용)
+
+- **로컬 모의 `_test/dec-event-end-20261230a.py` — 45/45 통과**: 시점 A(2026-12-30 16:30 KST, `page.clock`)에서 홈 혜택 카드·03 약속·`#/request`·`#/teacher-register` event-mini·추천인 칸·EN `December benefits` 표시 확인 / 시점 B(2027-01-01 00:05 KST)에서 홈·신청·선생님·EN(홈·신청·선생님) 이벤트 문구 0건, 홈 단일 컬럼 가운데 정렬·가로 넘침 0(PC 1280·모바일 390), 03 약속 `첫 달 안심결제`, `#/admin` 모의 세션 정산 계산기 12월 할인·친구 추천 40% 문구 0건·기본 50% 계산(200,000→수수료 100,000/정산 100,000, 160,000→80,000/80,000)·`ln_admin_settle_calc(p_parent_support=0, p_rate=50, p_monthly_fee=160000)` 호출·저장 토스트, 관리자 전체·선생님 상세(현행화 기본 안내형 1종, 추천인 정보 유지) 확인, 콘솔 오류 0·실DB 쓰기 0.
+- **라이브 읽기 전용 `_test/dec-event-end-live-20261230a.py` — 10/10 통과**: `https://lessonnara.com/` 지금(A) 홈 12월 혜택 카드 표시 / 2027-01-01 00:05 KST(B) 홈·신청·선생님·EN 홈·EN 신청 이벤트 문구 0건, 콘솔 오류 0, 실DB 쓰기 0.
+- **라이브 자산 확인**: `lessonnara.com`·`github.io/lessonnara`(301→lessonnara.com)·`github.io/jenna-office/lessonnara` 모두 `index.html` `?v=20261230a` 7곳, 6개 파일 SHA-256 로컬과 일치.
+- 스크린샷: `downloads/ln-after-20270101-home.png`, `downloads/ln-after-20270101-request.png`, `downloads/ln-after-20270101-teacher.png`, `downloads/ln-after-admin-calc.png`, `downloads/ln-after-20270101-home-en.png`, `downloads/ln-after-20270101-home-live.png`; 시점 A·관리자 상세 등 `downloads/lessonnara-20261230a/`.
+- 수정 전 원본 백업(저장소 밖): `work/lessonnara-renewal-backup-20261230/` (index.html · style.css · app.js · admin.js · i18n.js · data.js).
+
+### 5. 배포
+
+- `diverjenna0216/lessonnara` `main` `cf4686e` · `gh-pages` `f1a4199`
+- `diverjenna0216/jenna-office` `lessonnara/` `main` `429e3c9` · `gh-pages` `ef1fd8d`
+- 양쪽 GitHub Pages에서 `https://lessonnara.com/` `?v=20261230a` 서빙 확인.
