@@ -73,6 +73,10 @@
     '레슨 연결 전, 선생님과 직접 전화상담과 무료방문 상담 진행 후 결정할 수 있어요.': 'Before lessons begin, you can talk with the teacher by phone and have a free visit, then decide.',
     '12월 첫 달 1만 원 지원': '₩10,000 off in December',
     '12월에 레슨을 시작하면<br>첫 달 수업료 1만 원을 지원해 드려요.': 'Start lessons in December<br>and we take ₩10,000 off the first month.',
+    /* 2027-01-01 이후 12월 이벤트가 끝나면 03번 약속 자리에 나오는 기본 문구 */
+    '첫 달 안심결제': 'First month, paid safely',
+    '첫 달 레슨비는 레슨나라로 안전하게 결제하고,<br>첫 수업 확인 후 선생님께 정산해 드려요.':
+      'Pay the first month safely to Lessonnara,<br>and we settle with your teacher after the first lesson.',
 
     /* ---- 선생님 섹션 ---- */
     'OUR TEACHERS': 'OUR TEACHERS',
@@ -205,6 +209,7 @@
       'Optional · e.g. our child is a beginner, please go slowly. We have an upright piano at home.',
     '적지 않으셔도 접수됩니다. 가족·친구와 함께 신청하시면 이곳에 함께 적어 주세요.':
       'Optional. If you apply together with family or a friend, mention it here.',
+    '적지 않으셔도 접수됩니다.': 'Optional — you can leave this blank.',
     '레슨 연결을 위한 개인정보 수집·이용에 동의합니다. (이름, 성별·출생연도, 연락처, 주소, 레슨 정보)':
       'I agree to the collection and use of my details for lesson matching (name, gender and birth year, contact, address, lesson details).',
     '개인정보 수집 동의': 'Privacy consent',

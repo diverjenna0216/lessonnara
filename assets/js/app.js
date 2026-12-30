@@ -426,10 +426,13 @@
     return ICON.note;
   }
 
-  /* ---------- 12월 개편 기념 이벤트 (~2026.12.31) ---------- */
+  /* ---------- 12월 개편 기념 이벤트 (~2026.12.31) ----------
+     isDecEventActive()(data.js) 가 false 가 되는 2027-01-01 00:00 KST 부터는
+     배너·미니 안내를 모두 비노출한다. */
   const EVENT_END = '2026.12.31';
 
   function eventBanner() {
+    if (!isDecEventActive()) return '';
     return '<section class="event-sec"><div class="container">' +
       '<div class="event-banner">' +
         '<div class="event-top">' +
@@ -464,6 +467,7 @@
 
   /* 레슨 신청·선생님 등록 상단에 붙는 짧은 이벤트 안내 */
   function eventMini(opts) {
+    if (!isDecEventActive()) return '';
     opts = opts || {};
     const line = opts.kind === 'teacher'
       ? T('<b>12월 내 등록 + 학력 인증</b> 완료 시 신규 매칭 1순위 추천과 ‘✓ 인증 선생님’ 배지를 우선 부여합니다. 전공자 친구를 추천하면 추천인·친구 모두 <b>첫 매칭 수수료 50% → 40%</b>.')
@@ -520,8 +524,12 @@
         '<div class="promise-item">' +
           '<span class="promise-num">03</span>' +
           '<div class="promise-row"><span class="promise-ic">' + ICON.tag + '</span>' +
-            '<div><h3>' + esc(T('12월 첫 달 1만 원 지원')) + '</h3>' +
-            '<p>' + T('12월에 레슨을 시작하면<br>첫 달 수업료 1만 원을 지원해 드려요.') + '</p></div></div>' +
+            /* 12월 이벤트 기간에는 이벤트 문구, 2027-01-01 이후에는 첫 달 안심결제 안내 */
+            (isDecEventActive()
+              ? '<div><h3>' + esc(T('12월 첫 달 1만 원 지원')) + '</h3>' +
+                '<p>' + T('12월에 레슨을 시작하면<br>첫 달 수업료 1만 원을 지원해 드려요.') + '</p></div></div>'
+              : '<div><h3>' + esc(T('첫 달 안심결제')) + '</h3>' +
+                '<p>' + T('첫 달 레슨비는 레슨나라로 안전하게 결제하고,<br>첫 수업 확인 후 선생님께 정산해 드려요.') + '</p></div></div>') +
         '</div>' +
       '</div></section>';
 
@@ -585,19 +593,24 @@
        왼쪽 따뜻한 베이지 '12월 개편 혜택' 안내 박스 + 오른쪽 순백 카드형 인라인 신청 폼.
        폼은 종전 그대로 1단계(이름·성별·출생연도·연락처)에서 [다음 →]을 누르면
        #/home 안 같은 자리(.cta-slot[data-rq-mount="inline"])에서 2·3단계로 이어진다. */
+    /* 2027-01-01 00:00 KST 이후에는 왼쪽 ‘12월 개편 혜택’ 박스를 걷어내고
+       신청 폼 카드만 가운데 단일 컬럼(.benefit-grid.is-solo)으로 보여 준다. */
+    const decActive = isDecEventActive();
     const cta =
-      '<section class="benefit-band"><div class="container benefit-grid">' +
-        '<div class="benefit-card">' +
-          '<p class="benefit-kicker">' + esc(T('12월 개편 기념')) + '</p>' +
-          '<h2 class="benefit-title">' + esc(T('12월 개편 혜택')) + '</h2>' +
-          '<p class="benefit-lead">' + esc(T('12월 한 달 동안 레슨을 신청하시면 특별한 혜택을 드립니다.')) + '</p>' +
-          '<ul class="benefit-list">' +
-            '<li><span class="bi">' + ICON.tag + '</span><span><b>' + esc(T('첫 달 레슨비 1만 원 지원')) + '</b><em>' + esc(T('12월 중 신청 후 정규 수업을 시작하면')) + '</em></span></li>' +
-            '<li><span class="bi">' + ICON.users + '</span><span><b>' + esc(T('동반 신청 두 번째 분 2만 원 지원')) + '</b><em>' + esc(T('가족·친구와 함께 신청할 때')) + '</em></span></li>' +
-            '<li><span class="bi">' + ICON.badge + '</span><span><b>' + esc(T('선생님 등록 수수료 50% → 40%')) + '</b><em>' + esc(T('12월 내 등록·인증 완료 시')) + '</em></span></li>' +
-          '</ul>' +
-          '<p class="benefit-period">' + esc(T('이벤트 기간')) + ' · 2026.12.1 – 12.31</p>' +
-        '</div>' +
+      '<section class="benefit-band"><div class="container benefit-grid' + (decActive ? '' : ' is-solo') + '">' +
+        (decActive
+          ? '<div class="benefit-card">' +
+              '<p class="benefit-kicker">' + esc(T('12월 개편 기념')) + '</p>' +
+              '<h2 class="benefit-title">' + esc(T('12월 개편 혜택')) + '</h2>' +
+              '<p class="benefit-lead">' + esc(T('12월 한 달 동안 레슨을 신청하시면 특별한 혜택을 드립니다.')) + '</p>' +
+              '<ul class="benefit-list">' +
+                '<li><span class="bi">' + ICON.tag + '</span><span><b>' + esc(T('첫 달 레슨비 1만 원 지원')) + '</b><em>' + esc(T('12월 중 신청 후 정규 수업을 시작하면')) + '</em></span></li>' +
+                '<li><span class="bi">' + ICON.users + '</span><span><b>' + esc(T('동반 신청 두 번째 분 2만 원 지원')) + '</b><em>' + esc(T('가족·친구와 함께 신청할 때')) + '</em></span></li>' +
+                '<li><span class="bi">' + ICON.badge + '</span><span><b>' + esc(T('선생님 등록 수수료 50% → 40%')) + '</b><em>' + esc(T('12월 내 등록·인증 완료 시')) + '</em></span></li>' +
+              '</ul>' +
+              '<p class="benefit-period">' + esc(T('이벤트 기간')) + ' · 2026.12.1 – 12.31</p>' +
+            '</div>'
+          : '') +
         '<div class="benefit-form-card">' +
           '<h2>' + esc(T('레슨을 요청해 주세요')) + '</h2>' +
           '<p class="form-sub">' + esc(T('전담 매니저가 확인 후 연락드립니다.')) + '</p>' +
@@ -2260,7 +2273,7 @@
         '<div class="field"><label for="rq-time">' + esc(T('희망 레슨시간')) + req() + '</label><select class="input" id="rq-time" name="time" data-label="' + esc(T('희망 레슨시간')) + '" required>' +
           '<option value="">' + esc(T('선택')) + '</option>' + times.map((x) => '<option value="' + esc(x) + '">' + esc(T(x)) + '</option>').join('') + '</select><span class="err">' + esc(T('희망 레슨시간을 선택해주세요.')) + '</span></div>' +
         '<div class="field"><label for="rq-contacttime">' + esc(T('연락가능시간대')) + req() + '</label><input class="input" id="rq-contacttime" name="contactTime" data-label="' + esc(T('연락가능시간대')) + '" required placeholder="' + esc(T('예: 평일 오후 / 오후 3시 이후 / 상관없음')) + '" /><span class="err">' + esc(T('연락가능시간대를 입력해주세요.')) + '</span></div>' +
-        '<div class="field"><label for="rq-note">' + esc(T('희망사항 (선생님께 바라는 점)')) + '</label><textarea class="input" id="rq-note" name="note" data-label="' + esc(T('희망사항')) + '" placeholder="' + esc(T('선택 입력 · 예: 아이가 처음 배우는 거라 천천히 알려주셨으면 합니다. 집에 업라이트 피아노가 있습니다.')) + '"></textarea><p class="field-help">' + esc(T('적지 않으셔도 접수됩니다. 가족·친구와 함께 신청하시면 이곳에 함께 적어 주세요.')) + '</p></div>' +
+        '<div class="field"><label for="rq-note">' + esc(T('희망사항 (선생님께 바라는 점)')) + '</label><textarea class="input" id="rq-note" name="note" data-label="' + esc(T('희망사항')) + '" placeholder="' + esc(T('선택 입력 · 예: 아이가 처음 배우는 거라 천천히 알려주셨으면 합니다. 집에 업라이트 피아노가 있습니다.')) + '"></textarea><p class="field-help">' + esc(T(isDecEventActive() ? '적지 않으셔도 접수됩니다. 가족·친구와 함께 신청하시면 이곳에 함께 적어 주세요.' : '적지 않으셔도 접수됩니다.')) + '</p></div>' +
         '<div class="agree-box"><label><input type="checkbox" name="agree" data-label="' + esc(T('개인정보 수집 동의')) + '" required />' + esc(T('레슨 연결을 위한 개인정보 수집·이용에 동의합니다. (이름, 성별·출생연도, 연락처, 주소, 레슨 정보)')) + '</label></div>' +
         /* 유입 경로 (선택) — 폼 가장 마지막 항목. 답하지 않아도 접수된다. 관리자 화면에만 노출 */
         '<div class="field rq-ref-field" id="rq-ref-field">' +
@@ -2465,10 +2478,14 @@
     return '<section class="verify-nudge" id="' + esc(opts.id || 'verify-nudge') + '" aria-label="전공 인증 안내">' +
       '<span class="vn-badge">' + ICON.badge + '✓ 인증 선생님</span>' +
       '<h3>서류 사진 <em>1장</em>이면 30초 만에<br>‘✓ 인증 선생님’ 배지를 받아요</h3>' +
-      '<p class="vn-lead">배지가 붙으면 학부모님께 <b>1순위로 우선 추천</b>되고, <b>12월 개편 이벤트</b>의 신규 매칭 우선 추천 대상이 돼요.</p>' +
+      '<p class="vn-lead">' + (isDecEventActive()
+        ? '배지가 붙으면 학부모님께 <b>1순위로 우선 추천</b>되고, <b>12월 개편 이벤트</b>의 신규 매칭 우선 추천 대상이 돼요.'
+        : '배지가 붙으면 학부모님께 <b>1순위로 우선 추천</b>돼요.') + '</p>' +
       '<ul class="vn-benefits">' +
         '<li><span class="ic">' + ICON.user + '</span><span><b>학부모 1순위 우선 추천</b><span>같은 조건이면 인증 선생님이 먼저 소개됩니다.</span></span></li>' +
-        '<li><span class="ic">' + ICON.spark + '</span><span><b>12월 개편 이벤트 우선 추천</b><span>12월 내 등록 + 학력 인증 완료 시 신규 매칭 1순위 추천과 배지를 우선 부여해요.</span></span></li>' +
+        (isDecEventActive()
+          ? '<li><span class="ic">' + ICON.spark + '</span><span><b>12월 개편 이벤트 우선 추천</b><span>12월 내 등록 + 학력 인증 완료 시 신규 매칭 1순위 추천과 배지를 우선 부여해요.</span></span></li>'
+          : '') +
         '<li><span class="ic">' + ICON.shield + '</span><span><b>민감정보는 가린 사진 1장만</b><span>주민등록번호 뒷자리·상세주소는 가린 뒤 올려주세요. 확인 후 원본은 바로 파기합니다.</span></span></li>' +
       '</ul>' +
       '<div class="vn-actions">' +
@@ -2633,16 +2650,19 @@
         '<div class="field"><label for="tr-phone">휴대폰 번호' + req() + '</label><input class="input" id="tr-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span><p class="field-help">레슨 연결 안내에만 사용하고, 사이트에는 공개되지 않아요.</p></div>' +
         '<div class="field"><label for="tr-kakao">카카오톡 아이디' + req() + '</label><input class="input" id="tr-kakao" name="kakaoId" data-label="카카오톡 아이디" required placeholder="예: jenna_piano" /><span class="err">카카오톡 아이디를 입력해주세요.</span><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
       '</div>' +
-      '<div class="field ref-field" style="border-top:1px dashed var(--line);padding-top:16px">' +
-        '<label>추천인 선생님 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label>' +
-        '<p class="field-help" style="margin:-2px 0 10px">전공자 친구의 추천을 받아 등록하셨다면 적어주세요. 추천받은 친구가 첫 수업을 시작하면 <b>추천인·친구 모두 첫 매칭 수수료 50% → 40%</b> 혜택이 적용됩니다. 동명이인 구분을 위해 <b>전공 악기</b>를 함께 적어주세요.</p>' +
-        '<div class="grid-3">' +
-          '<div class="field" style="margin-top:0"><label for="tr-ref-name">추천인 성함</label><input class="input" id="tr-ref-name" name="referrerName" maxlength="20" autocomplete="off" placeholder="예: 김하늘" /><span class="err">추천인 성함을 입력해주세요.</span></div>' +
-          '<div class="field" style="margin-top:0"><label for="tr-ref-major">추천인 전공 악기</label><input class="input" id="tr-ref-major" name="referrerMajor" maxlength="40" list="tr-ref-major-list" autocomplete="off" placeholder="예: 바이올린" /><span class="err">추천인 전공 악기를 입력해주세요.</span></div>' +
-          '<div class="field" style="margin-top:0"><label for="tr-ref-phone">추천인 연락처 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="tr-ref-phone" name="referrerPhone" inputmode="tel" maxlength="20" placeholder="010-0000-0000" /><span class="err">추천인 연락처 형식을 확인해주세요.</span></div>' +
-        '</div>' +
-        '<datalist id="tr-ref-major-list">' + instrumentDatalistOptions() + '</datalist>' +
-      '</div>' +
+      /* 추천인 입력 — 12월 개편 이벤트(친구 추천 50% → 40%) 기간에만 노출. 2027-01-01 이후 자동 비노출 */
+      (isDecEventActive()
+        ? '<div class="field ref-field" style="border-top:1px dashed var(--line);padding-top:16px">' +
+            '<label>추천인 선생님 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label>' +
+            '<p class="field-help" style="margin:-2px 0 10px">전공자 친구의 추천을 받아 등록하셨다면 적어주세요. 추천받은 친구가 첫 수업을 시작하면 <b>추천인·친구 모두 첫 매칭 수수료 50% → 40%</b> 혜택이 적용됩니다. 동명이인 구분을 위해 <b>전공 악기</b>를 함께 적어주세요.</p>' +
+            '<div class="grid-3">' +
+              '<div class="field" style="margin-top:0"><label for="tr-ref-name">추천인 성함</label><input class="input" id="tr-ref-name" name="referrerName" maxlength="20" autocomplete="off" placeholder="예: 김하늘" /><span class="err">추천인 성함을 입력해주세요.</span></div>' +
+              '<div class="field" style="margin-top:0"><label for="tr-ref-major">추천인 전공 악기</label><input class="input" id="tr-ref-major" name="referrerMajor" maxlength="40" list="tr-ref-major-list" autocomplete="off" placeholder="예: 바이올린" /><span class="err">추천인 전공 악기를 입력해주세요.</span></div>' +
+              '<div class="field" style="margin-top:0"><label for="tr-ref-phone">추천인 연락처 <span style="font-weight:600;color:var(--muted);font-size:12px">(선택)</span></label><input class="input" id="tr-ref-phone" name="referrerPhone" inputmode="tel" maxlength="20" placeholder="010-0000-0000" /><span class="err">추천인 연락처 형식을 확인해주세요.</span></div>' +
+            '</div>' +
+            '<datalist id="tr-ref-major-list">' + instrumentDatalistOptions() + '</datalist>' +
+          '</div>'
+        : '') +
       '<div class="field" id="reg-area-field">' +
         '<label>방문 레슨 가능 지역' + req() + '</label>' +
         '<p class="field-help" style="margin:-2px 0 10px">거주지 주소가 아닌 <strong>방문 레슨이 가능한 구·군</strong>만 선택해 주세요. 이름도 ‘김*’처럼 마스킹되어 노출됩니다.</p>' +
