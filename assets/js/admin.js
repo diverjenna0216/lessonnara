@@ -2612,7 +2612,7 @@ window.LNAdmin = (function () {
         : '') +
       profileReviewHtml(r) +
       '<div class="adm-manage-row">' +
-        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형·12월 혜택형</b> 두 문구 중 골라 <b>복사해</b> 카카오톡으로 보내거나, 아래 <b>[정보 업데이트 알림톡]</b>으로 바로 보낼 수 있습니다. (전체 일괄 발송 없음 · 1명씩 확인 후 발송)</p>' +
+        '<div><b>프로필 현행화 링크</b><p>로그인 없이 본인이 지역·요일·소개를 직접 고칠 수 있는 링크입니다. <b>기본 안내형</b> 문구를 <b>복사해</b> 카카오톡으로 보내거나, 아래 <b>[정보 업데이트 알림톡]</b>으로 바로 보낼 수 있습니다. (전체 일괄 발송 없음 · 1명씩 확인 후 발송)</p>' +
         '<p class="adm-dim">2026-12-09부터 링크를 열면 본인확인을 먼저 합니다 — <b>성함 + 출생연도</b>(출생연도 미입력 선생님은 <b>성함 + 휴대폰 뒷 4자리</b>). 5회 오입력 시 30분 잠금.</p>' +
         gateNote +
         '</div>' +
@@ -2623,14 +2623,10 @@ window.LNAdmin = (function () {
         '<button class="btn ' + (r.m_verified ? 'btn-ghost' : 'btn-soft') + ' btn-sm" type="button" data-admin-action="teacher-verify-copy" data-id="' + esc(r.m_user_no) + '"' + (r.m_verified ? ' title="이미 인증된 선생님입니다"' : '') + '>인증 요청 카톡 복사</button>' +
       '</div>' +
       '<div class="adm-pf-block">' +
-        '<b>현행화 문구 2종</b>' +
+        '<b>현행화 문구</b>' +
         '<div class="adm-pf-line">' +
           '<span class="adm-pf-label">기본 안내형</span>' +
           '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-copy" data-kind="basic" data-id="' + esc(r.m_user_no) + '">문구 복사</button>' +
-        '</div>' +
-        '<div class="adm-pf-line">' +
-          '<span class="adm-pf-label">12월 개편·인증 혜택 강조형</span>' +
-          '<button class="btn btn-soft btn-sm" type="button" data-admin-action="teacher-profile-copy" data-kind="dec" data-id="' + esc(r.m_user_no) + '">문구 복사</button>' +
         '</div>' +
         '<div class="adm-pf-line">' +
           '<span class="adm-pf-label">카카오 알림톡 <span class="adm-dim" style="font-weight:600">(바로 발송)</span></span>' +
@@ -2677,8 +2673,7 @@ window.LNAdmin = (function () {
               field('추천인 성함', esc(r.m_referrer_name)) +
               field('추천인 전공 악기', esc(dash(r.m_referrer_major))) +
               field('추천인 연락처', phoneLinks(r.m_referrer_phone)) +
-            '</dl>' +
-            '<p class="adm-dim" style="margin:6px 0 0;font-size:12px">전공자 친구 추천 이벤트(첫 매칭 수수료 50% → 40%) 대상입니다. 추천받은 친구의 첫 수업 성사 여부를 확인해 주세요.</p>'
+            '</dl>'
           : '<p class="adm-dim" style="margin:0">추천인 없이 등록한 선생님입니다.</p>') +
       '</div>' +
       '<div class="adm-block"><h3>프로필 사진 <span class="adm-dim" style="font-weight:600">(관리자 전용 · 비공개)</span></h3>' +
@@ -4549,10 +4544,10 @@ window.LNAdmin = (function () {
     try { await loadTeachers(); } catch (e) { /* 목록 갱신 실패는 발송 결과와 무관 */ }
   }
 
-  /* ---------- 프로필 현행화 안내 문구 (2026-12-06 제이 님 요청 · 2종) ----------
-     두 문구 모두 {선생님성함}·{개별 profile-update 링크}를 채워 넣는다.
+  /* ---------- 프로필 현행화 안내 문구 (2026-12-06 제이 님 요청) ----------
+     {선생님성함}·{개별 profile-update 링크}를 채워 넣는다.
      2026-12-09 제이 님 요청: 문자 오발송 위험 때문에 실명 대신 마스킹(김*수)을 넣는다.
-     문구의 다른 내용(링크·혜택 설명)은 그대로 둔다. */
+     2026-12-30 제이(@jei338) 요청: 12월 개편·인증 혜택 강조형 문구는 빠졌다 — 기본 안내형만 쓴다. */
   const PROFILE_TEXT_BASIC = [
     '안녕하세요, {name} 선생님! 레슨나라입니다 :)',
     '',
@@ -4567,23 +4562,8 @@ window.LNAdmin = (function () {
     '편하신 시간에 한 번만 확인 부탁드려요. 감사합니다!',
   ].join('\n');
 
-  const PROFILE_TEXT_DEC = [
-    '안녕하세요, {name} 선생님! 레슨나라입니다.',
-    '',
-    '홈페이지가 새롭게 바뀌면서 기존 선생님 프로필을 업데이트하고 있어요.',
-    '12월 안에 현재 레슨 가능 지역·요일과 학력 인증(재학/졸업증명서 등)을 마쳐주시면 신규 매칭 시 1순위 추천과 인증 선생님 배지를 바로 적용해 드리고 있습니다. (연결비·가입비 없음)',
-    '',
-    '1분이면 수정 가능하니 아래 링크에서 한 번만 확인해 주세요!',
-    '',
-    '▶ 내 프로필 업데이트하기',
-    '{link}',
-    '',
-    '궁금하신 점 있으시면 편하게 답장 주세요 :)',
-  ].join('\n');
-
-  function profileUpdateText(t, variant) {
-    const tpl = variant === 'dec' ? PROFILE_TEXT_DEC : PROFILE_TEXT_BASIC;
-    return tpl.replace('{name}', smsMaskName(t.name) || t.masked || '선생님').replace('{link}', linkFor('profile-update', t.token));
+  function profileUpdateText(t) {
+    return PROFILE_TEXT_BASIC.replace('{name}', smsMaskName(t.name) || t.masked || '선생님').replace('{link}', linkFor('profile-update', t.token));
   }
 
   /* 문자 문구용 성함 마스킹 — 정*진(3자 이상 가운데 *), 김*(2자 뒤 1자), 외자 그대로.
@@ -4839,22 +4819,10 @@ window.LNAdmin = (function () {
       linkFor('respond', c.token)].join('\n');
   }
 
-  /* ---------- 12월 이벤트 · 정산 계산기 ---------- */
-  function eventStripHtml(st) {
-    const l = st.lesson || {};
-    const reg = String(l.reg_date || '').slice(0, 10);
-    if (!(reg >= '2026-12-01' && reg <= '2026-12-31')) return '';
-    const amt = l.companion_yn ? 20000 : 10000;
-    return '<div class="adm-event-strip">' +
-      '<span class="adm-st adm-ref">12월 이벤트 대상</span> ' +
-      '<b>학부모 첫 달 레슨비 ' + num(amt) + '원 할인</b>' +
-      '<span class="adm-dim">신청일 ' + esc(reg) + ' · ' + (l.companion_yn
-        ? '가족·친구 동반 신청(-' + num(20000) + '원)'
-        : '일반 신청(-' + num(10000) + '원)') + ' · 할인액은 레슨나라가 수수료에서 부담합니다(정산 계산기에 자동 적용).</span>' +
-      (l.companion_note ? '<span class="adm-dim">동반: ' + esc(l.companion_note) + '</span>' : '') +
-    '</div>';
-  }
-
+  /* ---------- 정산 계산기 ----------
+     2026-12-30 제이(@jei338) 요청 — 12월 학부모 할인·친구 추천 40% 자동 적용을 모두 걷어내고
+     첫 달 레슨비 × 기본 매칭 수수료율(설정값, 기본 50%)로만 계산한다.
+     DB에 이미 저장된 정산값(fee_*)은 건드리지 않는다. */
   let settleState = null;
 
   function settleSelected(st) {
@@ -4865,28 +4833,19 @@ window.LNAdmin = (function () {
     const c = settleSelected(st);
     if (!c) return null;
     const base = Number((st.settings || {}).fee_rate || 50);
-    const autoSupport = Number((st.lesson || {}).parent_support_auto || 0);
-    const saved = c.fee_calc_by === 'admin';
-    const support = saved ? Number(c.fee_parent_support || 0) : autoSupport;
-    let rate = c.fee_rate != null ? Number(c.fee_rate) : (c.ref_eligible ? Math.max(base - 10, 0) : base);
     return {
       cid: c.id, fee: c.monthly_fee == null ? '' : String(c.monthly_fee),
-      support: String(support), applied: support > 0,
-      rate: rate, base: base,
-      autoSupport: autoSupport, refEligible: !!c.ref_eligible, saved: saved,
+      rate: base, base: base,
+      saved: c.fee_calc_by === 'admin',
     };
   }
 
-  /* 2026-12-06: 방문상담 예치금 차감을 없얬다. ‘성사 후 정산’ — 수수료에서 학부모 할인분만 뺀다.
-     (12월 학부모 지원금 -10,000/-20,000 과 친구 추천 40% 할인 계산은 그대로 유지) */
+  /* 성사 후 정산 — 첫 달 레슨비 × 매칭 수수료율(기본 50%). 예치금 차감·12월 할인 없음. */
   function settleCompute(s) {
     const fee = Math.max(Number(s.fee || 0), 0);
-    const support = s.applied ? Math.max(Number(s.support || 0), 0) : 0;
     const rate = Number(s.rate || 0);
     const total = Math.round(fee * rate / 100);
-    const pays = Math.max(fee - support, 0);
-    const raw = total - support;
-    return { fee: fee, support: support, rate: rate, total: total, pays: pays, raw: raw, remain: Math.max(raw, 0) };
+    return { fee: fee, rate: rate, total: total, pays: fee, remain: total };
   }
 
   function settleHtml(st) {
@@ -4895,7 +4854,7 @@ window.LNAdmin = (function () {
     if (!c) {
       return '<div class="adm-settle adm-settle-empty">' +
         '<b>정산 계산기</b>' +
-        '<p>선생님을 <b>매칭 확정</b>하면 첫 달 레슨비·수수료·12월 이벤트를 자동 계산하는 정산 계산기가 열립니다.</p>' +
+        '<p>선생님을 <b>매칭 확정</b>하면 첫 달 레슨비·수수료를 자동 계산하는 정산 계산기가 열립니다.</p>' +
       '</div>';
     }
     if (c.settled_at) {
@@ -4909,34 +4868,17 @@ window.LNAdmin = (function () {
     settleState = settleDefaults(st);
     const s = settleState;
     const base = s.base;
-    const friend = Math.max(base - 10, 0);
-    const reg = String(l.reg_date || '').slice(0, 10);
-    const inDec = reg >= '2026-12-01' && reg <= '2026-12-31';
-    const rateOpts = [base, friend];
-    if (rateOpts.indexOf(Number(s.rate)) < 0) rateOpts.push(Number(s.rate));
     return '<div class="adm-settle" id="adm-settle">' +
       '<div class="adm-settle-head">' +
-        '<div><b>정산 계산기</b> ' + (inDec ? '<span class="adm-st adm-ref">12월 이벤트 자동 적용</span>' : '') +
-          (c.fee_ref_event ? ' <span class="adm-st adm-done">친구 추천 40%</span>' : '') + '</div>' +
+        '<div><b>정산 계산기</b></div>' +
         '<p>확정 선생님 <b>' + esc(c.masked || c.name) + '</b> ' + matchedChip(c.deposit_status) + '</p>' +
       '</div>' +
       '<div class="adm-settle-form">' +
         '<label class="adm-ef"><span>첫 달 레슨비 (원)</span><input class="input" id="adm-settle-fee" type="number" min="0" step="10000" placeholder="예: 200000" value="' + esc(s.fee) + '" /></label>' +
         '<label class="adm-ef"><span>매칭 수수료율</span><select class="input" id="adm-settle-rate">' +
-          rateOpts.map((r) => '<option value="' + r + '"' + (Number(s.rate) === Number(r) ? ' selected' : '') + '>' + r + '%' +
-            (Number(r) === Number(friend) ? ' · 친구 추천 이벤트' : Number(r) === Number(base) ? ' · 기본' : ' · 저장값') + '</option>').join('') +
+          '<option value="' + base + '" selected>' + base + '% · 기본</option>' +
         '</select></label>' +
-        '<label class="adm-settle-check"><input type="checkbox" id="adm-settle-event"' + (s.applied ? ' checked' : '') + ' /> <span>12월 학부모 할인 적용 (레슨나라 부담)</span></label>' +
-        '<label class="adm-ef"><span>학부모 할인금 (원)</span><input class="input" id="adm-settle-support" type="number" min="0" step="10000" value="' + esc(s.support) + '"' + (s.applied ? '' : ' disabled') + ' /></label>' +
       '</div>' +
-      '<p class="adm-settle-note" id="adm-settle-eventnote">' + (inDec
-        ? '신청일 ' + esc(reg) + ' · ' + (l.companion_yn ? '가족·친구 동반 신청' : '일반 신청') + ' → 학부모 할인 <b>-' + num(Number(l.parent_support_auto || 0)) + '원</b> 자동 적용 (레슨나라가 수수료에서 부담)' + (l.companion_note ? ' (동반: ' + esc(l.companion_note) + ')' : '')
-        : '신청일 ' + esc(reg || '-') + ' · 12월 이벤트 기간(2026-12-01~12-31) 밖이라 학부모 할인은 자동 적용되지 않습니다. 필요하면 직접 입력하세요.') + '</p>' +
-      '<p class="adm-settle-note" id="adm-settle-refnote">' + (s.refEligible
-        ? '<b>친구 추천 이벤트 대상</b> (추천인 ' + esc(c.referrer_name || '-') + (c.referrer_major ? ' · ' + esc(c.referrer_major) : '') + ') → 수수료 <b>' + friend + '%</b> 자동 적용'
-        : (c.referrer_name
-          ? '추천인 ' + esc(c.referrer_name) + (c.referrer_major ? ' · ' + esc(c.referrer_major) : '') + ' · 이미 추천 혜택을 사용한 선생님이라 기본 ' + base + '%가 적용됩니다. 필요하면 직접 40%로 바꿀 수 있습니다.'
-          : '추천인 정보가 없는 선생님입니다. (친구 추천 이벤트 대상 아님)')) + '</p>' +
       '<div id="adm-settle-out"></div>' +
       '<div class="adm-edit-actions"><button class="btn btn-primary btn-sm" type="button" data-admin-action="settle-save" id="adm-settle-save">계산 저장</button>' +
         '<span class="adm-dim" id="adm-settle-hint">' + (c.fee_calc_by === 'admin' ? '관리자가 저장한 계산값입니다.' : (c.monthly_fee != null ? '이전에 입력된 계산값입니다. 저장하면 관리자 계산값으로 갱신됩니다.' : '관리자만 입력·저장할 수 있습니다.')) + '</span></div>' +
@@ -4948,29 +4890,24 @@ window.LNAdmin = (function () {
     const s = settleState;
     if (!box || !s) return;
     const k = settleCompute(s);
-    const supEl = document.getElementById('adm-settle-support');
-    if (supEl) supEl.disabled = !s.applied;
     if (!k.fee) {
       box.innerHTML = '<div class="adm-settle-empty-line">첫 달 레슨비를 입력하면 두 정산 금액이 자동 계산됩니다.</div>';
       return;
     }
+    const teacherPay = Math.max(k.pays - k.remain, 0);
     box.innerHTML = '<div class="adm-settle-out">' +
       '<div class="adm-settle-line"><span>학부모 → 레슨나라 첫 달 결제액</span><b>' + num(k.pays) + '원</b></div>' +
-      '<div class="adm-settle-sub">첫 달 레슨비 ' + num(k.fee) + '원' + (k.support > 0 ? ' − 12월 학부모 할인 ' + num(k.support) + '원' : '') + '</div>' +
       '<div class="adm-settle-line"><span>총 매칭 수수료 (' + k.rate + '%)</span><b>' + num(k.total) + '원</b></div>' +
-      (k.support > 0 ? '<div class="adm-settle-line"><span>− 학부모 할인분 레슨나라 부담</span><b>−' + num(k.support) + '원</b></div>' : '') +
       '<div class="adm-settle-line adm-settle-total"><span>레슨나라 수수료 (보관 후 정산 제외분)</span><b>' + num(k.remain) + '원</b></div>' +
-      '<div class="adm-settle-line"><span>선생님 정산 수령액 (첫 수업 확인 후 송금)</span><b>' + num(Math.max(k.pays - k.remain, 0)) + '원</b></div>' +
-      '<div class="adm-settle-sub">계산식: ' + num(k.total) + (k.support > 0 ? ' − ' + num(k.support) : '') + ' = ' + num(k.remain) + '원 (수수료) · ' + num(k.pays) + ' − ' + num(k.remain) + ' = ' + num(Math.max(k.pays - k.remain, 0)) + '원 (선생님 정산)</div>' +
-      (k.raw < 0 ? '<div class="adm-settle-warn">학부모 할인분이 수수료보다 ' + num(-k.raw) + '원 많아 잔액은 0원으로 처리됩니다. (음수 잔액은 청구하지 않습니다)</div>' : '') +
+      '<div class="adm-settle-line"><span>선생님 정산 수령액 (첫 수업 확인 후 송금)</span><b>' + num(teacherPay) + '원</b></div>' +
+      '<div class="adm-settle-sub">계산식: 첫 달 레슨비 ' + num(k.fee) + '원 × ' + k.rate + '% = ' + num(k.remain) + '원 (수수료) · ' + num(k.pays) + ' − ' + num(k.remain) + ' = ' + num(teacherPay) + '원 (선생님 정산)</div>' +
       '<div class="adm-settle-sum"><b>검산 요약</b>' +
         '<div><span>학부모 첫 달 결제액 (레슨나라)</span><b>' + num(k.pays) + '원</b></div>' +
         '<div><span>레슨나라 수수료 (' + k.rate + '% · 보관 후 정산 제외분)</span><b>' + num(k.remain) + '원</b></div>' +
-        '<div><span>선생님 정산 수령액 (수수료 정산 후)</span><b>' + num(Math.max(k.pays - k.remain, 0)) + '원</b></div>' +
+        '<div><span>선생님 정산 수령액 (수수료 정산 후)</span><b>' + num(teacherPay) + '원</b></div>' +
         '<div><span>레슨나라 실수입</span><b>' + num(k.remain) + '원</b></div>' +
       '</div>' +
       '<div class="adm-settle-note">첫 달 레슨비는 첫 수업 전날까지 학부모님이 레슨나라로 결제(계좌이체·카드)하고, 레슨나라가 보관 후 첫 수업 확인되면 수수료를 제외한 정산액을 선생님께 보냅니다. 카드 결제 수수료 약 3.74%는 레슨나라가 부담하며 위 수수료 계산에서 따로 차감하지 않습니다.</div>' +
-      (k.support > 0 ? '<div class="adm-settle-warn2">12월 학부모 할인 ' + num(k.support) + '원은 학부모가 덜 내고 레슨나라가 수수료에서 부담하는 금액입니다. 위에서 <b>학부모 입금액 계산</b>과 <b>수수료 차감</b>에 각각 한 번씩만 반영되며, 같은 금액을 두 번 차감하지 않습니다.</div>' : '') +
     '</div>';
   }
 
@@ -4978,8 +4915,6 @@ window.LNAdmin = (function () {
     if (!settleState) return null;
     const s = settleState;
     s.fee = (document.getElementById('adm-settle-fee') || {}).value || '';
-    s.support = (document.getElementById('adm-settle-support') || {}).value || '0';
-    s.applied = !!((document.getElementById('adm-settle-event') || {}).checked);
     s.rate = Number((document.getElementById('adm-settle-rate') || {}).value || s.base);
     return s;
   }
@@ -4996,7 +4931,8 @@ window.LNAdmin = (function () {
         p_candidate_id: s.cid,
         p_monthly_fee: k.fee,
         p_rate: k.rate,
-        p_parent_support: k.support,
+        /* 12월 학부모 할인 자동 적용을 막기 위해 0을 명시한다(DB 함수는 null일 때만 자동 계산) */
+        p_parent_support: 0,
         p_save: true,
       });
       toastAdmin('정산을 저장했습니다. 학부모 첫 달 결제액 ' + num(r.parent_pays) + '원 · 레슨나라 수수료 ' + num(r.fee_remaining) + '원 · 선생님 정산 수령액 ' + num(Math.max(Number(r.parent_pays || 0) - Number(r.fee_remaining || 0), 0)) + '원');
@@ -5379,7 +5315,6 @@ window.LNAdmin = (function () {
       '<div class="adm-cand-main">' +
         nameDetailBtnHtml(c.name || c.masked, 'cand', c.id) + ' <span class="adm-dim">' + esc(c.masked) + '</span> ' +
         (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
-        (c.referrer_name ? '<span class="adm-st adm-ref" title="추천인: ' + esc(c.referrer_name + (c.referrer_major ? ' · ' + c.referrer_major : '')) + '">' + (c.ref_eligible ? '친구 추천 40% 대상' : '추천인 있음') + '</span>' : '') +
         (web ? '<span class="adm-st adm-web">웹 지원</span>' : '') +
         (unreg ? '<span class="adm-st adm-wait">미등록</span>' : '') +
         (bAge && birthLine(bAge) ? '<span class="adm-st adm-mute" title="생년월일 ' + esc(birthLine(bAge)) + ' · 관리자 전용">' + esc(bAge.text) + '</span>' : '') +
@@ -5607,7 +5542,7 @@ window.LNAdmin = (function () {
           (sel.settled_at ? ' <span class="adm-st adm-done">정산 완료</span>' : '') + '</p>' : '') +
       '</div>' +
     '</div>';
-    return '<div class="adm-match">' + head + stepBarHtml(cur) + eventStripHtml(st) +
+    return '<div class="adm-match">' + head + stepBarHtml(cur) +
       matchStep1Html(st, cands, cur) +
       matchStep2Html(cands, cur) +
       matchStep3Html(st, cands, sel, ready, cur) +
@@ -6214,7 +6149,7 @@ window.LNAdmin = (function () {
       '<div class="adm-edit-grid">' +
         '<label class="adm-ef"><span>매칭 수수료율 (첫 달 레슨비의 %)</span><input class="input" id="adm-set-rate" type="number" min="0" max="100" step="5" value="' + esc(rate) + '" /></label>' +
       '</div>' +
-      '<p class="adm-fhint">친구 추천 이벤트는 기본 수수료에서 10%p 낮춰(예: 50% → 40%) 자동 적용됩니다.</p>' +
+      '<p class="adm-fhint">이 수수료율은 정산 계산기의 기본 매칭 수수료율로 적용됩니다.</p>' +
       '<div class="adm-edit-actions"><button class="btn btn-primary btn-sm" type="button" data-admin-action="settings-save">설정 저장</button></div>' +
       '</div>' +
       '<div class="adm-detail card">' +
@@ -6304,14 +6239,13 @@ window.LNAdmin = (function () {
     }
   }
 
-  /* [문구 복사] — 기본 안내형(basic) / 12월 혜택형(dec) */
-  async function copyProfileMessage(teacherNo, kind, btn) {
+  /* [문구 복사] — 기본 안내형 */
+  async function copyProfileMessage(teacherNo, btn) {
     if (btn) btn.disabled = true;
     try {
       const t = await ensureProfileToken(teacherNo);
       if (!t) throw new Error('현행화 링크를 만들지 못했습니다.');
-      const label = kind === 'dec' ? '12월 혜택형' : '기본 안내형';
-      copyText(profileUpdateText(t, kind), '현행화 ' + label + ' 문구+링크를 복사했습니다. 카카오톡·문자에 붙여넣어 보내 주세요.');
+      copyText(profileUpdateText(t), '현행화 기본 안내형 문구+링크를 복사했습니다. 카카오톡·문자에 붙여넣어 보내 주세요.');
     } catch (err) {
       toastAdmin(err.message || '현행화 문구를 만들지 못했습니다.');
     } finally { if (btn) btn.disabled = false; }
@@ -6412,7 +6346,7 @@ window.LNAdmin = (function () {
     '</div>' +
       '<div class="adm-summary adm-sales-sum" id="adm-sales-sum">' +
         salesCard('총 레슨비', 'tuition', '성사된 레슨의 첫 달 레슨비 합계') +
-        salesCard('레슨나라 입금액', 'net', '수수료 − 12월 학부모 지원금') +
+        salesCard('레슨나라 입금액', 'net', '레슨나라 수수료 합계 (첫 달 보관분)') +
         salesCard('입금 완료', 'settled', '정산까지 끝난 건') +
         salesCard('정산 대기', 'pending', '성사 후 정산 전') +
       '</div>' +
@@ -6659,7 +6593,7 @@ window.LNAdmin = (function () {
       }
       return;
     }
-    if (el.id === 'adm-settle-event' || el.id === 'adm-settle-rate') {
+    if (el.id === 'adm-settle-rate') {
       readSettle(); paintSettle(); return;
     }
     if (el.id === 'adm-e-subject1' || el.id === 'adm-e-subject2') {      const n = el.id === 'adm-e-subject1' ? '1' : '2';
@@ -6756,7 +6690,7 @@ window.LNAdmin = (function () {
 
   let dongTimer = null;
   document.addEventListener('input', (e) => {
-    if (e.target.id === 'adm-settle-fee' || e.target.id === 'adm-settle-support') {
+    if (e.target.id === 'adm-settle-fee') {
       readSettle(); paintSettle(); return;
     }
     /* 카드 결제 링크 입력 → 브라우저에 저장하고 학부모 문구 textarea를 바로 갱신한다 */
@@ -7202,10 +7136,10 @@ window.LNAdmin = (function () {
         exportTeacherCsv(el.dataset.status, el);
         break;
       case 'teacher-profile-link':
-        copyProfileMessage(el.dataset.id, 'basic', el);
+        copyProfileMessage(el.dataset.id, el);
         break;
       case 'teacher-profile-copy':
-        copyProfileMessage(el.dataset.id, el.dataset.kind || 'basic', el);
+        copyProfileMessage(el.dataset.id, el);
         break;
       case 'teacher-profile-unlock':
         unlockProfileGate(el.dataset.id, el);

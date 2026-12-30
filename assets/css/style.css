@@ -2388,6 +2388,8 @@ body{letter-spacing:-.003em;color:var(--ink)}
 /* ---------------- 12월 혜택 + 신청 폼 ---------------- */
 .benefit-band{padding:clamp(48px,5.6vw,80px) 0 clamp(56px,6vw,92px);background:var(--bg)}
 .benefit-grid{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);gap:24px;align-items:start}
+/* 2027-01-01 12월 이벤트 종료 후 — 왼쪽 혜택 박스 없이 신청 폼 카드만 가운데 단일 컬럼 */
+.benefit-grid.is-solo{grid-template-columns:minmax(0,560px);justify-content:center}
 .benefit-card{background:var(--warm);border-radius:18px;padding:clamp(28px,3vw,40px)}
 .benefit-kicker{font-size:10.5px;font-weight:600;letter-spacing:.2em;color:#a2937c;text-transform:uppercase}
 .benefit-title{margin-top:14px;font-size:clamp(22px,2.5vw,29px);font-weight:700;letter-spacing:-.045em;color:var(--charcoal)}
@@ -2486,6 +2488,7 @@ select.cta-input{background-position:right 12px center}
   .hero-ed{grid-template-columns:minmax(0,1fr) minmax(0,.92fr);gap:36px}
   .promise-item{padding:32px 24px}
   .benefit-grid{grid-template-columns:1fr}
+  .benefit-grid.is-solo{grid-template-columns:1fr}
 }
 @media(max-width:860px){
   .header-inner{height:64px;gap:10px}
