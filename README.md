@@ -3029,3 +3029,106 @@ lessonnara-renewal/
 - `diverjenna0216/lessonnara` `main` `cf4686e` · `gh-pages` `f1a4199`
 - `diverjenna0216/jenna-office` `lessonnara/` `main` `429e3c9` · `gh-pages` `ef1fd8d`
 - 양쪽 GitHub Pages에서 `https://lessonnara.com/` `?v=20261230a` 서빙 확인.
+
+## 76) **`#/admin` 알림톡 발송 내역 탭** + **조건 맞는 선생님 추천 필터 정밀화(악기·구·군)** + **신청 완료 화면 추가 상담 정보 카드** + **카톡 아이디 안내 문구** (2027-01-02, v=20270102a)
+
+제이(@jei338) 님 비서가 2027-01-02 오전에 보내 온 요청 4건을 **한 버전(`v=20270102a`)** 으로 묶어 반영했다. 실DB 쓰기는 **스키마·함수 정의 변경만**(데이터 행 수정·삽입·삭제 0건), 실발송 0건.
+
+| # | 요청 | 요약 |
+|---|---|---|
+| 1 | `#/admin` **알림톡 발송 내역** 탭 | `ln_notify_log(kind='alimtalk')`를 최신순 목록으로 — 종류·상태 필터, 이름·연락처(뒤 4자리)·번호 검색, 50건 페이징, 관련 레슨·선생님 상세 링크. 관리자 전용 RPC `ln_admin_list_alimtalk_logs` 신설 |
+| 2 | **`[조건 맞는 선생님 추천]` 필터 정밀화** | 악기는 ‘정확 일치’(신청 악기 코드 = 주전공·부전공·추가 가능 악기)만 기본 노출, [인접 과목 포함] 시 같은 대분류·이름 겹침 악기를 별도 구간으로. 지역은 기본 ‘같은 구·군 일치’, ‘같은 시·도 전체’ 로 전환 가능. `ln_admin_recommend` 확장(기존 2인자 호출 호환) |
+| 3 | **신청 완료 화면 추가 상담 정보 카드** | `#/request`·`#/home` 인라인 접수 직후 완료 화면 아래 1탭 질문 5개 + 선택 메모 → `[추가 정보 저장하기]` → `t_bbs_type_formail.bd_extra_info` 저장. `ln_submit_lesson_request`가 돌려주는 토큰으로만 저장되는 `ln_save_lesson_extra_info` 신설 · `#/admin` 목록·상세에 표시 |
+| 4 | **`#/teacher-register` 카톡 안내 문구** | `#tr-kakao` 아래 도움말을 `레슨 연결 시 카톡으로 상담을 진행하니 정확하게 입력해 주세요. · 사이트에는 공개되지 않아요.` 로 교체 (`#/profile-update`(match.js)에는 카톡 아이디 입력란이 없어 `#/teacher-register` 1곳만) |
+
+### 1. 알림톡 발송 내역 — 운영 `ln_notify_log` 실제 구조와 보완점 (읽기 전용 조회)
+
+- 컬럼(운영 `krppmcjwydgjluwnctlv`): `id bigint PK · kind text · ref_id text · recipients text · status text · error text · created_at timestamptz`. RLS ON·정책 0, `authenticated`/`anon` 테이블 권한 없음(`service_role`만 INSERT/SELECT) → 화면은 **RPC로만** 조회.
+- `kind='alimtalk'` **2,192행**(성공 2,178 · 실패 14 · 차단 0 · 건너뜀 0, 2026-12-16~2027-01-02). 그 밖의 kind(`lesson`·`teacher`·`teacher_new`·`verify_doc`·`apply`)는 자동 메일 기록이라 목록에서 제외.
+- `ref_id` 접두사로 알림톡 종류 판별(템플릿 키 컬럼이 없어 접두사 규칙을 씀 — `send-alimtalk`·`notify-new-entry` 코드와 1:1):
+
+| ref_id | 뜻 | 알림톡 종류(승인 5종) | 받는 사람 | 현재 행 수 |
+|---|---|---|---|---|
+| `p:<선생님번호>` | profile_update | 선생님 정보 업데이트 안내 | 선생님 | 2,164 (성공 2,150·실패 14) |
+| `v:<선생님번호>` | verify_guide | 선생님 전공 인증 안내 | 선생님 | 0 (아직 실발송 없음) |
+| `r:<레슨번호>` | parent_receipt (notify-new-entry 자동) | 레슨 신청 접수 안내 | 신청자 | 7 |
+| `pa:<레슨번호>` | parent_assigned | 선생님 배정 안내 | 신청자 | 0 (아직 없음) |
+| `<레슨번호>`(숫자만) | match | 레슨매칭 배정 안내 | 선생님 | 21 |
+| 그 밖 | other | 알림톡(미분류) | – | 0 |
+
+- **로그만으로 바로 안 보이는 것(보완 필요점)**:
+  1. `ln_notify_log`에 **템플릿 키·받는 사람 구분/이름 컬럼이 없다** → 종류는 `ref_id` 접두사로 추정, 이름은 `p:/v:`→`t_member.m_name`, `r:/pa:`→`t_bbs_type_formail.bd_writer`를 조인해 채운다.
+  2. **`match`(ref_id=레슨번호)는 선생님 이름을 로그로 특정할 수 없다** → 이 레슨의 `ln_match_candidates` 후보 중 **마스킹 연락처(`recipients`)가 같은 1명**으로 추정(화면에 `추정` 배지·툴팁). 21건 중 8건만 추정 성공, 13건은 후보가 정리돼 이름 없음(레슨 링크는 있음).
+  3. **삭제된 선생님**(개인정보 파기 등)의 과거 발송 34건은 이름 없음(`이름 없음`) — 토큰일 뿐 로그에 이름을 박제하지 않았기 때문.
+  4. `recipients`는 함수가 저장 시 **이미 마스킹**(`010-****-1234`)한 값만 있다. 원문 번호는 DB에 없어 원문 검색·표시는 구조적으로 불가(그대로 유지).
+  5. (제안·미구현) 앞으로 발송 시 로그에 `template_key`·`recipient_type`·`recipient_no` 컬럼(또는 `meta jsonb`)을 함께 남기면 접두사 추정·전화번호 매칭이 필요 없어진다. 기존 2,192행은 소급 불가(위 규칙으로만 해석). Edge Function(`send-alimtalk`·`notify-new-entry`) 수정이 필요해 이번엔 손대지 않았다.
+- **RPC `ln_admin_list_alimtalk_logs(p_kind, p_status, p_q, p_page, p_page_size=50)`** — `SECURITY DEFINER`, `ln_assert_admin()`(=`is_lessonnara_admin()`) 통과 시에만. `REVOKE … FROM public, anon` → `GRANT EXECUTE TO authenticated, service_role`. 반환: `{ok,total,total_pages,page,page_size,rows[{id,created_at,template,template_label,recipient_type,recipient_name,name_guess,phone,status,status_label,error,ref_id,lesson_no,lesson_exists,teacher_no,teacher_exists}], overall:{total,by_kind,by_status}}`. 검색 `p_q`는 이름 ILIKE(≥2자) · 마스킹 연락처 숫자 포함(뒤 4자리 등) · `#?번호`(레슨·선생님 번호 → ref_no). 정렬 `created_at desc, id desc`.
+- 화면(`admin.js`): 탭 `알림톡 발송 내역` / 필터 카드(검색·종류 6+기타·상태 5) / 목록 열 = 발송 일시(KST `YYYY-MM-DD HH:mm:ss`) · 받는 사람(구분 배지+이름+마스킹 번호, `match` 추정은 `추정` 배지) · 알림톡 종류 · 상태 배지+실패 사유(2줄 말줄임·title 전체) · 관련(레슨 #n / 선생님 #n 버튼 → 해당 상세로 이동). 페이저 50건씩.
+
+### 2. [조건 맞는 선생님 추천] — 기존 문제와 바뀐 기준
+
+- **기존(2026-12-05 `ln_admin_recommend(p_lesson_no, p_include_inactive)`)**: `WHERE`에 악기·지역 조건이 없고 점수만 합산(같은 대분류 +22, 부과목 대분류 +14, 구 이름이 소개글에 있으면 +30 …)해 상위 40명(비활성 15명)을 반환 → **다른 악기·다른 구·군이 섞임**. 실측(기본 호출): 3198(서울 서대문구·바이올린) 40명 중 같은 대분류 다른 악기 2명·서대문구 언급 7명뿐 / 3203(인천 연수구·드럼) 40명 중 드럼 주전공 1명·부전공 1명, **실용음악 외 다른 대분류 17명**·다른 악기 11명 / 3204(마포구·바이올린) 40명 중 8명이 다른 악기 / 3205(미추홀구·바이올린+랩) 40명 중 다른 대분류 1·다른 악기 5.
+- **새 시그니처**: `ln_admin_recommend(p_lesson_no integer, p_include_inactive boolean DEFAULT false, p_instrument_mode text DEFAULT 'exact', p_region_mode text DEFAULT 'sigungu')`. 기존 2인자 호출은 기본값으로 그대로 동작(구 함수 시그니처는 drop 후 재생성, GRANT 유지). 그 밖에 헬퍼 `ln_kind_label(subject,kind)` · `ln_admin_region_tokens(text)` · `ln_admin_txt_sido(text)` 추가.
+- **악기 판정**(신청 1순위 = `bd_subject_1/bd_subject_kind_1`, 2순위 = `bd_subject_2/kind_2`; 선생님 악기 = 주전공 `m_subject_1/kind_1`(표시명은 `m_instrument_name` 우선), 부전공 `m_subject_2/kind_2`, 추가 가능 악기 `m_extra_instruments` 5종→코드 매핑(리코더 2:3·오카리나 2:11·칼림바 2:24·단소 3:4·우쿨렐레 4:10)):
+
+| 구분 | 조건 | 배지 | 점수 |
+|---|---|---|---|
+| exact · major | 주전공 코드 = 신청 1순위 코드 | 주전공 일치 | 40 |
+| exact · secondary | 부전공 코드 = 신청 1순위 코드 | 부전공 일치 | 34 |
+| exact · extra | 추가 가능 악기 = 신청 1순위 | 추가 악기 일치 | 34 |
+| exact · request2 | 선생님 악기(주·부·추가) = 신청 2순위 코드 | 신청 2번째 악기 | 30 |
+| near · near_subject | 같은 대분류(신청 과목)의 **다른 악기** | 인접 과목 + 악기명 배지 | 12 |
+| near · near_name | 악기 이름이 서로 포함(예: 바이올린↔전자바이올린) | 인접 악기 | 10 |
+
+  - 기본(`exact`)=위 exact 4종만. `near`=exact+인접. 점수 나머지(지역 30/14, 희망요일 16, 인증 8, 활성 6, 경력 ≤8, 응답 가능 +10/어려움·휴식 −60, 비활성 −30)는 기존과 같다.
+- **지역 판정**(주소 `bd_addr_1`에서 시·도=`ln_sido` + 첫 ‘~시/~군/~구’ 토큰. ‘경기 성남시 분당구’처럼 시+구면 `성남시 분당구`로 합쳐 leaf=분당구·city=성남시):
+  - 구조화 필드: `btrim(m_sido_1)` 이 신청 시·도와 같고, `m_sigungu_1~3` 중 하나에서 추출한 토큰이 신청 구·군(leaf/full/city)과 같을 때(‘수원시’만 적힌 경우 ‘수원시 영통구’에 매칭). 토큰은 `~구/~군/~시` 단위로 잘라 2자 구명(‘서구’↔‘강서구’) 오매칭을 막는다.
+  - 자유 입력: `m_introduction`(등록 지역 문구)·`m_lesson_addr`을 `, / | ;`로 나눈 조각마다 시·도 문맥(조각의 시·도 이름, 없으면 선생님 `m_sido_1`)을 붙여 구·군 토큰이 같으면 같은 구·군. 조각이 시·도만 말하면(‘서울 전지역’ 등) 같은 시·도로만 본다.
+  - **기본 `sigungu`=구·군 일치만**, `sido`=같은 시·도(구·군 일치 우선 정렬 · 화면에 `같은 시·도` 배지). `counts{exact_gu, exact_sido, near_gu, near_sido}` 로 ‘더 넓혀 보기’ 안내 버튼(예: 같은 시·도 전체 78명 / 인접 과목 포함 21명)을 띄운다.
+- 반환 후보에 `match(exact|near) · match_basis · match_label · match_badge · match_instrument · region_basis(gu|sido) · gu_list(등록 구·군)` 추가 · lesson 에 `addr·gu_leaf·gu_city·subject_name_1/2` 추가(기존 키 유지). 상한은 그대로 활성 40·비활성 15.
+- 화면(`admin.js` `matchStep1Html`/`recommendHtml`): `인접 과목 포함` 체크박스 + `지역 [같은 구·군 일치 ▾/같은 시·도 전체]` 셀렉트 추가(변경 시 이미 뜬 추천을 같은 레슨으로 자동 재조회). 조건 안내줄, 배지(`주전공/부전공/추가 악기/신청 2번째 악기/인접 과목` + 인접 악기명 + `같은 시·도`), `등록 구·군:` 줄, `near` 모드에서는 **정확 일치 / 인접 과목 두 구간**으로 분리. 빈 결과에서도 확대 안내 버튼.
+- **실DB 읽기 전용 검증**(관리자 세션 모의 claims, 실제 운영 데이터):
+
+| 레슨 | 조건 | 결과 |
+|---|---|---|
+| 3198 서울 서대문구 · 바이올린 | 기본 exact/sigungu | **11명** (전원 주전공 2:7·같은 구·군) · counts exact_sido 78, near_gu 21 |
+| 3198 | exact/sido | 40명(상한) — 주전공 36·부전공 4, 같은 구·군 11 + 같은 시·도 29(전원 2:7 계열만) |
+| 3198 | near/sigungu | 21명 = 정확 11(주전공) + 인접 10(첼로·성악·리코더·트럼본 등 같은 대분류) |
+| 3204 서울 마포구 · 바이올린 | exact/sigungu | **15명**(주전공 14·부전공 1) — 15명 모두 등록 지역에 마포구 확인 |
+| 3205 인천 미추홀구 · 바이올린+랩 | exact/sigungu | 1명(주전공) · near/sido(비활성 포함) 55명(신청 2악기 ‘랩’ 일치 1명 포함) |
+| 3203 인천 연수구 · 드럼 | exact/sigungu | **0명**(exact_sido 0) · 인접 안내 10명(near/sigungu) |
+| 3201 서울 양천구 · 피아노 | exact/sigungu | 29명(주전공 25·부전공 4) · near/sigungu 32명 |
+
+### 3. 신청 완료 화면 추가 상담 정보 — 저장 구조·보안
+
+- **additive 스키마**(`t_bbs_type_formail`): `bd_extra_token text`(접수 때 발급하는 64자리 hex 토큰) · `bd_extra_info jsonb`(아래 6키만) · `bd_extra_info_at timestamptz`. 기존 행·기존 컬럼·기존 RPC 동작 불변(운영 1,530행 모두 NULL로 시작).
+- **접수 RPC `ln_submit_lesson_request`** 반환을 `integer` → **`jsonb { ok, lesson_no, extra_token }`** 로 변경(같은 35인자, INSERT에 `bd_extra_token` 추가). 함수 시그니처 변경이라 drop→재생성, `GRANT EXECUTE TO anon, authenticated` 유지. `app.js`는 객체·숫자 응답을 모두 받도록 수정(`res.lesson_no ?? res`, `res.extra_token`) → 구버전 응답이면 카드만 안 뜨고 완료 화면은 정상.
+- **저장 RPC `ln_save_lesson_extra_info(p_lesson_no integer, p_token text, p_payload jsonb)`** — `SECURITY DEFINER`, anon 호출 허용. 그 행의 `bd_extra_token`과 **정확히 같을 때만** UPDATE(다른 접수 건 덮어쓰기 불가 · 없는 번호와 토큰 불일치를 같은 문구·같은 코드 `42501`로 응답해 번호 탐색 차단). 허용 키·값(그 외 값은 예외): `experience` 처음이에요/1년 미만(초급)/1~2년 이상(중급)/3년 이상/어릴 때 배움 · `timing` 최대한 빨리/다음 달부터/상담 후 결정 · `owned` 가지고 있어요/구매 예정/상담 후 결정 · `gender` 상관없어요/여성 선호/남성 선호 · `place` 선생님 방문(우리 집)/선생님 작업실·학원/상담 후 결정 · `memo` ≤300자. payload 에 있는 키만 반영(없는 키 보존), 빈 문자열이면 그 키 제거 → 일부만 골라도 저장되고 다시 저장(수정) 가능.
+- 화면(`app.js`): `requestExtraCardHtml(lessonNo, token)` — 완료 화면(`successView`) **아래** 카드(제목 ‘추가 상담 정보 선택’·‘답하지 않고 나가셔도 레슨 신청은 그대로 접수’ 안내). 질문 5개 1탭 버튼(aria-pressed, 다시 누르면 해제) + 메모 textarea(placeholder `예: 취미·완전 입문, 스즈키 3권까지 배움, 방학 중엔 오전도 가능`) + `[추가 정보 저장하기]`. 성공 시 `추가 정보가 저장되었습니다…` + `저장 완료 ✓` → 1.4초 뒤 `추가 정보 수정 저장`, 실패 시 오류 문구·버튼 복구. 토큰이 없는 응답이면 카드 비노출. `#/request`·`#/home` 인라인(`[data-rq-mount]`) 모두 같은 카드.
+- 관리자(`admin.js`): `LESSON_LIST_SELECT` 에 `bd_extra_info` 추가(컬럼 없는 DB면 기존 referral 폴백과 같이 컬럼 없이 재조회), 목록 신청자 칸에 `추가상담` 칩(title=항목 요약, 미입력 시 비노출), `openLesson` 상세 `adm-fields` 에 유입 경로 아래 항목별 값(없으면 `추가 상담 정보 미입력`).
+- **실DB 보안 검증(읽기/오류 응답만)**: anon REST `ln_save_lesson_extra_info` 토큰 없음/틀림 → `401 {"code":"42501","message":"접수 정보를 확인할 수 없습니다…"}`; anon `ln_admin_list_alimtalk_logs`·`ln_admin_recommend` → `401 42501 permission denied for function …`; 일반 authenticated(비관리자) → `42501 관리자 권한이 없습니다.`; 관리자 모의 세션으로만 정상 응답. 토큰 발급→저장→병합 저장→잘못된 값 예외는 **트랜잭션 롤백 안에서만**(`ln.notify=off` 로 알림 차단) 확인했고 **커밋된 테스트 행 0건**(검증 후 `max(bd_idx)=3205`·`bd_extra_token` 채워진 행 0·`bd_extra_info` 0·`ln_notify_log` 2,490행 그대로).
+
+### 4. 카톡 아이디 안내 문구
+
+- `assets/js/app.js` `teacherQuickForm()` `#tr-kakao` 도움말: `<strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.` → **`<strong>레슨 연결 시 카톡으로 상담을 진행하니 정확하게 입력해 주세요.</strong> · 사이트에는 공개되지 않아요.`**
+- `#/profile-update`(`assets/js/match.js`)에는 **카카오톡 아이디 입력란 자체가 없어** 수정 대상은 `#/teacher-register` 1곳뿐(확인 완료).
+
+### 5. 검증 (실DB 테스트 행 0건 · 실발송 0건)
+
+- **로컬 모의 `_test/admin-atlog-rec-20270102a.py` — 100/100 통과**(운영 RPC를 읽기 전용으로 호출해 만든 실제 응답 픽스처 `work/ln-alimtalk-log-20270102/fixtures/`, Supabase·Edge·솔라피 요청은 전부 가로채 모의 응답, REST 쓰기 시도 0건·외부 요청 0건):
+  - [A] 탭 추가·목록 2,192건·KST 변환(00:47:46Z→09:47:46)·열 머리글·최신순 첫 행(레슨매칭 배정 안내·선생님·정지원·010-****-8251·성공)·페이저 1/44·종류(2,164)·종류+실패(14, 실패 사유 QuotaExceeded 노출)·초기화·이름 ‘이미나’ 1건·뒤 4자리 ‘2046’ 1건(Enter)·번호 ‘3204’ 8건·2페이지 이동·관련 링크 ‘레슨 #3204’ → 레슨 상세 이동·상세 추가 상담 정보 6항목·유입 경로 유지.
+  - [B] 기본 exact/sigungu 11명(전원 주전공 일치·다른 악기 0)·조건 안내줄·안내 버튼 2개(78명/21명)·‘같은 시·도 전체로 보기’ → sido 40명(같은 시·도 배지 29·부전공 4)·‘같은 구·군만 보기’ 되돌림·‘인접 과목 포함’ → 정확 11/인접 10 두 구간·배지·해제·셀렉트 변경 자동 재조회(near/sido 40)·3203 드럼 빈 상태 + 안내 버튼 → near 10명.
+  - [C] 모바일 390 — 알림톡 목록·실패 필터·추천(정확/인접) 가로 넘침 0.
+  - [D] 완료 화면 카드(데스크톱·모바일) — 문구·질문 6·선택지 17개(대여 없음)·1탭 선택/해제·저장 RPC 인자(p_lesson_no 3206·토큰·부분 선택·메모)·성공 문구/버튼·재저장·401 실패 모의 시 오류 문구·선택 없이 저장 시 ‘하나 이상’ 안내·RPC 0건·답 없이 나가도 접수 유지·구버전(숫자 응답)이면 카드 없이 정상.
+  - [E] 홈 인라인 신청 완료에도 카드·저장·넘침 0 · [F] `#/teacher-register` 새 문구·비공개 안내 유지·옛 문구 0 · [G] 8개 모의 세션 모두 쓰기 0·외부 요청 0.
+- **라이브 실서빙 자산 그대로 같은 검증(`LIVE=1`) — 100/100 통과** (`https://lessonnara.com/index.html` 의 `?v=20270102a` 자산 사용).
+- **라이브 공개 화면 무모의 스모크**: 홈·`#/request`·`#/teacher-register`·`#/admin`(로그인 화면) 모두 HTTP 200·콘솔 오류 0, 라이브 `#tr-kakao` 도움말 새 문구 확인.
+- **자산 확인**: `lessonnara.com`·`github.io/jenna-office/lessonnara/` 의 `index.html`·`admin.js`·`app.js`·`style.css` SHA-256 모두 로컬과 일치, `index.html` 자산 쿼리 7곳 **`?v=20270102a`**(`og-image.png?v=20261216c` 유지).
+- **스크린샷**: `downloads/lessonnara-20270102a/` — `02-atlog-list-desktop.png`, `03-atlog-filter-failed-desktop.png`, `04-atlog-search-name-desktop.png`, `05-admin-lesson-detail-extra-desktop.png`, `06-rec-exact-sigungu-desktop.png`, `07-rec-exact-sido-desktop.png`, `08-rec-near-sigungu-desktop.png`, `09-rec-near-sido-desktop.png`, `10-rec-empty-3203-desktop.png`, `11-rec-near-empty-3203-desktop.png`, `12-atlog-list-mobile.png`, `13-atlog-failed-mobile.png`, `14-rec-exact-sigungu-mobile.png`, `15-rec-near-sigungu-mobile.png`, `16-request-extra-{desktop,mobile}-initial.png`, `17-request-extra-{desktop,mobile}-saved.png`, `18-request-extra-inline-home-mobile.png`, `19-teacher-register-kakao-help.png`, `live-smoke-*.png`, `results.json` · 라이브 실행분 `live/`.
+- **백업**(저장소 밖): `work/ln-alimtalk-log-20270102/backup/` (수정 전 index.html·admin.js·app.js·style.css·README·`ln_admin_recommend` 원본 정의) + 적용 SQL 원본 `work/ln-alimtalk-log-20270102/sql_*.sql`. 저장소 마이그레이션: `db/migrations/ln_alimtalk_log_20270102a.sql` · `ln_recommend_filter_20270102a.sql` · `ln_extra_info_20270102a.sql`.
+
+### 6. 배포
+
+- `diverjenna0216/lessonnara` `main` **`8d6cb4f`** · `gh-pages` **`35f1ff7`**
+- `diverjenna0216/jenna-office` `lessonnara/` `main` **`1064d57`** · `gh-pages` **`991a986`**
+- 운영 Supabase(`krppmcjwydgjluwnctlv`) 적용: 함수 5개(`ln_admin_list_alimtalk_logs`·`ln_admin_recommend` 확장·`ln_save_lesson_extra_info`·`ln_submit_lesson_request` 반환 변경·헬퍼 3개) + `t_bbs_type_formail` 컬럼 3개 추가 — 한 트랜잭션 커밋, 데이터 행 변경 0.
