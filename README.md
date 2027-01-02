@@ -3132,3 +3132,71 @@ lessonnara-renewal/
 - `diverjenna0216/lessonnara` `main` **`8d6cb4f`** · `gh-pages` **`35f1ff7`**
 - `diverjenna0216/jenna-office` `lessonnara/` `main` **`1064d57`** · `gh-pages` **`991a986`**
 - 운영 Supabase(`krppmcjwydgjluwnctlv`) 적용: 함수 5개(`ln_admin_list_alimtalk_logs`·`ln_admin_recommend` 확장·`ln_save_lesson_extra_info`·`ln_submit_lesson_request` 반환 변경·헬퍼 3개) + `t_bbs_type_formail` 컬럼 3개 추가 — 한 트랜잭션 커밋, 데이터 행 변경 0.
+
+## 77) **알림톡 발송 로그 메타데이터 저장 보완 — `ln_notify_log` 컬럼 5개 + 조회 RPC 정확 표시** (2027-01-02, v=20270102b · **DB 적용 완료 · Edge Function 배포 대기**)
+
+제이(@jei338) 님 비서의 승인·요청에 따라, 76)절에서 제안만 남겼던 **앞으로 발송되는 알림톡부터 템플릿 키·받는 사람 정보를 로그에 함께 저장**하도록 보완했다. 실발송 0건, 운영 DB 데이터 행 수정·삽입·삭제 0건(additive 컬럼·RPC 정의만 적용). 기존 2,192행은 소급 불가이므로 손대지 않고 기존 규칙으로 계속 해석한다. **프론트엔드 변경 없음 — `?v=20270102a` 유지.**
+
+| 구분 | 상태 |
+|---|---|
+| DB 마이그레이션(`db/migrations/ln_notify_log_meta_20270102b.sql`) | **운영 Supabase 적용 완료** — 컬럼 5개 + comment + `ln_admin_list_alimtalk_logs` RPC 교체 |
+| Edge Function 코드(`send-alimtalk`·`notify-new-entry`) | 수정·타입체크·로컬 모의 검증 완료, **배포 보류** |
+| Edge Function 배포 | **미배포(권한 차단)** — 금고 `SUPABASE_ACCESS_TOKEN`(DB read/write)으로는 Management API 가 `403 Missing required permission(s): edge_functions_write`(목록 조회도 `edge_functions_read` 없음). `edge_functions_write` 권한 토큰 또는 대시보드에서 두 파일 업로드가 필요하다 |
+| 프론트(`admin.js`) | 변경 없음 — 기존 응답 키 그대로라 `?v=20270102a`가 새 RPC 결과를 그대로 표시 |
+
+### 1. `ln_notify_log` additive 컬럼 5개
+
+| 컬럼 | 타입 | 뜻 |
+|---|---|---|
+| `template_key` | text | 알림톡 템플릿 키 — `profile_update` · `verify_guide` · `match` · `parent_assigned` · `parent_receipt` (함수 코드의 templateKey와 동일. 요청서의 `received` 는 코드 키 `parent_receipt`) |
+| `recipient_type` | text | 받는 사람 구분 — `teacher`(선생님) · `applicant`(신청자) |
+| `recipient_no` | bigint | 받는 사람 번호 — 선생님은 `t_member.m_user_no`, 신청자는 레슨 `t_bbs_type_formail.bd_idx` |
+| `recipient_name` | text | **발송 당시 받는 사람 이름 스냅샷**(실명, 관리자 화면 표시용). 비어 있으면 조회 시 기존처럼 테이블 조인 |
+| `meta` | jsonb | 부가 문맥 — `parent_assigned`: `{"teacher_no":배정 선생님 번호,"candidate_id":후보 id}` / `match`: `{"candidate_id":후보 id}` / 그 외 NULL |
+
+- 모두 기본값 NULL·`kind='alimtalk'` 행에만 채운다(자동 메일 로그 `kind=lesson/teacher/...`에는 붙이지 않음). 기존 2,192행(alimtalk)·298행(메일)은 새 컬럼 모두 NULL.
+- **`recipient_name` 스냅샷 채택 근거**: 76)절 3번(삭제된 선생님 과거 발송 34건 이름 없음)·2번(`match` 이름 추정) 문제를 없앤다. 개인정보와의 관계 — 개인정보 영구 삭제 요청 때는 `ln_notify_log`의 해당 행 자체를 삭제하는 기존 절차(이윤미 #100770·배미정 #100743 각 1행)를 그대로 따르므로 행이 지워지면 이름 스냅샷도 함께 사라진다(별도 보존 없음). 연락처(`recipients`)는 지금처럼 발송 함수가 마스킹한 값만 저장하며 원문 번호는 저장하지 않는다.
+- 컬럼 5개에 `comment on column` 으로 뜻·개인정보 처리 규칙을 남겼다.
+
+### 2. `ln_admin_list_alimtalk_logs` RPC — 메타 우선, 과거 행 하위 호환
+
+- 시그니처·권한·응답 키 변화 없음(`SECURITY DEFINER`, `ln_assert_admin()`, `REVOKE … public, anon` → `GRANT EXECUTE authenticated, service_role`).
+- **메타데이터가 있는 행**(`template_key`·`recipient_type`·`recipient_no`·`recipient_name` 중 하나라도 있음)은:
+  - 종류 = `template_key`(모르는 키는 `other`), 받는 사람 구분 = `recipient_type` 우선(없으면 템플릿 키로 판정).
+  - 선생님 번호 = `recipient_type='teacher'`면 `recipient_no`, 신청자여도 `meta.teacher_no` 가 있으면 그 값(`parent_assigned` 행에 배정 선생님 링크가 생김). **연락처 매칭 추정 없음 → `name_guess=false`(추정 배지 없음).**
+  - 레슨 번호 = 신청자면 `recipient_no`(레슨 번호), `match` 면 `ref_id`(레슨번호). 이름 = `recipient_name` 스냅샷 우선, 없으면 조인 값.
+- **메타데이터가 없는 과거 행**은 76)절과 완전히 같은 로직(접두사 판별·`match` 연락처 일치 추정·조인 이름)으로 동작. `overall` 집계도 `template_key` 우선으로만 바뀌고 과거 행 값은 동일.
+- 검색(`p_q`)·필터(`p_kind`·`p_status`)·정렬·페이징 규칙 변화 없음 — 스냅샷 이름으로도 이름 검색이 된다(삭제된 선생님 이름 검색 가능).
+
+### 3. Edge Function 변경 내용 (코드 준비 완료 · 배포 대기)
+
+- `supabase/functions/send-alimtalk/index.ts`: `alimtalkMeta()` 헬퍼 추가 후 **모든 알림톡 로그 기록 7곳**에 메타데이터를 붙임 — `match`(선생님, `meta.candidate_id`), `parent_assigned`(신청자, `meta.teacher_no`+`candidate_id`), `profile_update`(선생님 · 단건+일괄), `verify_guide`(선생님)의 sent·failed·blocked.
+- `supabase/functions/notify-new-entry/index.ts`: `parentReceipt` 로그 4곳(sent·failed·blocked·skipped)에 `template_key='parent_receipt'`·`recipient_type='applicant'`·`recipient_no=bd_idx`·`recipient_name=bd_writer`·`meta=null` 을 붙임. 자동 메일 로그(`kind=lesson` 등)에는 붙이지 않음.
+- 배포 옵션은 기존과 동일하게 `verify_jwt:false`, `entrypoint_path:index.ts`.
+- **배포 명령**(권한 있는 토큰이 들어오면): `SUPABASE_ACCESS_TOKEN=… python3 work/ln-notify-log-meta-20270102b/deploy_functions_20270102b.py` → `send-alimtalk`·`notify-new-entry` 순서로 `functions/deploy?slug=` 호출.
+
+### 4. 검증 (실발송 0건 · 커밋 전 데이터 행 변화 0건)
+
+- **롤백 트랜잭션 검증 `work/ln-notify-log-meta-20270102b/verify_rollback.py` — 15/15 통과** (`begin … rollback` 안에서만 마이그레이션·가상 행 id 900001~900007 삽입):
+  - 과거 2,192행 **전수 비교 결과 이전 RPC 출력과 완전 동일**(changed/missing 0 · extra 0).
+  - `match` 메타 행 → `레슨매칭 배정 안내`·`선생님`·`전지원`·teacher 102819·lesson 3204·`name_guess=false`(추정 없음).
+  - `profile_update` → `선생님 정보 업데이트 안내`·teacher 102819·lesson 없음.
+  - `parent_receipt` → `레슨 신청 접수 안내`·`신청자`·`이미나`·lesson 3204.
+  - `parent_assigned`(스냅샷 없음) → 조인 이름 `이미나`·`meta.teacher_no` 102820 링크·lesson 3204.
+  - 삭제된 선생님(`recipient_no 999999`, 스냅샷 `최은선`) → 이름 스냅샷 유지·`teacher_exists=false`·`name_guess=false`.
+  - `verify_guide`(차단) → 이름 조인 `민정혜`·상태 차단·사유 유지.
+  - 메타 없는 신규 행 → 과거 행(2504: 정지원·추정)과 완전 동일한 기존 추정 로직.
+  - 검색 `최은선`(스냅샷) 1건 · `전지원` 3건 · 종류 `match` 24건(과거 21+메타 2+메타 없는 신규 1) · 번호 `3204` 에 메타 행 포함 · `overall` 2,199건 집계 일치.
+  - `anon` → `42501 permission denied` · 비관리자 `authenticated` → `42501 관리자 권한이 없습니다.`
+- **운영 DB 적용 직후 읽기 전용 재확인**: 총 2,490행 · alimtalk 2,192행 · 메타 채워진 행 0 · max id 2504 그대로. RPC 출력 2,192행 `before.json` 대비 **0건 변경**. 함수 ACL `{postgres, authenticated, service_role}` 유지.
+- **Edge Function 로컬 모의 검증 `_test/mock-functions-20270102b.ts` — 29/29 통과** (Deno 2.9.10, `globalThis.fetch` 전부 가로채 솔라피·Supabase·메일 웹훅 모의 응답, 가로채지 못한 외부 호출 0건 → **실제 솔라피 발송 0건**):
+  - `send-alimtalk` 16항목: match · profile_update · verify_guide · parent_assigned · 일괄 `profile_batch_send` 각 sent 로그의 메타 값, dryRun 미리보기(로그 0·발송 0), 템플릿 INSPECTING 차단(409·blocked 메타), 잔액 부족 실패(match·profile_update·parent_assigned·일괄 즉시 중지 모두 failed 메타).
+  - `notify-new-entry` 13항목: 접수 알림톡 sent 메타(`r:3204`·applicant·이미나), 메일 로그(kind=lesson)에는 메타 없음, 테스트성 입력 skipped 메타(3205·테스트학생), 신청자명 없음 skipped(`recipient_name null`·3206), 템플릿 INSPECTING blocked 메타, 웹훅 secret 불일치 401·기록 0.
+  - `deno check` 두 파일 모두 오류 0.
+- **프론트 검증**: `assets/js/admin.js`는 응답의 `recipient_type`(문자열)·`recipient_name`·`name_guess` 불리언만 그대로 그리므로 코드 변경 불필요. `?v=20270102a` 유지(`index.html` 수정 없음).
+
+### 5. 백업·파일
+
+- 백업(저장소 밖): `work/ln-notify-log-meta-20270102b/out/before.json`(적용 전 RPC 응답 2,192행)·`out/before_func.json`(적용 전 함수 정의)·`out/after_apply.json`·`out/rollback.json`.
+- 저장소 마이그레이션: `db/migrations/ln_notify_log_meta_20270102b.sql`.
+- 검증 스크립트(로컬, gitignore): `work/ln-notify-log-meta-20270102b/verify_rollback.py`·`baseline.py`·`apply_migration.py`·`deploy_functions_20270102b.py`, `_test/mock-functions-20270102b.ts`.
