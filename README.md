@@ -3170,8 +3170,8 @@ lessonnara-renewal/
 
 ### 3. Edge Function 변경 내용 (코드 준비 완료 · 배포 대기)
 
-- `supabase/functions/send-alimtalk/index.ts`: `alimtalkMeta()` 헬퍼 추가 후 **모든 알림톡 로그 기록 7곳**에 메타데이터를 붙임 — `match`(선생님, `meta.candidate_id`), `parent_assigned`(신청자, `meta.teacher_no`+`candidate_id`), `profile_update`(선생님 · 단건+일괄), `verify_guide`(선생님)의 sent·failed·blocked.
-- `supabase/functions/notify-new-entry/index.ts`: `parentReceipt` 로그 4곳(sent·failed·blocked·skipped)에 `template_key='parent_receipt'`·`recipient_type='applicant'`·`recipient_no=bd_idx`·`recipient_name=bd_writer`·`meta=null` 을 붙임. 자동 메일 로그(`kind=lesson` 등)에는 붙이지 않음.
+- `supabase/functions/send-alimtalk/index.ts`: `alimtalkMeta()` 헬퍼 추가 후 **모든 알림톡 로그 기록 5곳**(일괄 `sendOneProfile` 2 + 단건 blocked·failed·sent 3)에 메타데이터를 붙임 — `match`(선생님, `meta.candidate_id`), `parent_assigned`(신청자, `meta.teacher_no`+`candidate_id`), `profile_update`(선생님 · 단건+일괄), `verify_guide`(선생님)의 sent·failed·blocked.
+- `supabase/functions/notify-new-entry/index.ts`: `parentReceipt` 알림톡 로그 5곳(sent·failed 2·blocked·skipped)에 `template_key='parent_receipt'`·`recipient_type='applicant'`·`recipient_no=bd_idx`·`recipient_name=bd_writer`·`meta=null` 을 붙임. 자동 메일 로그(`kind=lesson` 등)에는 붙이지 않음.
 - 배포 옵션은 기존과 동일하게 `verify_jwt:false`, `entrypoint_path:index.ts`.
 - **배포 명령**(권한 있는 토큰이 들어오면): `SUPABASE_ACCESS_TOKEN=… python3 work/ln-notify-log-meta-20270102b/deploy_functions_20270102b.py` → `send-alimtalk`·`notify-new-entry` 순서로 `functions/deploy?slug=` 호출.
 
