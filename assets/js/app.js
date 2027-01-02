@@ -2648,7 +2648,7 @@
       '</div>' +
       '<div class="grid-2">' +
         '<div class="field"><label for="tr-phone">휴대폰 번호' + req() + '</label><input class="input" id="tr-phone" name="phone" data-label="휴대폰 번호" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" /><span class="err">휴대폰 번호를 확인해주세요. (예: 010-0000-0000)</span><p class="field-help">레슨 연결 안내에만 사용하고, 사이트에는 공개되지 않아요.</p></div>' +
-        '<div class="field"><label for="tr-kakao">카카오톡 아이디' + req() + '</label><input class="input" id="tr-kakao" name="kakaoId" data-label="카카오톡 아이디" required placeholder="예: jenna_piano" /><span class="err">카카오톡 아이디를 입력해주세요.</span><p class="field-help"><strong>레슨안내 및 소통 시 필요</strong> · 사이트에는 공개되지 않아요.</p></div>' +
+        '<div class="field"><label for="tr-kakao">카카오톡 아이디' + req() + '</label><input class="input" id="tr-kakao" name="kakaoId" data-label="카카오톡 아이디" required placeholder="예: jenna_piano" /><span class="err">카카오톡 아이디를 입력해주세요.</span><p class="field-help"><strong>레슨 연결 시 카톡으로 상담을 진행하니 정확하게 입력해 주세요.</strong> · 사이트에는 공개되지 않아요.</p></div>' +
       '</div>' +
       /* 추천인 입력 — 12월 개편 이벤트(친구 추천 50% → 40%) 기간에만 노출. 2027-01-01 이후 자동 비노출 */
       (isDecEventActive()
@@ -3008,6 +3008,95 @@
     '</div>';
   }
 
+  /* ---------- 신청 완료 화면 — 추가 상담 정보 카드 (2027-01-02, v=20270102a) ----------
+     제이(@jei338) 님 요청: 접수 직후 완료 화면(successView) 아래에 1탭 선택 질문 5개 + 선택 메모.
+     · 이미 접수는 끝난 상태 — 답하지 않고 나가도 신청은 그대로다(안내 문구 포함).
+     · 저장은 접수 응답(ln_submit_lesson_request)이 준 토큰으로만 가능
+       (ln_save_lesson_extra_info 가 토큰을 검증 — 다른 사람의 접수 건은 못 건드린다). */
+  const RQ_EXTRA_Q = [
+    ['experience', '악기 경험', ['처음이에요', '1년 미만(초급)', '1~2년 이상(중급)', '3년 이상', '어릴 때 배움']],
+    ['timing', '희망 시작 시기', ['최대한 빨리', '다음 달부터', '상담 후 결정']],
+    ['owned', '악기 보유 여부', ['가지고 있어요', '구매 예정', '상담 후 결정']],
+    ['gender', '선생님 성별 선호', ['상관없어요', '여성 선호', '남성 선호']],
+    ['place', '방문 여부', ['선생님 방문(우리 집)', '선생님 작업실·학원', '상담 후 결정']],
+  ];
+  function requestExtraCardHtml(lessonNo, token) {
+    if (!lessonNo || !token) return '';
+    const qs = RQ_EXTRA_Q.map((q) => {
+      const k = q[0], title = q[1], opts = q[2];
+      return '<div class="rq-ex-q" data-rq-ex-group="' + k + '">' +
+        '<div class="rq-ex-label">' + esc(title) + '</div>' +
+        '<div class="rq-ex-opts" role="group" aria-label="' + esc(title) + '">' +
+          opts.map((o) => '<button type="button" class="rq-ex-opt" data-action="rq-extra-pick" data-key="' + k + '" data-val="' + esc(o) + '" aria-pressed="false">' + esc(o) + '</button>').join('') +
+        '</div></div>';
+    }).join('');
+    return '<div class="rq-extra" id="rq-extra-card" data-lesson="' + esc(lessonNo) + '" data-token="' + esc(token) + '">' +
+      '<div class="rq-ex-head">' +
+        '<span class="rq-ex-kicker">추가 상담 정보 <em>선택</em></span>' +
+        '<h3>몇 가지만 더 알려주시면 선생님 매칭이 더 정확해져요</h3>' +
+        '<p>모두 선택 사항이에요. 답하지 않고 나가셔도 <b>레슨 신청은 그대로 접수</b>되어 있습니다.</p>' +
+      '</div>' +
+      qs +
+      '<div class="rq-ex-q" data-rq-ex-group="memo">' +
+        '<label class="rq-ex-label" for="rq-extra-memo">레슨 목적·메모 <span>선택</span></label>' +
+        '<textarea class="input rq-ex-memo" id="rq-extra-memo" rows="2" maxlength="300" placeholder="예: 취미·완전 입문, 스즈키 3권까지 배움, 방학 중엔 오전도 가능"></textarea>' +
+      '</div>' +
+      '<div class="rq-ex-foot">' +
+        '<button type="button" class="btn btn-primary rq-ex-save" id="rq-extra-save" data-action="rq-extra-save">추가 정보 저장하기</button>' +
+        '<span class="rq-ex-msg" id="rq-extra-msg" role="status" aria-live="polite"></span>' +
+      '</div>' +
+    '</div>';
+  }
+  function requestExtraPick(btn) {
+    const card = btn.closest('#rq-extra-card');
+    if (!card) return;
+    const key = btn.dataset.key;
+    const was = btn.getAttribute('aria-pressed') === 'true';
+    card.querySelectorAll('.rq-ex-opt[data-key="' + key + '"]').forEach((b) => {
+      b.classList.remove('is-on'); b.setAttribute('aria-pressed', 'false');
+    });
+    if (!was) { btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true'); }
+    const msg = document.getElementById('rq-extra-msg');
+    if (msg && msg.classList.contains('is-err')) { msg.textContent = ''; msg.className = 'rq-ex-msg'; }
+  }
+  function requestExtraPayload(card) {
+    const payload = {};
+    RQ_EXTRA_Q.forEach((q) => {
+      const on = card.querySelector('.rq-ex-opt[data-key="' + q[0] + '"].is-on');
+      payload[q[0]] = on ? on.dataset.val : '';
+    });
+    const memo = card.querySelector('#rq-extra-memo');
+    payload.memo = memo ? String(memo.value || '').trim() : '';
+    return payload;
+  }
+  async function saveRequestExtra(btn) {
+    const card = btn.closest('#rq-extra-card') || document.getElementById('rq-extra-card');
+    if (!card) return;
+    const msg = document.getElementById('rq-extra-msg');
+    const payload = requestExtraPayload(card);
+    const any = Object.keys(payload).some((k) => String(payload[k] || '').trim() !== '');
+    if (!any) {
+      if (msg) { msg.textContent = '항목을 하나 이상 선택하거나 메모를 적어 주세요.'; msg.className = 'rq-ex-msg is-err'; }
+      return;
+    }
+    const old = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '저장 중…';
+    try {
+      await API.rpc('ln_save_lesson_extra_info', {
+        p_lesson_no: Number(card.dataset.lesson),
+        p_token: card.dataset.token || '',
+        p_payload: payload,
+      });
+      if (msg) { msg.textContent = '추가 정보가 저장되었습니다. 감사합니다!'; msg.className = 'rq-ex-msg is-ok'; }
+      toast('추가 상담 정보를 저장했습니다.');
+      btn.innerHTML = '저장 완료 ✓';
+      setTimeout(() => { btn.disabled = false; btn.innerHTML = '추가 정보 수정 저장'; }, 1400);
+    } catch (err) {
+      if (msg) { msg.textContent = (err && err.message) || '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'; msg.className = 'rq-ex-msg is-err'; }
+      btn.disabled = false; btn.innerHTML = old;
+    }
+  }
+
   async function handleSubmit(form) {
     const kind = form.dataset.form;
     const bad = validateForm(form);
@@ -3302,8 +3391,17 @@
       const oldBtn = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.innerHTML = '접수 중…'; }
       let lessonNo = null;
+      let extraToken = '';
       try {
-        lessonNo = await submitLessonRequest(buildRequestPayload(data, c1, c2));
+        const res = await submitLessonRequest(buildRequestPayload(data, c1, c2));
+        /* 2027-01-02(v=20270102a) — ln_submit_lesson_request가 { ok, lesson_no, extra_token } 을 돌려준다.
+           (구버전 함수·모의 응답처럼 숫자만 오는 경우도 그대로 받는다) */
+        if (res && typeof res === 'object') {
+          lessonNo = Number(res.lesson_no != null ? res.lesson_no : res.lessonNo);
+          extraToken = String(res.extra_token || res.extraToken || '');
+        } else {
+          lessonNo = Number(res);
+        }
       } catch (err) {
         if (btn) { btn.disabled = false; btn.innerHTML = oldBtn; }
         toast((err && err.message) || '접수에 실패했습니다. 잠시 후 다시 시도해주세요.');
@@ -3332,7 +3430,7 @@
           actions: inline
             ? '<a class="btn btn-primary btn-lg" href="#/lessons">새로 들어온 레슨 보기</a><button class="btn btn-ghost btn-lg" type="button" data-action="rq-restart">다시 쓰기</button>'
             : '<a class="btn btn-primary" href="#/lessons">새로 들어온 레슨 보기</a><a class="btn btn-ghost" href="#/home">홈으로</a>',
-        });
+        }) + requestExtraCardHtml(lessonNo, extraToken);
         if (inline) {
           /* 배너 안에서 완료 화면만 보이게 — 페이지 맨 위로 튀지 않는다 */
           wrap.classList.add('is-done');
@@ -3832,6 +3930,8 @@
       case 'postcode-open':
         openPostcode();
         break;
+      case 'rq-extra-pick': requestExtraPick(el); break;
+      case 'rq-extra-save': saveRequestExtra(el); break;
       case 'rq-next':
         rqGoNext(el.closest('form[data-form="request"]'));
         break;

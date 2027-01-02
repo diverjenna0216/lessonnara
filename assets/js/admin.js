@@ -156,6 +156,7 @@ window.LNAdmin = (function () {
     teacher: blankTeacher(),
     member: { q: '', page: 1, rows: [], total: 0, open: null, loading: false },
     sales: null,
+    atlog: null,   /* 2027-01-02 알림톡 발송 내역 탭 */
     cal: null,
     pwd: false,
     error: '',
@@ -490,7 +491,9 @@ window.LNAdmin = (function () {
      컬럼이 아직 없는 DB에서도 목록이 깨지지 않게: 컬럼 포함 조회가 실패하면(400) 컴럼 없이 다시 받는다.
      이 값은 #/admin 안에서만 쓰고 공개 화면(#/lessons·상세·#/respond 등)에는 절대 내보내지 않는다. */
   const LESSON_LIST_SELECT_BASE = 'bd_idx,bd_writer,bd_cell,bd_cell_digits,bd_kakao_id,bd_email,bd_addr_1,bd_addr_2,bd_post_1,bd_subject_1,bd_subject_kind_1,bd_subject_2,bd_subject_kind_2,bd_etc,bd_etc_data,bd_reg_date,bd_hope_day,bd_lesson_cnt,bd_lesson_min,bd_scholarship,bd_hope_place,bd_lesson_form,bd_sex,bd_hidden,bd_stage,bd_inst_owned,bd_start_when,bd_selected_teacher,bd_companion_yn,bd_companion_note,bd_admin_memo';
-  const LESSON_LIST_SELECT = LESSON_LIST_SELECT_BASE + ',bd_referral_source';
+  /* 2027-01-02 — 신청 완료 화면 ‘추가 상담 정보’(bd_extra_info)는 목록·상세에서만 읽는다.
+     컬럼이 아직 없는 DB에서도 목록이 깨지지 않게: 컬럼 포함 조회가 실패하면(400) 컴럼 없이 다시 받는다. */
+  const LESSON_LIST_SELECT = LESSON_LIST_SELECT_BASE + ',bd_referral_source,bd_extra_info';
   let lessonReferralCol = null;   /* null=아직 모름 · true=있음 · false=없음(마이그레이션 전) */
   const REFERRAL_CHANNELS = ['네이버 검색', '네이버 블로그', '인스타그램', '당근마켓', '지인 추천', '구글 검색', '카페·커뮤니티', '기타'];
   function referralChannelOf(v) {
@@ -502,6 +505,33 @@ window.LNAdmin = (function () {
   function referralLabelOf(v) {
     const s = String(v == null ? '' : v).trim();
     return s || '';
+  }
+
+  /* ---------- 신청 완료 화면 추가 상담 정보 (2027-01-02) ----------
+     t_bbs_type_formail.bd_extra_info(jsonb) — 완료 화면 1탭 질문 5개 + 선택 메모.
+     저장된 항목만 보여 주고, 하나도 없으면 ‘미입력’으로 표시한다. */
+  const EXTRA_KEYS = [
+    ['experience', '악기 경험'], ['timing', '희망 시작 시기'], ['owned', '악기 보유'],
+    ['gender', '선생님 성별 선호'], ['place', '방문 여부'], ['memo', '레슨 목적·메모'],
+  ];
+  function extraInfoOf(v) {
+    let o = v;
+    if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { return {}; } }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+    const out = {};
+    EXTRA_KEYS.forEach((k) => {
+      const t = String(o[k[0]] == null ? '' : o[k[0]]).trim();
+      if (t) out[k[0]] = t;
+    });
+    return out;
+  }
+  function extraSummaryText(x) {
+    return EXTRA_KEYS.filter((k) => x && x[k[0]]).map((k) => k[1] + ': ' + x[k[0]]).join(' · ');
+  }
+  function extraInfoFieldsHtml(r) {
+    const x = extraInfoOf(r && r.bd_extra_info);
+    if (!Object.keys(x).length) return field('추가 상담 정보', '<span class="adm-dim">미입력</span>');
+    return EXTRA_KEYS.filter((k) => x[k[0]]).map((k) => field(k[1], esc(x[k[0]]))).join('');
   }
 
   /* ---------- 레슨별 선생님 지원(댓글·홈페이지 직접 지원) 집계 ----------
@@ -1203,6 +1233,8 @@ window.LNAdmin = (function () {
         tabBtn('members', '전체 회원') +
         tabBtn('sales', '💰 월 매출') +
         tabBtn('notices', '📌 공지사항') +
+        /* 2027-01-02(v=20270102a) 제이(@jei338) 님 요청 — 알림톡 발송 내역 */
+        tabBtn('atlog', '알림톡 발송 내역') +
       '</div>' +
       '<div id="adm-panel"></div>' +
       '<div id="adm-pwd"></div>';
@@ -1317,6 +1349,7 @@ window.LNAdmin = (function () {
       : tab === 'calendar' ? calendarPanel()
       : tab === 'sales' ? salesPanel()
       : tab === 'notices' ? noticesPanel()
+      : tab === 'atlog' ? atlogPanel()
       : membersPanel();
     if (tab === 'lessons') { loadLessons(force); }
     else if (tab === 'teachers') { loadTeachers(force); }
@@ -1324,6 +1357,7 @@ window.LNAdmin = (function () {
     else if (tab === 'calendar') { loadCalendar(force); }
     else if (tab === 'sales') { loadSales(force); }
     else if (tab === 'notices') { loadAdminNotices(); }
+    else if (tab === 'atlog') { loadAtlog(force); }
     else { loadMembers(force); }
     paintInactiveHints();
   }
@@ -1592,7 +1626,8 @@ window.LNAdmin = (function () {
         return '<div class="adm-lesson-item">' +
           '<div class="adm-row adm-row-lesson" data-admin-action="lesson-open" data-id="' + r.bd_idx + '">' +
           '<span class="adm-name"><button class="adm-name-btn" type="button" data-admin-action="lesson-open" data-id="' + r.bd_idx + '" aria-label="' + esc(dash(r.bd_writer)) + ' 님 신청 상세 열기">' + esc(dash(r.bd_writer)) + '</button>' +
-            (r.bd_referral_source ? '<span class="adm-refsrc" title="레슨나라를 어디서 알게 되셨는지 (관리자 전용)">' + esc(referralLabelOf(r.bd_referral_source)) + '</span>' : '') + '</span>' +
+            (r.bd_referral_source ? '<span class="adm-refsrc" title="레슨나라를 어디서 알게 되셨는지 (관리자 전용)">' + esc(referralLabelOf(r.bd_referral_source)) + '</span>' : '') +
+            (Object.keys(extraInfoOf(r.bd_extra_info)).length ? '<span class="adm-refsrc adm-extrasrc" title="신청 완료 화면 추가 상담 정보 — ' + esc(extraSummaryText(extraInfoOf(r.bd_extra_info))) + '">추가상담</span>' : '') + '</span>' +
           '<span class="adm-mono">' + esc(dash(r.bd_cell)) + '</span>' +
           '<span>' + esc(lessonSubject(r)) + '</span>' +
           '<span class="adm-addr">' + esc([r.bd_addr_1, r.bd_addr_2].filter(Boolean).join(' ').slice(0, 26) || '-') + '</span>' +
@@ -1751,6 +1786,7 @@ window.LNAdmin = (function () {
       '<dl class="adm-fields">' +
         field('신청자 실명', esc(dash(r.bd_writer))) +
         field('유입 경로', r.bd_referral_source ? esc(r.bd_referral_source) : '<span class="adm-dim">미응답</span>') +
+        extraInfoFieldsHtml(r) +
         field('휴대폰', phoneLinks(phone)) +
         field('카카오톡 ID', esc(dash(r.bd_kakao_id))) +
         field('이메일', r.bd_email ? '<a href="mailto:' + esc(r.bd_email) + '">' + esc(r.bd_email) + '</a>' : '') +
@@ -3275,6 +3311,136 @@ window.LNAdmin = (function () {
     } catch (err) {
       box.innerHTML = '<div class="adm-empty">' + esc(err.message || '회원 정보를 불러오지 못했습니다.') + '</div>';
     }
+  }
+
+  /* ================= 알림톡 발송 내역 (2027-01-02, v=20270102a) =================
+     제이(@jei338) 님 요청 — ln_notify_log(kind='alimtalk')를 최신순으로 한눈에.
+     서버 RPC(ln_admin_list_alimtalk_logs)가 ref_id 접두사로 알림톡 종류를 판별하고
+     받는 사람(선생님/신청자)·이름·마스킹 연락처·상태·실패 사유를 돌려준다(관리자 전용).
+     recipients 는 이미 마스킹(010-****-1234)된 값만 온다 — 원문 전화번호는 어디에도 저장하지 않는다. */
+  const ATLOG_PAGE = 50;
+  const ATLOG_KIND_OPTS = [
+    ['', '전체 종류'],
+    ['parent_receipt', '레슨 신청 접수 안내'],
+    ['match', '레슨매칭 배정 안내'],
+    ['parent_assigned', '선생님 배정 안내'],
+    ['profile_update', '선생님 정보 업데이트 안내'],
+    ['verify_guide', '선생님 전공 인증 안내'],
+    ['other', '알림톡(미분류)'],
+  ];
+  const ATLOG_STATUS_OPTS = [['', '전체 상태'], ['sent', '성공'], ['failed', '실패'], ['blocked', '차단'], ['skipped', '건너뜀']];
+  function atlogIfNeeded() {
+    if (!state.atlog) state.atlog = { q: '', kind: '', status: '', page: 1, pageSize: ATLOG_PAGE, data: null, loading: false, error: '' };
+    return state.atlog;
+  }
+  function atlogStamp(v) {
+    if (!v) return '-';
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return String(v).slice(0, 19).replace('T', ' ');
+    try {
+      const p = {};
+      new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+        .formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+      return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute + ':' + p.second;
+    } catch (e) { return String(v).slice(0, 19).replace('T', ' '); }
+  }
+  function atlogPanel() {
+    const s = atlogIfNeeded();
+    return '<div class="adm-filter-card">' +
+      '<div class="adm-toolbar">' +
+        '<div class="field-inline grow adm-search"><input class="input" id="adm-atlog-q" type="search" value="' + esc(s.q) + '" placeholder="이름 · 연락처 뒤 4자리 · 번호(#3204) 검색" aria-label="알림톡 발송 내역 검색" /></div>' +
+        '<select class="input adm-select" id="adm-atlog-kind" aria-label="알림톡 종류 필터">' + ATLOG_KIND_OPTS.map((o) => optionHtml(o[0], o[1], s.kind)).join('') + '</select>' +
+        '<select class="input adm-select" id="adm-atlog-status" aria-label="발송 상태 필터">' + ATLOG_STATUS_OPTS.map((o) => optionHtml(o[0], o[1], s.status)).join('') + '</select>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-admin-action="atlog-search">검색</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="atlog-reset">필터 초기화</button>' +
+        '<button class="btn btn-soft btn-sm" type="button" data-admin-action="atlog-refresh">↻ 새로고침</button>' +
+      '</div>' +
+      '<p class="adm-fhint" style="margin:8px 0 0">카카오 알림톡 발송 기록(수동 <b>알림톡 발송</b> + 자동 <b>레슨 신청 접수 안내</b>)을 최신순으로 보여 줍니다. 연락처는 가운데가 가려진 <b>마스킹 번호</b>만 보입니다.</p>' +
+    '</div>' +
+      '<p class="adm-note">알림톡 발송 내역 <b id="adm-atlog-total">–</b>건 <span class="adm-dim" id="adm-atlog-sub"></span></p>' +
+      '<div class="adm-list" id="adm-atlog-list"><div class="list-loading">불러오는 중…</div></div>' +
+      '<div class="adm-pager" id="adm-atlog-pager"></div>';
+  }
+  async function loadAtlog(force) {
+    const s = atlogIfNeeded();
+    const list = document.getElementById('adm-atlog-list');
+    if (!list) return;
+    if (s.data && !force) { paintAtlog(); return; }
+    s.loading = true;
+    s.error = '';
+    list.innerHTML = '<div class="list-loading">불러오는 중…</div>';
+    try {
+      const out = await apiRpc('ln_admin_list_alimtalk_logs', {
+        p_kind: s.kind || '', p_status: s.status || '', p_q: s.q || '', p_page: s.page, p_page_size: s.pageSize,
+      });
+      s.data = out || null;
+      s.page = Number((s.data && s.data.page) || s.page);
+      paintAtlog();
+    } catch (err) {
+      s.error = (err && err.message) || '알림톡 발송 내역을 불러오지 못했습니다.';
+      list.innerHTML = '<div class="adm-empty">' + esc(s.error) +
+        '<div style="margin-top:12px"><button class="btn btn-ghost btn-sm" type="button" data-admin-action="atlog-refresh">다시 시도</button></div></div>';
+    } finally { s.loading = false; }
+  }
+  function atlogRowHtml(r) {
+    const guess = r.name_guess ? ' <span class="adm-st adm-mute" title="발송 기록에는 선생님 이름이 없어 이 레슨 후보·연락처(마스킹)가 일치하는 분으로 추정했습니다">추정</span>' : '';
+    const name = r.recipient_name ? '<b>' + esc(r.recipient_name) + '</b>' : '<span class="adm-dim">이름 없음</span>';
+    const type = r.recipient_type ? '<span class="adm-st adm-web">' + esc(r.recipient_type) + '</span> ' : '';
+    const stCls = r.status === 'sent' ? 'adm-done' : (r.status === 'skipped' ? 'adm-mute' : 'adm-hold');
+    const err = r.error ? '<span class="adm-atlog-err" title="' + esc(r.error) + '">' + esc(r.error) + '</span>' : '';
+    const links = [];
+    if (r.lesson_no && r.lesson_exists) links.push('<button class="adm-actbtn" type="button" data-admin-action="atlog-open-lesson" data-id="' + esc(r.lesson_no) + '" title="레슨 신청 #' + esc(r.lesson_no) + ' 상세 열기">레슨 #' + esc(r.lesson_no) + '</button>');
+    if (r.teacher_no && r.teacher_exists) links.push('<button class="adm-actbtn" type="button" data-admin-action="atlog-open-teacher" data-id="' + esc(r.teacher_no) + '" title="선생님 #' + esc(r.teacher_no) + ' 상세 열기">선생님 #' + esc(r.teacher_no) + '</button>');
+    return '<div class="adm-row adm-row-atlog">' +
+      '<span class="adm-mono adm-atlog-when">' + esc(atlogStamp(r.created_at)) + '</span>' +
+      '<span class="adm-atlog-who">' + type + name + guess + ' <span class="adm-mono adm-dim">' + esc(r.phone || '-') + '</span></span>' +
+      '<span class="adm-atlog-tpl">' + esc(r.template_label || '-') + (r.template === 'other' ? ' <span class="adm-dim">(' + esc(r.ref_id || '') + ')</span>' : '') + '</span>' +
+      '<span class="adm-atlog-state"><span class="adm-st ' + stCls + '">' + esc(r.status_label || r.status || '-') + '</span>' + err + '</span>' +
+      '<span class="adm-actcell adm-atlog-links">' + (links.length ? links.join('') : '<span class="adm-dim">–</span>') + '</span>' +
+    '</div>';
+  }
+  function paintAtlog() {
+    const s = atlogIfNeeded();
+    const list = document.getElementById('adm-atlog-list');
+    if (!list) return;
+    const d = s.data || {};
+    const rows = d.rows || [];
+    const total = Number(d.total || 0);
+    const totalEl = document.getElementById('adm-atlog-total');
+    if (totalEl) totalEl.textContent = num(total);
+    const sub = document.getElementById('adm-atlog-sub');
+    if (sub) {
+      const bits = [];
+      if (s.kind || s.status || s.q) bits.push('조건 적용' + (s.q ? ' · 검색어 "' + s.q + '"' : ''));
+      const ov = d.overall || null;
+      if (ov && ov.total != null) bits.push('전체 알림톡 ' + num(ov.total) + '건(성공 ' + num((ov.by_status || {}).sent || 0) + ' · 실패 ' + num((ov.by_status || {}).failed || 0) + ')');
+      sub.textContent = bits.length ? '· ' + bits.join(' · ') : '';
+    }
+    const pager = document.getElementById('adm-atlog-pager');
+    if (pager) {
+      const pages = Math.max(1, Number(d.total_pages || 1));
+      if (pages <= 1) { pager.innerHTML = ''; }
+      else {
+        const cur = Number(d.page || 1);
+        let start = Math.max(1, cur - 2);
+        let end = Math.min(pages, start + 4);
+        start = Math.max(1, end - 4);
+        let html = '<button class="adm-page" type="button" data-admin-action="atlog-page" data-page="' + (cur - 1) + '"' + (cur <= 1 ? ' disabled' : '') + '>이전</button>';
+        for (let i = start; i <= end; i++) {
+          html += '<button class="adm-page' + (i === cur ? ' on' : '') + '" type="button" data-admin-action="atlog-page" data-page="' + i + '"' + (i === cur ? ' aria-current="page"' : '') + '>' + i + '</button>';
+        }
+        html += '<button class="adm-page" type="button" data-admin-action="atlog-page" data-page="' + (cur + 1) + '"' + (cur >= pages ? ' disabled' : '') + '>다음</button>';
+        html += '<span class="adm-page-info">' + cur + ' / ' + pages + ' · ' + num(s.pageSize) + '건씩</span>';
+        pager.innerHTML = html;
+      }
+    }
+    if (!rows.length) {
+      list.innerHTML = '<div class="adm-empty">' + ((s.kind || s.status || s.q) ? '조건에 맞는 알림톡 발송 내역이 없습니다.' : '아직 발송된 알림톡이 없습니다.') + '</div>';
+      return;
+    }
+    list.innerHTML = '<div class="adm-row adm-row-head adm-row-atlog">' +
+        '<span>발송 일시 (KST)</span><span>받는 사람</span><span>알림톡 종류</span><span>상태 · 사유</span><span>관련</span>' +
+      '</div>' + rows.map(atlogRowHtml).join('');
   }
 
   /* ---------- pager ---------- */
@@ -5356,6 +5522,9 @@ window.LNAdmin = (function () {
         '<button class="btn btn-primary btn-sm" type="button" data-admin-action="match-recommend">조건 맞는 선생님 추천</button>' +
         '<button class="btn btn-soft btn-sm" type="button" data-admin-action="match-search-toggle">선생님 직접 검색 추가</button>' +
         '<label class="adm-rec-toggle" title="공개 목록에 없는 예전 선생님 계정도 추천에 함께 넣습니다"><input type="checkbox" id="adm-rec-inactive" data-rec-inactive /> 비활성 포함 추천</label>' +
+        '<label class="adm-rec-toggle" title="켜면 신청한 악기가 정확히 같은 선생님 외에 같은 대분류의 다른 악기·이름이 겹치는 인접 악기 선생님까지 함께 보여 줍니다(구간을 나눠 표시)"><input type="checkbox" id="adm-rec-near" data-rec-near /> 인접 과목 포함</label>' +
+        '<label class="adm-rec-toggle adm-rec-region" title="기본은 신청 주소의 구·군과 같은 선생님만, 바꾸면 같은 시·도 전체로 넓힙니다">지역 <select class="input adm-select adm-rec-regionsel" id="adm-rec-region" data-rec-region aria-label="추천 지역 범위">' +
+          '<option value="sigungu" selected>같은 구·군 일치</option><option value="sido">같은 시·도 전체</option></select></label>' +
       '</div>' + teacherSearchBoxHtml() + recBox +
       '<div class="adm-cands">' + rows + '</div>');
   }
@@ -5560,44 +5729,112 @@ window.LNAdmin = (function () {
     const el = document.getElementById('adm-rec-inactive');
     return !!(el && el.checked);
   }
-
+  /* 2027-01-02(v=20270102a) 제이(@jei338) 님 요청 — 추천 필터 정밀화
+     · 악기: 기본 ‘정확 일치’(주전공·부전공·추가 가능 악기 코드 일치)만, [인접 과목 포함] 켜면 같은 대분류·이름이 겹치는 악기까지
+     · 지역: 기본 ‘같은 구·군 일치’, 바꾸면 ‘같은 시·도 전체’ */
+  function includeNear() {
+    const el = document.getElementById('adm-rec-near');
+    return !!(el && el.checked);
+  }
+  function recRegionMode() {
+    const el = document.getElementById('adm-rec-region');
+    return el && el.value === 'sido' ? 'sido' : 'sigungu';
+  }
+  function recMatchBadge(c) {
+    const b = c.match_basis || 'major';
+    const cls = c.match === 'near' ? 'adm-mute' : (b === 'major' ? 'adm-done' : ((b === 'secondary' || b === 'extra') ? 'adm-ref' : 'adm-ing'));
+    const label = c.match_badge || (c.match === 'near' ? '인접 과목' : '일치');
+    const title = (c.match_label || '') + (c.match_instrument ? ' — ' + c.match_instrument : '');
+    return '<span class="adm-st ' + cls + ' adm-rec-mb" title="' + esc(title) + '">' + esc(label) + '</span>';
+  }
+  function recRowHtml(c) {
+    const has = !!c.candidate_id;
+    const tid = 'adm-rec-' + esc(c.teacher_no);
+    const guList = Array.isArray(c.gu_list) ? c.gu_list.filter(Boolean) : [];
+    return '<div class="adm-rec-row' + (has ? ' has' : '') + (c.inactive ? ' inactive' : '') + (c.match === 'near' ? ' is-near' : '') + (c.region_basis === 'sido' ? ' is-wideregion' : '') + '">' +
+      '<input type="checkbox" name="adm-rec" id="' + tid + '" value="' + esc(c.teacher_no) + '"' + (has ? ' disabled' : '') + ' />' +
+      '<span class="adm-rec-score">' + esc(c.score) + '</span>' +
+      '<span class="adm-rec-main">' +
+        '<span class="adm-rec-info">' +
+        '<span class="adm-rec-name">' + nameDetailBtnHtml(c.name, 'rec', c.teacher_no) + ' <span class="adm-dim">' + esc(c.masked) + '</span> ' +
+          recMatchBadge(c) + ' ' +
+          (c.match === 'near' && c.match_instrument ? '<span class="adm-st adm-mute" title="인접 과목으로 분류된 악기">' + esc(c.match_instrument) + '</span> ' : '') +
+          (c.match === 'exact' && (c.match_basis === 'secondary' || c.match_basis === 'extra') && c.match_instrument ? '<span class="adm-st adm-mute" title="부전공 또는 추가 가능 악기">' + esc(c.match_instrument) + '</span> ' : '') +
+          (c.region_basis === 'sido' ? '<span class="adm-st adm-mute" title="신청지와 같은 시·도이지만 다른 구·군이거나 시·도 전체로 등록한 선생님입니다">같은 시·도</span> ' : '') +
+          (c.verified ? '<span class="adm-st adm-done">✓ 인증</span> ' : '') +
+          (c.inactive ? '<span class="adm-st adm-hold">비활성</span> ' : (c.status !== '활성' ? '<span class="adm-st adm-wait">' + esc(c.status) + '</span> ' : '')) +
+          (c.response ? responseChip(c.response) + ' ' : '') +
+          (birthLine(birthOfCand(c)) ? '<span class="adm-st adm-mute" title="생년월일 ' + esc(birthLine(birthOfCand(c))) + ' · 관리자 전용">' + esc(birthOfCand(c).text) + '</span>' : '') +
+          '<span class="adm-rec-sub">' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.major, c.grad_school, c.grad_major, c.area, c.days].filter(Boolean).join(' · ')) + '</span>' +
+          (guList.length ? '<span class="adm-rec-gu">등록 구·군: ' + esc(guList.join(', ')) + '</span>' : '') +
+        '</span>' +
+        '</span>' +
+        '<span class="adm-rec-acts">' +
+          '<button class="btn btn-soft btn-sm adm-alimtalk" type="button" data-admin-action="match-rec-alimtalk" data-tno="' + esc(c.teacher_no) + '"' +
+            ' title="필요하면 후보로 등록하고 응답 링크를 만든 뒤 ‘레슨매칭 배정 안내’ 알림톡을 엽니다(보내기 전 내용을 먼저 보여 줍니다)">알림톡 발송</button>' +
+          '<button class="adm-rec-more adm-detail-toggle" type="button" data-admin-action="match-rec-detail" data-tno="' + esc(c.teacher_no) + '"' +
+            ' data-detail-kind="rec" data-detail-key="' + esc(c.teacher_no) + '" aria-expanded="false" aria-controls="adm-rec-detail-' + esc(c.teacher_no) + '">상세 보기</button>' +
+        '</span>' +
+        '<div class="adm-cand-detail" id="adm-rec-detail-' + esc(c.teacher_no) + '" hidden></div>' +
+      '</span>' +
+    '</div>';
+  }
   function recommendHtml(rec) {
     const cands = (rec && rec.candidates) || [];
     const inc = !!(rec && rec.include_inactive);
-    if (!cands.length) return '<div class="adm-empty">추천할 선생님이 없습니다. ' + (inc ? '' : '비활성 선생님까지 보려면 [비활성 선생님 포함]을 켜고 다시 추천해 주세요.') + '</div>';
-    const rows = cands.map((c) => {
-      const has = !!c.candidate_id;
-      const tid = 'adm-rec-' + esc(c.teacher_no);
-      return '<div class="adm-rec-row' + (has ? ' has' : '') + (c.inactive ? ' inactive' : '') + '">' +
-        '<input type="checkbox" name="adm-rec" id="' + tid + '" value="' + esc(c.teacher_no) + '"' + (has ? ' disabled' : '') + ' />' +
-        '<span class="adm-rec-score">' + esc(c.score) + '</span>' +
-        '<span class="adm-rec-main">' +
-          '<span class="adm-rec-info">' +
-          '<span class="adm-rec-name">' + nameDetailBtnHtml(c.name, 'rec', c.teacher_no) + ' <span class="adm-dim">' + esc(c.masked) + '</span> ' +
-            (c.verified ? '<span class="adm-st adm-done">✓ 인증</span>' : '') +
-            (c.inactive ? ' <span class="adm-st adm-hold">비활성</span>' : (c.status !== '활성' ? ' <span class="adm-st adm-wait">' + esc(c.status) + '</span>' : '')) +
-            (c.response ? ' ' + responseChip(c.response) : '') +
-            (birthLine(birthOfCand(c)) ? ' <span class="adm-st adm-mute" title="생년월일 ' + esc(birthLine(birthOfCand(c))) + ' · 관리자 전용">' + esc(birthOfCand(c).text) + '</span>' : '') +
-            '<span class="adm-rec-sub">' + esc([subjText(c.subject_1, c.kind_1), c.career ? (API.label(API.CAREER, c.career) || '') : '', c.school, c.major, c.grad_school, c.grad_major, c.area, c.days].filter(Boolean).join(' · ')) + '</span>' +
-          '</span>' +
-          '</span>' +
-          '<span class="adm-rec-acts">' +
-            '<button class="btn btn-soft btn-sm adm-alimtalk" type="button" data-admin-action="match-rec-alimtalk" data-tno="' + esc(c.teacher_no) + '"' +
-              ' title="필요하면 후보로 등록하고 응답 링크를 만든 뒤 ‘레슨매칭 배정 안내’ 알림톡을 엽니다(보내기 전 내용을 먼저 보여 줍니다)">알림톡 발송</button>' +
-            '<button class="adm-rec-more adm-detail-toggle" type="button" data-admin-action="match-rec-detail" data-tno="' + esc(c.teacher_no) + '"' +
-              ' data-detail-kind="rec" data-detail-key="' + esc(c.teacher_no) + '" aria-expanded="false" aria-controls="adm-rec-detail-' + esc(c.teacher_no) + '">상세 보기</button>' +
-          '</span>' +
-          '<div class="adm-cand-detail" id="adm-rec-detail-' + esc(c.teacher_no) + '" hidden></div>' +
-        '</span>' +
-      '</div>';
-    }).join('');
-    return '<div class="adm-rec">' +
-      '<div class="adm-rec-head"><b>조건 점수순 추천</b><span class="adm-dim">과목·지역·요일·경력·인증 가점 · 이미 후보인 선생님은 체크할 수 없습니다.' + (inc ? ' · 비활성 선생님은 -30점으로 후순위 포함(최대 15명)' : '') + '</span></div>' +
-      '<div class="adm-rec-list">' + rows + '</div>' +
-      '<div class="adm-rec-foot"><button class="btn btn-primary btn-sm" type="button" data-admin-action="match-create-links">선택한 선생님 응답 링크 만들기</button>' +
+    const near = !!(rec && rec.instrument_mode === 'near');
+    const rmode = (rec && rec.region_mode === 'sido') ? 'sido' : 'sigungu';
+    const counts = (rec && rec.counts) || {};
+    const lesson = (rec && rec.lesson) || {};
+    const where = [lesson.sido, lesson.sigungu].filter(Boolean).join(' ') || '지역 미입력';
+    const instName = lesson.subject_name_1 || '신청 악기';
+    const cond = '악기 ' + instName + (lesson.subject_name_2 ? ' / ' + lesson.subject_name_2 : '') + ' · 지역 ' + where + ' · ' + (near ? '정확+인접 과목' : '정확 일치만') + ' · ' + (rmode === 'sido' ? '같은 시·도 전체' : '같은 구·군');
+    const exactCands = cands.filter((c) => (c.match || 'exact') !== 'near');
+    const nearCands = cands.filter((c) => c.match === 'near');
+    const curCount = near ? (rmode === 'sido' ? counts.near_sido : counts.near_gu) : (rmode === 'sido' ? counts.exact_sido : counts.exact_gu);
+    const hints = [];
+    if (rmode === 'sigungu') {
+      const wide = near ? counts.near_sido : counts.exact_sido;
+      if (Number(wide || 0) > Number(curCount || 0)) {
+        hints.push('<button class="btn btn-soft btn-sm adm-rec-hintbtn" type="button" data-admin-action="match-rec-region-sido">같은 시·도 전체로 보기 <b>' + num(wide) + '명</b></button>');
+      }
+    } else {
+      const narrow = near ? counts.near_gu : counts.exact_gu;
+      if (Number(narrow || 0) < Number(curCount || 0)) {
+        hints.push('<button class="btn btn-ghost btn-sm adm-rec-hintbtn" type="button" data-admin-action="match-rec-region-gu">같은 구·군만 보기 <b>' + num(narrow) + '명</b></button>');
+      }
+    }
+    if (!near) {
+      const wNear = rmode === 'sido' ? counts.near_sido : counts.near_gu;
+      if (Number(wNear || 0) > Number(curCount || 0)) {
+        hints.push('<button class="btn btn-soft btn-sm adm-rec-hintbtn" type="button" data-admin-action="match-rec-near-on">인접 과목 포함해 보기 <b>' + num(wNear) + '명</b></button>');
+      }
+    }
+    const head = '<div class="adm-rec-head"><b>조건 맞는 선생님 추천</b><span class="adm-dim">점수 = 악기 일치 → 지역 → 희망요일 → 인증 → 활동상태 → 경력 순 가점 · 이미 후보인 선생님은 체크할 수 없습니다.' + (inc ? ' · 비활성 선생님은 -30점으로 후순위 포함(최대 15명)' : '') + '</span></div>' +
+      '<div class="adm-rec-cond" id="adm-rec-cond" data-instrument="' + esc(rec && rec.instrument_mode || 'exact') + '" data-region="' + esc(rmode) + '">' + esc(cond) + '</div>' +
+      (hints.length ? '<div class="adm-rec-hints">' + hints.join('') + '</div>' : '');
+    const foot = '<div class="adm-rec-foot"><button class="btn btn-primary btn-sm" type="button" data-admin-action="match-create-links">선택한 선생님 응답 링크 만들기</button>' +
       '<button class="btn btn-ghost btn-sm" type="button" data-admin-action="match-copy-rec">학부모 전달용 통합 요약 복사</button>' +
-      '<span class="adm-dim">링크를 만든 뒤 각 후보의 [카톡 문구+링크]를 복사해 직접 전달해 주세요. 체크한 선생님은 [통합 요약]으로 한 번에 정리할 수 있습니다.</span></div>' +
-    '</div>';
+      '<span class="adm-dim">링크를 만든 뒤 각 후보의 [카톡 문구+링크]를 복사해 직접 전달해 주세요. 체크한 선생님은 [통합 요약]으로 한 번에 정리할 수 있습니다.</span></div>';
+    if (!cands.length) {
+      return '<div class="adm-rec">' + head +
+        '<div class="adm-empty">조건(‘' + esc(cond) + '’)에 맞는 선생님이 없습니다.' +
+        (inc ? '' : ' 비활성 선생님까지 보려면 [비활성 포함 추천]을 켜고 다시 추천해 주세요.') + '</div>' + foot + '</div>';
+    }
+    let bodyHtml;
+    if (!near) {
+      bodyHtml = '<div class="adm-rec-list">' + exactCands.map(recRowHtml).join('') + '</div>';
+    } else {
+      bodyHtml = (exactCands.length
+          ? '<div class="adm-rec-sec">정확 일치 <b>' + num(exactCands.length) + '명</b> <span class="adm-dim">주전공·부전공·추가 가능 악기 코드가 신청 악기와 같은 선생님</span></div>' +
+            '<div class="adm-rec-list adm-rec-list-exact">' + exactCands.map(recRowHtml).join('') + '</div>'
+          : '<div class="adm-rec-sec">정확 일치 <b>0명</b> <span class="adm-dim">이 조건의 정확 일치 선생님은 없습니다.</span></div>') +
+        (nearCands.length
+          ? '<div class="adm-rec-sec adm-rec-sec-near">인접 과목 <b>' + num(nearCands.length) + '명</b> <span class="adm-dim">같은 대분류의 다른 악기 또는 이름이 겹치는 악기 — 정확 일치는 아닙니다.</span></div>' +
+            '<div class="adm-rec-list adm-rec-list-near">' + nearCands.map(recRowHtml).join('') + '</div>'
+          : '');
+    }
+    return '<div class="adm-rec">' + head + bodyHtml + foot + '</div>';
   }
 
   async function loadMatch(lessonId, focusNext) {
@@ -5826,7 +6063,12 @@ window.LNAdmin = (function () {
     if (btn) btn.disabled = true;
     box.innerHTML = '<div class="list-loading">조건에 맞는 선생님을 찾는 중…</div>';
     try {
-      const rec = await apiRpc('ln_admin_recommend', { p_lesson_no: matchState.lesson, p_include_inactive: includeInactive() });
+      const rec = await apiRpc('ln_admin_recommend', {
+        p_lesson_no: matchState.lesson,
+        p_include_inactive: includeInactive(),
+        p_instrument_mode: includeNear() ? 'near' : 'exact',
+        p_region_mode: recRegionMode(),
+      });
       matchState.rec = rec;
       box.innerHTML = recommendHtml(rec);
     } catch (err) {
@@ -6585,6 +6827,11 @@ window.LNAdmin = (function () {
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (el.name === 'adm-pick') { paintPickCount(); return; }
+    /* 2027-01-02 — 추천 옵션(인접 과목 포함·지역 범위·비활성 포함)을 바꾸면 이미 뜬 추천을 같은 레슨으로 바로 다시 받아 온다 */
+    if (el.id === 'adm-rec-near' || el.id === 'adm-rec-region' || el.id === 'adm-rec-inactive') {
+      if (matchState.rec) openRecommend(null);
+      return;
+    }
     if (el.id === 'adm-save-id') {
       if (!el.checked) setSavedEmail('');
       else {
@@ -6717,6 +6964,15 @@ window.LNAdmin = (function () {
     else if (el.id === 'adm-teacher-q') { e.preventDefault(); state.teacher.q = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-t-dong') { e.preventDefault(); clearTimeout(dongTimer); state.teacher.dong = el.value; applyTeacherFilters(true); }
     else if (el.id === 'adm-member-q') { e.preventDefault(); state.member.q = el.value; state.member.page = 1; switchTab('members'); }
+    else if (el.id === 'adm-atlog-q') {
+      e.preventDefault();
+      const s = atlogIfNeeded();
+      s.q = String(el.value || '').trim();
+      s.kind = String((document.getElementById('adm-atlog-kind') || {}).value || '');
+      s.status = String((document.getElementById('adm-atlog-status') || {}).value || '');
+      s.page = 1;
+      loadAtlog(true);
+    }
   });
 
   document.addEventListener('click', async (e) => {
@@ -6782,6 +7038,46 @@ window.LNAdmin = (function () {
       case 'notice-reload':
         loadAdminNotices();
         break;
+      /* ── 알림톡 발송 내역 (2027-01-02) ── */
+      case 'atlog-search': {
+        const s = atlogIfNeeded();
+        s.q = String((document.getElementById('adm-atlog-q') || {}).value || '').trim();
+        s.kind = String((document.getElementById('adm-atlog-kind') || {}).value || '');
+        s.status = String((document.getElementById('adm-atlog-status') || {}).value || '');
+        s.page = 1;
+        loadAtlog(true);
+        break;
+      }
+      case 'atlog-reset': {
+        state.atlog = null;
+        switchTab('atlog');
+        break;
+      }
+      case 'atlog-refresh':
+        loadAtlog(true);
+        break;
+      case 'atlog-page': {
+        const s = atlogIfNeeded();
+        const p = Number(el.dataset.page) || 1;
+        if (p < 1) break;
+        s.page = p;
+        loadAtlog(true);
+        break;
+      }
+      case 'atlog-open-lesson': {
+        const id = Number(el.dataset.id);
+        if (!id) break;
+        switchTab('lessons');
+        setTimeout(() => { openLesson(id); }, 220);
+        break;
+      }
+      case 'atlog-open-teacher': {
+        const id = Number(el.dataset.id);
+        if (!id) break;
+        switchTab('teachers');
+        setTimeout(() => { openTeacher(id); }, 260);
+        break;
+      }
       case 'adm-lesson-search':
         state.lesson.q = (document.getElementById('adm-lesson-q') || {}).value || '';
         applyLessonFilters(true);
@@ -6996,6 +7292,25 @@ window.LNAdmin = (function () {
       case 'match-recommend':
         openRecommend(el);
         break;
+      /* 2027-01-02 — 추천 조건 빠른 전환(같은 시·도 전체 / 같은 구·군만 / 인접 과목 포함) */
+      case 'match-rec-region-sido': {
+        const sel = document.getElementById('adm-rec-region');
+        if (sel) sel.value = 'sido';
+        openRecommend(el);
+        break;
+      }
+      case 'match-rec-region-gu': {
+        const sel = document.getElementById('adm-rec-region');
+        if (sel) sel.value = 'sigungu';
+        openRecommend(el);
+        break;
+      }
+      case 'match-rec-near-on': {
+        const cb = document.getElementById('adm-rec-near');
+        if (cb) cb.checked = true;
+        openRecommend(el);
+        break;
+      }
       /* 선생님 직접 검색 추가 (2026-12-15) */
       case 'match-search-toggle': toggleTeacherSearch(); break;
       case 'match-search-close': toggleTeacherSearch(false); break;
