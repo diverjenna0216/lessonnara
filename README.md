@@ -3200,3 +3200,9 @@ lessonnara-renewal/
 - 백업(저장소 밖): `work/ln-notify-log-meta-20270102b/out/before.json`(적용 전 RPC 응답 2,192행)·`out/before_func.json`(적용 전 함수 정의)·`out/after_apply.json`·`out/rollback.json`.
 - 저장소 마이그레이션: `db/migrations/ln_notify_log_meta_20270102b.sql`.
 - 검증 스크립트(로컬, gitignore): `work/ln-notify-log-meta-20270102b/verify_rollback.py`·`baseline.py`·`apply_migration.py`·`deploy_functions_20270102b.py`, `_test/mock-functions-20270102b.ts`.
+
+### 6. 저장소 동기화 (정적 자산 변경 없음)
+
+- `diverjenna0216/lessonnara` `main` **`8d9681a`** · `gh-pages` **`1bbded5`**
+- `diverjenna0216/jenna-office` `lessonnara/` `main` **`cf5577a`** · `gh-pages` **`9cdf3f1`**
+- `index.html`·`assets/` 변경 없음(프론트 무변경) → 라이브 버전 `?v=20270102a` 그대로. `supabase/`·`_test/` 는 `.gitignore` 대상이라 저장소에는 올리지 않는다(코드·검증 스크립트는 작업 폴더에 보관).
